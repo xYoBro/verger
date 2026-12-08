@@ -1,0 +1,172 @@
+// Real Chrome run of Verger at iPhone 16 Pro Max size (440 x 956, 3x, touch, iPhone Safari user agent).
+// Needs playwright-core and a Chrome build (set CHROME and PLAYWRIGHT to point at them).
+// 1. Serve this repo:   python3 -m http.server 8767 --bind 127.0.0.1
+// 2. Run:               node test/phone.test.js <a second disc.zip> <folder of loose mp3s for it> [screenshot folder]
+//    The second disc is any disc whose first steps declare audio named by their ids; the loose folder holds
+//    two files named with the first two step ids plus one stray file that matches nothing.
+const { chromium } = require(process.env.PLAYWRIGHT || "/opt/node-tools/node_modules/playwright-core");
+const EXE = process.env.CHROME || "/tmp/cft/x/chrome-headless-shell-linux64/chrome-headless-shell";
+const URL0 = process.env.URL || "http://127.0.0.1:8767/";
+const fs = require("fs");
+const [, , DISC2, LOOSE, SHOTS] = process.argv;
+const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") + m); if (!c) process.exitCode = 1; };
+const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: EXE, args: ["--autoplay-policy=no-user-gesture-required"] });
+  const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: UA });
+  const page = await ctx.newPage();
+  const errors = []; page.on("pageerror", (e) => errors.push(String(e))); page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  const shot = (n) => SHOTS && page.screenshot({ path: `${SHOTS}/${n}.png` });
+  const text = () => page.evaluate(() => document.querySelector("#app").innerText);
+  const clearToast = () => page.evaluate(() => { document.querySelector("#toast").textContent = ""; });
+  const go = async (sel, re) => { await page.click(sel); await page.waitForFunction((s) => new RegExp(s).test(document.querySelector("#app").innerText), re.source); return text(); };
+  const toast = async (re) => { await page.waitForFunction((s) => new RegExp(s).test(document.querySelector("#toast").textContent), re.source); return page.textContent("#toast"); };
+  const wide = async (where) => ok(await page.evaluate(() => document.documentElement.scrollWidth <= 440), `no sideways scroll: ${where}`);
+  const tab = async (label) => { const before = await page.evaluate(() => location.hash); await page.click(`nav.tabs a:text-is("${label}")`); await page.waitForTimeout(50); };
+  const finish = async () => { // jump to the last second of the playing recording and let it end
+    await page.waitForFunction(() => !document.querySelector("#audio").paused && document.querySelector("#audio").duration > 0);
+    await page.evaluate(() => { const a = document.querySelector("#audio"); a.currentTime = a.duration - 0.6; });
+    await page.waitForFunction(() => document.querySelector("#player").classList.contains("hidden"), null, { timeout: 15000 });
+  };
+
+  // ---------- empty player ----------
+  await page.goto(URL0); await page.waitForSelector(".wordmark");
+  let t = await text();
+  ok(/Verger/.test(t) && /one step at a time/i.test(t), "first open: Verger, one step at a time");
+  ok(await page.isVisible('[data-act="disc"]') && await page.isVisible('[data-act="sample"]'), "first open: Load a disc, Try a sample");
+  ok(!(await page.isVisible("#tabs")), "no tabs before a disc");
+  ok(await page.isVisible("#install"), "Safari on iPhone: Home Screen hint shows");
+  await shot("01-welcome"); await wide("welcome");
+  await page.click('[data-act="noinstall"]');
+
+  // ---------- sample disc ----------
+  await page.click('[data-act="sample"]');
+  ok((await toast(/loaded/)) === "A Short Pause loaded", "sample loads");
+  await page.waitForSelector("h1.big");
+  t = await text();
+  ok(/Arrive/.test(t) && /Day 1/.test(t), "Today shows the first step");
+  ok(await page.isVisible("button.go"), "audio in the disc: the one action is Play");
+  ok(/1 min/.test(t), "length shows beside Play");
+  await shot("02-sample-today"); await wide("Today");
+
+  await page.click("button.go");
+  await page.waitForFunction(() => !document.querySelector("#audio").paused);
+  ok(await page.isVisible("#player") && !(await page.isVisible("#tabs")), "player fills the screen, tabs hidden");
+  await page.waitForTimeout(1200); await shot("03-player");
+  ok(/left/.test(await page.textContent("#player .left")), "player counts time left");
+  await page.click('[data-act="back15"]');
+  await finish();
+  t = await text();
+  ok(/Afterwards/i.test(t) && /What did you notice first/.test(t), "recording ends: Afterwards opens");
+  await page.click('button[data-act="done"]');
+  await page.waitForFunction(() => /Breathe in fours/.test(document.querySelector("#app").innerText));
+  t = await text();
+  ok(/Day 1 done/.test(t) && /Tomorrow/i.test(t), "Done: Today shows Day 1 done, then Tomorrow");
+  await shot("04-tomorrow");
+
+  // library link from a step, weekday page, cue
+  t = await go('a.row:has-text("Breathing in fours")', /Hold for/);
+  ok(/Hold for/.test(t), "step link opens its library page");
+  t = await go('nav.tabs a:text-is("Notes")', /Words to keep/);
+  const sampleSets = { 1: "Walk", 4: "Walk", 2: "Eat", 5: "Eat", 3: "Leave", 6: "Leave", 0: "Rest" };
+  ok(new RegExp(sampleSets[new Date().getDay()] + "[^\\n]* today").test(t), "library list says what today's set is");
+  await go('a.row:has-text("Something for today")', /Leave a room/);
+  ok(await page.isVisible(".todaycard") && await page.isVisible(".set.now"), "weekday page: today's card first, today's set marked");
+  await go('nav.tabs a:text-is("Notes")', /Words to keep/); await go('a.row:has-text("Words to keep")', /Slow down/);
+  await page.click('[data-act="cue"]');
+  ok(/S d\.\s*L u\.\s*B a\./.test(await page.textContent(".prayer")), "First letters reduces the text");
+  await go('nav.tabs a:text-is("Notes")', /Words to keep/); await go('a.row:has-text("Words to keep")', /practise/);
+  ok(/Slow down/.test(await page.textContent(".prayer")), "First letters resets when you come back");
+
+  // guided panel on a step without audio
+  t = await go('nav.tabs a:text-is("Days")', / of 5/);
+  ok(/1 of 5/.test(t), "Days: 1 of 5");
+  ok(await page.$$eval(".row", (r) => r.length) >= 5, "ungrouped disc: steps as a list");
+  await shot("05-sample-days"); await wide("Days list");
+  await go('a.row:has-text("Read slowly")', /Three short lines/);
+  ok(await page.isVisible('a.pill:has-text("Done")'), "no audio: the one action is Done");
+  await go('a.row:has-text("Reading")', /Once, slowly/);
+  ok(/Read/.test(await page.textContent(".stepname")) && (await page.$$(".steps4 i.on")).length === 1, "guided: first move");
+  await page.click('[data-act="gnext"]'); await page.click('[data-act="gnext"]');
+  ok(/Rest/.test(await page.textContent(".stepname")) && await page.isVisible(".guided.dim"), "guided: last move dims the text");
+  await shot("06-guided");
+  await page.click('[data-act="gend"]');
+  ok(/Read slowly/.test(await page.textContent("h1.big")), "guided: Done returns to the step");
+
+  // ---------- second disc ----------
+  if (DISC2) {
+    await clearToast(); await page.setInputFiles("#pickDisc", DISC2);
+    const name = await toast(/loaded|disc/);
+    ok(/loaded/.test(name), "second disc loads: " + name);
+    await page.waitForSelector("h1.big");
+    ok(await page.isVisible('[data-act="media"]'), "audio not in the disc yet: the one action is Add recording");
+    await shot("07-disc2-today"); await wide("disc 2 Today");
+    const loose = fs.readdirSync(LOOSE).map((f) => `${LOOSE}/${f}`);
+    await clearToast(); await page.setInputFiles("#pickMedia", loose);
+    ok((await toast(/added|No recordings/)) === "2 recordings added", "loose files: two matched by id, stray skipped");
+    await page.waitForSelector("button.go");
+    ok(true, "Play shows once the recording is added");
+    await page.click("button.go"); await finish();
+    t = await text();
+    ok(/Afterwards/i.test(t), "disc 2: recording ends on Afterwards");
+    await page.click('button[data-act="done"]');
+    await page.waitForFunction(() => /done/.test(document.querySelector("#app").innerText));
+    ok(await page.isVisible("button.go"), "next step's recording is ready too");
+
+    t = await go("nav.tabs a:nth-child(2)", /Recordings/);
+    ok(await page.$$eval(".grid", (g) => g.length) >= 1, "grouped disc: groups drawn as dot grids");
+    ok((await page.$$(".dot.d")).length >= 1 && (await page.$$(".dot.now")).length === 1, "grid marks done and next");
+    ok(/Recordings/.test(t) && /2 of/.test(t), "Days footer counts recordings on this phone");
+    await shot("08-disc2-days"); await wide("disc 2 grid");
+
+    // reload: everything stays on the phone
+    await page.goto(URL0 + "#/"); await page.reload(); await page.waitForSelector("h1.big");
+    ok(await page.isVisible("button.go"), "after reload: same disc, recording still here");
+    // the same disc loaded again keeps progress and added recordings
+    await clearToast(); await page.setInputFiles("#pickDisc", DISC2); await toast(/loaded/);
+    await page.waitForSelector("button.go");
+    ok(await page.isVisible(".done-line"), "loading the same disc again keeps the place");
+    ok(await page.isVisible("button.go"), "reload of the same disc keeps added recordings");
+
+    // library if the disc has one
+    const tabs = await page.$$eval("nav.tabs a", (a) => a.map((x) => x.textContent));
+    if (tabs.length === 3) {
+      await go("nav.tabs a:nth-child(3)", /./); await page.waitForSelector(".glist"); await shot("09-disc2-library"); await wide("disc 2 library");
+      const rows = await page.$$eval(".glist .row", (r) => r.map((x) => x.getAttribute("href")));
+      for (const h of rows) {
+        await page.goto(URL0 + h); await page.waitForSelector(".page-title");
+        await wide("library " + h);
+        if (await page.$(".todaycard")) await shot("10-disc2-weekday");
+      }
+    }
+
+    // shelf: switch back to the sample, then remove it
+    await page.goto(URL0 + "#/shelf"); await page.waitForSelector(".wordmark");
+    ok((await page.$$('[data-act="remove"]')).length === 2, "shelf lists both discs");
+    await shot("11-shelf"); await wide("shelf");
+    await page.click('[data-act="use"][data-id="a-short-pause"]');
+    await page.waitForFunction(() => /Breathe in fours/.test(document.querySelector("#app").innerText));
+    ok(true, "shelf: switching disc picks up its own place");
+    await page.goto(URL0 + "#/shelf"); await page.waitForSelector(".wordmark");
+    await page.click('[data-act="remove"][data-id="a-short-pause"]');
+    ok((await page.textContent('[data-act="remove"][data-id="a-short-pause"]')) === "Remove?", "Remove asks with a second tap");
+    await page.click('[data-act="remove"][data-id="a-short-pause"]');
+    await page.waitForFunction(() => document.querySelectorAll('[data-act="remove"]').length === 1);
+    ok(true, "second tap removes the disc");
+  }
+
+  // ---------- offline ----------
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); await page.waitForTimeout(500);
+  await ctx.setOffline(true);
+  await page.reload(); await page.waitForSelector("#app *");
+  ok(!/can't store/.test(await text()) && (await text()).length > 10, "offline: Verger still opens");
+  await ctx.setOffline(false);
+
+  ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
+  console.log(results.join("\n"));
+  console.log(`${results.filter((r) => r.startsWith("PASS")).length} of ${results.length} passed`);
+  await browser.close();
+})().catch((e) => { console.error(e); console.log(results.join("\n")); process.exit(1); });

@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Verger</title>
+<meta name="description" content="Verger: one step at a time. A player for sequences.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Verger">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F6F2EB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#F6F2EB; --ink:#1F1C19; --ink2:#5C554D; --ink3:#968D83; --line:rgba(31,28,25,.10);
+  --accent:#7A2E2E; --accent-ink:#FBF7F2; --soft:rgba(122,46,46,.08); --card:#FFFDF9;
+  --serif:"New York",ui-serif,"Iowan Old Style","Palatino",Georgia,serif;
+  --sans:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;
+  --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121110; --ink:#ECE6DC; --ink2:#B2A99D; --ink3:#7B746B; --line:rgba(236,230,220,.12);
+  --accent:#D8A48C; --accent-ink:#1A1412; --soft:rgba(216,164,140,.10); --card:#1A1817;
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--sans);-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+.hidden{display:none!important}
+#app{max-width:560px;margin:0 auto;min-height:100vh;padding:calc(var(--top) + 20px) 28px calc(var(--bot) + 96px)}
+.eyebrow{font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+.topline{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-top:2vh}
+.topline a{color:var(--ink2);font-size:15px;min-height:44px;display:flex;align-items:center}
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-size:16px;min-height:44px;margin:-6px 0 6px -4px}
+.back svg{width:18px;height:18px}
+h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
+.dayno{font:400 19px/1 var(--serif);color:var(--ink2);margin:14px 0 10px}
+.aim{font-size:19px;line-height:1.45;color:var(--ink2);margin:16px 0 0}
+.done-line{display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:15px;margin-bottom:34px}
+.done-line svg{width:16px;height:16px;color:var(--accent)}
+.hero{padding-top:12vh}
+.play{margin:44px 0 0;display:flex;align-items:center;gap:18px}
+.play button.go{width:84px;height:84px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 8px 24px -10px var(--accent)}
+.play button.go svg{width:30px;height:30px;margin-left:4px}
+.play button.pill{height:56px;padding:0 30px;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-weight:600}
+.play .len{color:var(--ink3);font-size:16px}
+.rows{margin-top:56px;border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.row .l{font-size:17px;min-width:0}
+.row .l small{display:block;color:var(--ink3);font-size:14px}
+.row .r{color:var(--ink3);font-size:15px;display:flex;align-items:center;gap:6px;text-align:right;flex:none;max-width:60%}
+.row svg{width:14px;height:14px;flex:none}
+.row.danger .r{color:var(--accent)}
+/* Player */
+#player{position:fixed;inset:0;background:#0E0D0C;color:#ECE6DC;z-index:20;display:flex;flex-direction:column;align-items:center;padding:calc(var(--top) + 16px) 28px calc(var(--bot) + 28px)}
+#player .x{align-self:flex-start;width:44px;height:44px;display:grid;place-items:center;color:#9C948A}
+#player .x svg{width:22px;height:22px}
+#player .t{margin-top:6vh;text-align:center}
+#player .t .eyebrow{color:#7B746B}
+#player h2{font:400 30px/1.2 var(--serif);margin:12px 0 0}
+.ring{position:relative;width:min(72vw,280px);aspect-ratio:1;margin:auto 0}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:2}
+.ring .trk{stroke:rgba(236,230,220,.10)}
+.ring .bar{stroke:#D8A48C;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
+.ring .pp{position:absolute;inset:0;margin:auto;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;color:#ECE6DC}
+.ring .pp svg{width:40px;height:40px;transform:none}
+#player .under{display:flex;align-items:center;justify-content:space-between;width:min(72vw,280px);color:#9C948A;font-size:15px;font-variant-numeric:tabular-nums}
+#player .under button{min-height:44px;min-width:44px;color:#9C948A}
+/* Pages and blocks */
+.page-title{font:400 32px/1.15 var(--serif);margin:6px 0 0}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;height:56px;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-weight:600;margin-top:40px}
+.btn.quiet{background:var(--soft);color:var(--accent)}
+.steps4{display:flex;gap:6px;margin:30px 0 18px}
+.steps4 i{flex:1;height:3px;border-radius:2px;background:var(--line)}
+.steps4 i.on{background:var(--accent)}
+.stepname{font:600 13px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.stepline{font:400 20px/1.4 var(--serif);margin:10px 0 0;min-height:56px}
+.guided{margin-top:26px;transition:opacity .6s}
+.guided.dim{opacity:.35}
+.sticky{position:sticky;bottom:calc(var(--bot) + 76px);padding-top:16px;background:linear-gradient(to bottom,transparent,var(--bg) 30%)}
+.blocks h3{font:600 13px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin:38px 0 12px}
+.blocks h4{font:400 20px/1.2 var(--serif);margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.blocks h4 span{font:400 14px var(--sans);color:var(--ink3);text-align:right}
+.blocks p{margin:0 0 14px}
+.blocks .lead{font:400 20px/1.45 var(--serif);color:var(--ink2);margin:18px 0 0}
+.blocks .prayer{font:400 19px/1.6 var(--serif);margin:0 0 8px;padding:18px 20px;background:var(--card);border-radius:14px;border:1px solid var(--line)}
+.blocks .prayer.cue{letter-spacing:.06em;color:var(--ink2)}
+.blocks dl{margin:0}
+.blocks dt{font-weight:600;margin-top:18px}
+.blocks dd{margin:4px 0 0;color:var(--ink2)}
+.blocks ol,.blocks ul{margin:0 0 8px;padding-left:22px}
+.blocks ol li,.blocks ul li{margin:0 0 12px;padding-left:4px}
+.blocks ol li::marker{color:var(--ink3);font-variant-numeric:tabular-nums}
+.blocks em{font-family:var(--serif)}
+.blocks .qs{margin:36px 0 0;padding:0;list-style:none}
+.blocks .qs li{font:400 22px/1.4 var(--serif);padding:22px 0;margin:0;border-top:1px solid var(--line)}
+.blocks .qs li:last-child{border-bottom:1px solid var(--line)}
+.blocks .passage h5{font:600 13px/1 var(--sans);letter-spacing:.08em;color:var(--ink3);margin:28px 0 10px;text-transform:uppercase}
+.blocks .passage p{font:400 20px/1.6 var(--serif);margin:0 0 14px}
+.blocks .passage sup{font:500 11px/0 var(--sans);color:var(--ink3);margin-right:4px;vertical-align:.6em}
+.blocks .passage .gap{height:14px}
+.blocks .note{color:var(--ink3);font-size:15px;margin:8px 0 0}
+.blocks .src{font-size:13px;color:var(--ink3);margin:40px 0 0;line-height:1.5}
+.blocks .link{margin:14px 0 0}
+.blocks .link a{color:var(--accent);border-bottom:1px solid var(--soft)}
+.blocks .set{padding:16px 0;border-top:1px solid var(--line)}
+.blocks .set ol{color:var(--ink2);margin:0}
+.blocks .set.now h4{color:var(--accent)}
+.blocks .todaycard{margin:22px 0 0;padding:18px 20px;border-radius:14px;background:var(--soft)}
+.blocks .todaycard .eyebrow{color:var(--accent)}
+.blocks .todaycard b{display:block;font:400 22px/1.3 var(--serif);margin:8px 0 0}
+.blocks .todaycard ol{margin:10px 0 0;color:var(--ink2)}
+.blocks .todaycard li{margin:0 0 4px}
+.blocks img{max-width:100%;border-radius:10px;display:block;margin:0 0 14px}
+.blocks .file{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:58px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:left;margin:0 0 14px}
+.step-blocks{margin-top:28px}
+.tools{display:flex;justify-content:flex-end;margin-top:10px}
+.chip{height:36px;padding:0 16px;border-radius:18px;border:1px solid var(--line);color:var(--ink2);font-size:15px}
+.chip.on{background:var(--soft);border-color:transparent;color:var(--accent)}
+/* Steps */
+.prog b{font:400 40px/1 var(--serif)}
+.prog b span{font-size:20px;color:var(--ink3)}
+.disc-title{font:400 19px/1.3 var(--serif);color:var(--ink2);margin:16px 0 14px}
+.pbar{height:3px;background:var(--line);border-radius:2px;margin:16px 0 30px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--accent)}
+.begin{display:flex;align-items:center;gap:14px;min-height:52px;color:var(--ink2);font-size:16px;margin-bottom:12px}
+.stage{padding:16px 0 18px;border-top:1px solid var(--line)}
+.stage .sh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.stage .sh b{font:400 18px/1.2 var(--serif)}
+.stage .sh b em{font-style:normal;color:var(--ink3);margin-right:8px;font-family:var(--sans);font-size:13px}
+.stage .sh span{color:var(--ink3);font-size:14px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.dot{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums;min-width:0}
+.dot.d{background:var(--soft);color:var(--accent)}
+.dot.now{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent);font-weight:600}
+.dot.solo{width:32px;height:32px;flex:none}
+.mark{width:18px;height:18px;flex:none;color:var(--accent)}
+.foot{margin-top:26px;border-top:1px solid var(--line)}
+.glist .row .l{font:400 20px/1.3 var(--serif)}
+/* Shelf */
+.wordmark{font:400 52px/1 var(--serif);letter-spacing:-.01em;margin:0}
+.tagline{color:var(--ink3);font-size:17px;margin:12px 0 0}
+.welcome{padding-top:26vh}
+.welcome .btn{margin-top:56px}
+.textlink{display:block;text-align:center;color:var(--ink3);font-size:15px;min-height:44px;line-height:44px;margin-top:10px;width:100%}
+/* Tabs */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:var(--bot)}
+nav.tabs div{max-width:560px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+nav.tabs a{height:56px;display:grid;place-items:center;font-size:15px;color:var(--ink3)}
+nav.tabs a.on{color:var(--ink);font-weight:600}
+#toast{position:fixed;left:50%;bottom:calc(var(--bot) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:22px;font-size:15px;z-index:30;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+#install{position:fixed;left:16px;right:16px;bottom:calc(var(--bot) + 72px);z-index:11;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px;font-size:15px;color:var(--ink2);box-shadow:0 10px 30px -18px rgba(0,0,0,.4);max-width:528px;margin:0 auto}
+#install svg{width:18px;height:18px;flex:none;color:var(--accent)}
+#install button{margin-left:auto;width:32px;height:32px;color:var(--ink3);flex:none}
+#busy{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 80%,transparent);color:var(--ink2);font-size:16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav class="tabs hidden" id="tabs"><div></div></nav>
+<div id="player" class="hidden"></div>
+<div id="toast"></div>
+<div id="busy" class="hidden"></div>
+<div id="install" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg><span>Keep your place: Share, then Add to Home Screen.</span><button aria-label="Close" data-act="noinstall">✕</button></div>
+<input type="file" id="pickDisc" accept=".zip,application/zip" class="hidden">
+<input type="file" id="pickMedia" accept="audio/*,.mp3,.m4a" multiple class="hidden">
+<audio id="audio" preload="metadata"></audio>
+<script>
+"use strict";
+(() => {
+/* Verger: one step at a time. A player for sequences ("discs"). See FORMAT.md. */
+const $ = (s, r = document) => r.querySelector(s);
+const app = $("#app"), audio = $("#audio"), P = $("#player");
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+};
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Disc text is plain text. Two marks only: **strong** and *emphasis*; a newline breaks the line.
+const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>").replace(/\n/g, "<br>");
+
+/* ---------- storage: everything stays on this device ---------- */
+const KEY = "verger.v1";
+const S = Object.assign({ current: null, prog: {}, durs: {}, noInstall: false }, JSON.parse(localStorage.getItem(KEY) || "{}"));
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+let dbp;
+const db = () => dbp || (dbp = new Promise((res, rej) => {
+  const r = indexedDB.open("verger", 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore("discs"); r.result.createObjectStore("media"); };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+}));
+const tx = async (store, mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(store, mode); const r = fn(t.objectStore(store)); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+
+let D = null;          // the current disc's manifest
+let discs = [];        // [{id, title, steps}] on this device
+let have = new Set();  // media paths stored for the current disc
+const prog = () => (S.prog[D.id] = S.prog[D.id] || { done: {}, pos: {} });
+
+async function loadState() {
+  const all = (await tx("discs", "readonly", (s) => s.getAll())) || [];
+  discs = all.map((x) => x.manifest);
+  D = discs.find((m) => m.id === S.current) || discs[0] || null;
+  if (D && S.current !== D.id) { S.current = D.id; save(); }
+  if (D) {
+    const keys = (await tx("media", "readonly", (s) => s.getAllKeys(IDBKeyRange.bound(D.id + "/", D.id + "/￿")))) || [];
+    have = new Set(keys.map((k) => k.slice(D.id.length + 1)));
+  } else have = new Set();
+}
+
+/* ---------- reading a disc: a zip, read in place, no library ---------- */
+async function readZip(file) {
+  const size = file.size, tailLen = Math.min(size, 65557);
+  const tail = new DataView(await file.slice(size - tailLen).arrayBuffer());
+  let eocd = -1;
+  for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("That file isn't a disc.");
+  const n = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
+  if (cdOff === 0xffffffff || n === 0xffff) throw new Error("That disc is too large. Keep it under 4 GB.");
+  const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const dec = new TextDecoder(), out = {};
+  for (let i = 0, p = 0; i < n; i++) {
+    if (cd.getUint32(p, true) !== 0x02014b50) throw new Error("That disc is damaged.");
+    const method = cd.getUint16(p + 10, true), csize = cd.getUint32(p + 20, true);
+    const nlen = cd.getUint16(p + 28, true), elen = cd.getUint16(p + 30, true), clen = cd.getUint16(p + 32, true), lho = cd.getUint32(p + 42, true);
+    const name = dec.decode(new Uint8Array(cd.buffer, p + 46, nlen));
+    if (!name.endsWith("/")) out[name] = { method, csize, lho };
+    p += 46 + nlen + elen + clen;
+  }
+  return out;
+}
+const TYPES = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf", txt: "text/plain" };
+const typeOf = (name) => TYPES[(name.split(".").pop() || "").toLowerCase()] || "application/octet-stream";
+async function entryBlob(file, name, e) {
+  const lh = new DataView(await file.slice(e.lho, e.lho + 30).arrayBuffer());
+  const start = e.lho + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+  const raw = file.slice(start, start + e.csize);
+  if (e.method === 0) return new Blob([raw], { type: typeOf(name) });
+  if (e.method === 8) return new Blob([await new Response(raw.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob()], { type: typeOf(name) });
+  throw new Error("That disc uses a kind of compression Verger can't read.");
+}
+function checkManifest(m) {
+  if (!m || m.verger !== 1) throw new Error("That file isn't a Verger disc.");
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(m.id || "")) throw new Error("That disc has no id.");
+  if (!Array.isArray(m.steps) || !m.steps.length) throw new Error("That disc has no steps.");
+  const ids = new Set();
+  for (const s of m.steps) { if (!s.id || ids.has(s.id)) throw new Error("Two steps share an id: " + s.id); ids.add(s.id); }
+  m.words = Object.assign({ step: "Step", steps: "Steps", group: "Part", library: "Library", libraryTitle: "" }, m.words || {});
+  m.groups = m.groups || []; m.library = m.library || []; m.pace = m.pace || "free";
+  return m;
+}
+async function loadDisc(file) {
+  busy("Loading…");
+  try {
+    const ents = await readZip(file);
+    if (!ents["verger.json"]) throw new Error("That file isn't a Verger disc.");
+    const m = checkManifest(JSON.parse(await (await entryBlob(file, "verger.json", ents["verger.json"])).text()));
+    const names = Object.keys(ents).filter((n) => n !== "verger.json" && !n.startsWith("__MACOSX/"));
+    for (const [i, name] of names.entries()) {
+      busy(`Loading ${i + 1} of ${names.length}…`);
+      const blob = await entryBlob(file, name, ents[name]);
+      await tx("media", "readwrite", (s) => s.put(blob, m.id + "/" + name));
+    }
+    await tx("discs", "readwrite", (s) => s.put({ manifest: m, file: file.name, loaded: Date.now() }, m.id));
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    S.current = m.id; save();
+    await loadState();
+    busy(); toast(`${m.title} loaded`);
+    location.hash = "#/";
+    route();
+  } catch (err) { busy(); toast(err.message || "Couldn't load that disc"); }
+}
+// Loose media: a file whose name holds a step's id fills that step's audio.
+async function addMedia(files) {
+  if (!D) return;
+  const byLen = D.steps.filter((s) => s.audio).sort((a, b) => b.id.length - a.id.length);
+  let n = 0;
+  for (const f of files) {
+    const name = f.name.toLowerCase();
+    const s = byLen.find((x) => name.includes(x.id.toLowerCase()));
+    if (!s) continue;
+    await tx("media", "readwrite", (st) => st.put(new Blob([f], { type: f.type || typeOf(f.name) }), D.id + "/" + s.audio));
+    delete S.durs[D.id + "/" + s.id]; n++;
+  }
+  save();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  await loadState();
+  toast(n ? (n === 1 ? "Recording added" : `${n} recordings added`) : "No recordings for this disc in that pick");
+  route();
+}
+async function removeDisc(id) {
+  await tx("media", "readwrite", (s) => s.delete(IDBKeyRange.bound(id + "/", id + "/￿")));
+  await tx("discs", "readwrite", (s) => s.delete(id));
+  delete S.prog[id]; if (S.current === id) S.current = null; save();
+  await loadState(); route();
+}
+$("#pickDisc").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadDisc(f); });
+$("#pickMedia").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; addMedia(fs); });
+async function trySample() {
+  busy("Loading…");
+  try { const b = await (await fetch("samples/a-short-pause.zip")).blob(); await loadDisc(new File([b], "a-short-pause.zip")); }
+  catch (e) { busy(); toast("Couldn't load the sample"); }
+}
+
+/* ---------- small helpers ---------- */
+let toastT;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2400); }
+function busy(msg) { const b = $("#busy"); b.textContent = msg || ""; b.classList.toggle("hidden", !msg); }
+const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const idx = (id) => D.steps.findIndex((s) => s.id === id);
+const nextIdx = () => D.steps.findIndex((s) => !prog().done[s.id]);
+const doneToday = () => D.steps.filter((s) => prog().done[s.id] === today());
+const markDone = (s) => { prog().done[s.id] = today(); delete prog().pos[s.id]; save(); };
+const groupOf = (s) => D.groups.findIndex((g) => g.id === s.group);
+const groupLabel = (s) => { const i = groupOf(s); return i < 0 ? D.title : `${D.words.group} ${i + 1} · ${D.groups[i].title}`; };
+const hasAudio = (s) => s.audio && have.has(s.audio);
+const lenLabel = (s) => { const d = S.durs[D.id + "/" + s.id]; return d ? `${Math.max(1, Math.round(d / 60))} min` : s.minutes ? `${s.minutes} min` : ""; };
+const afterPanel = (s) => (s.panels || []).find((p) => p.after);
+const target = (to) => { // "library:id" or "step:id"
+  const [k, v] = String(to || "").split(":");
+  if (k === "library") return `#/lib/${encodeURIComponent(v)}`;
+  if (k === "step") return `#/step/${idx(v)}`;
+  return "#/";
+};
+const mediaURLs = [];
+async function hydrate(root) { // fill images and files from the disc
+  for (const el of root.querySelectorAll("[data-media]")) {
+    const b = await tx("media", "readonly", (s) => s.get(D.id + "/" + el.dataset.media));
+    if (!b) continue;
+    const u = URL.createObjectURL(b); mediaURLs.push(u);
+    if (el.tagName === "IMG") el.src = u; else el.dataset.url = u;
+  }
+}
+
+/* ---------- blocks: the disc's content, drawn the same way everywhere ---------- */
+let cue = false;
+const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function blocks(list) {
+  return (list || []).map((b) => {
+    switch (b.t) {
+      case "h": return `<h3>${inline(b.text)}</h3>`;
+      case "p": return `<p>${inline(b.text)}</p>`;
+      case "lead": return `<p class="lead">${inline(b.text)}</p>`;
+      case "note": return `<p class="note">${inline(b.text)}</p>`;
+      case "source": return `<p class="src">${inline(b.text)}</p>`;
+      case "prayer": {
+        const txt = cue ? esc(b.text.replace(/\*+/g, "")).replace(/([A-Za-z])[A-Za-z'’]*/g, "$1").replace(/\n/g, "<br>") : inline(b.text);
+        return `<p class="prayer${cue ? " cue" : ""}">${txt}</p>`;
+      }
+      case "ol": return `<ol>${b.items.map((x) => `<li>${inline(x)}</li>`).join("")}</ol>`;
+      case "ul": return `<ul>${b.items.map((x) => `<li>${inline(x)}</li>`).join("")}</ul>`;
+      case "facts": return `<dl>${b.items.map(([k, v]) => `<dt>${inline(k)}</dt><dd>${inline(v)}</dd>`).join("")}</dl>`;
+      case "questions": return `<ul class="qs">${b.items.map((x) => `<li>${inline(x)}</li>`).join("")}</ul>`;
+      case "passage": return `<div class="passage">${b.ref ? `<h5>${esc(b.ref)}</h5>` : ""}${b.verses.map((v) => (v ? `<p>${v[0] != null ? `<sup>${esc(v[0])}</sup>` : ""}${inline(v[1])}</p>` : '<div class="gap"></div>')).join("")}</div>`;
+      case "link": return `<p class="link"><a href="${target(b.to)}">${inline(b.text)}</a></p>`;
+      case "image": return `<img data-media="${esc(b.src)}" alt="${esc(b.alt || "")}">`;
+      case "file": return `<button class="file" data-act="open" data-media="${esc(b.src)}"><span>${inline(b.title || b.src)}</span>${ICON.chev}</button>`;
+      case "weekday": {
+        const wd = new Date().getDay(), now = b.sets.find((x) => x.days.includes(wd));
+        const card = now ? `<div class="todaycard"><div class="eyebrow">Today</div><b>${esc((b.today || "{}").replace("{}", now.title))}</b><ol>${now.items.map((x) => `<li>${inline(x)}</li>`).join("")}</ol></div>` : "";
+        const sets = b.sets.map((x) => `<div class="set${x === now ? " now" : ""}"><h4>${esc(x.title)} <span>${esc(x.when || x.days.map((d) => WEEK[d]).join(", "))}</span></h4><ol>${x.items.map((y) => `<li>${inline(y)}</li>`).join("")}</ol></div>`).join("");
+        return card + (b.heading ? `<h3>${esc(b.heading)}</h3>` : "") + sets;
+      }
+      default: return "";
+    }
+  }).join("");
+}
+const weekdayHint = (page) => { const w = (page.blocks || []).find((b) => b.t === "weekday"); if (!w) return ""; const now = w.sets.find((x) => x.days.includes(new Date().getDay())); return now ? `${now.title} today` : ""; };
+
+/* ---------- views ---------- */
+function stepCard(i, opts = {}) {
+  const s = D.steps[i], p = prog();
+  let action;
+  if (hasAudio(s)) action = `<button class="go" data-act="play" data-i="${i}" aria-label="Play ${esc(s.label)}">${ICON.play}</button><span class="len">${esc(lenLabel(s))}${p.pos[s.id] ? " · resume" : ""}</span>`;
+  else if (s.audio) action = `<button class="pill" data-act="media">Add recording</button>`;
+  else if (p.done[s.id]) action = "";
+  else action = afterPanel(s) ? `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(afterPanel(s).id)}">Done</a>` : `<button class="pill" data-act="done" data-i="${i}">Done</button>`;
+  const rows = (s.panels || []).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
+  for (const l of s.links || []) rows.push(`<a class="row" href="${target(l.to)}"><span class="l">${esc(l.text)}</span><span class="r">${ICON.chev}</span></a>`);
+  return `
+    <div class="eyebrow">${esc(opts.eyebrow || groupLabel(s))}</div>
+    <div class="dayno">${esc(s.label || `${D.words.step} ${i + 1}`)}${p.done[s.id] && !opts.hideDone ? ` · <span style="color:var(--accent)">done</span>` : ""}</div>
+    <h1 class="big">${esc(s.title)}</h1>
+    ${s.aim ? `<p class="aim">${inline(s.aim)}</p>` : ""}
+    ${s.blocks ? `<div class="blocks step-blocks">${blocks(s.blocks)}</div>` : ""}
+    ${action ? `<div class="play">${action}</div>` : ""}
+    ${rows.length ? `<div class="rows">${rows.join("")}</div>` : ""}`;
+}
+function vWelcome() {
+  return `<div class="welcome"><h1 class="wordmark">Verger</h1><p class="tagline">One step at a time.</p>
+    <button class="btn" data-act="disc">Load a disc</button>
+    <button class="textlink" data-act="sample">Try a sample</button></div>`;
+}
+function vToday() {
+  const n = nextIdx(), dt = doneToday();
+  if (n < 0) {
+    const e = D.end || {};
+    return `<div class="hero"><div class="eyebrow">${esc(D.title)}</div><h1 class="big" style="margin-top:14px">${esc(e.title || "All done.")}</h1>
+      <p class="aim">${inline(e.text || `Every ${D.words.step.toLowerCase()} is still here.`)}</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a></div>`;
+  }
+  const last = dt[dt.length - 1];
+  const top = last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>` : "";
+  const eyebrow = last ? (D.pace === "daily" ? "Tomorrow" : "Next") : null;
+  return `<div class="hero">${top}${stepCard(n, { eyebrow })}</div>`;
+}
+function vStep(i) { return `<a class="back" href="#/steps">${ICON.back}${esc(D.words.steps)}</a><div style="padding-top:4vh">${stepCard(i)}</div>`; }
+function vPanel(i, pid) {
+  const s = D.steps[i], pn = (s.panels || []).find((x) => x.id === pid);
+  if (!pn) return vStep(i);
+  const head = `<a class="back" href="#/step/${i}" data-act="back">${ICON.back}${esc(s.label)}</a><div class="eyebrow" style="margin-top:3vh">${esc(pn.title)}</div>`;
+  if (pn.guided) {
+    const mv = pn.guided.moves, k = Math.min(guidedStep, mv.length - 1), last = k === mv.length - 1;
+    return `${head}<h2 class="page-title">${esc(pn.heading || s.title)}</h2>
+      <div class="steps4">${mv.map((_, j) => `<i class="${j <= k ? "on" : ""}"></i>`).join("")}</div>
+      <div class="stepname">${esc(mv[k][0])}</div><p class="stepline">${inline(mv[k][1] || "")}</p>
+      <div class="blocks guided${last && pn.guided.dimLast ? " dim" : ""}">${blocks(pn.blocks)}</div>
+      <div class="sticky">${!last ? `<button class="btn" style="margin-top:0" data-act="gnext">${esc(mv[k + 1][0])}</button>` : `<button class="btn quiet" style="margin-top:0" data-act="gend" data-i="${i}">${esc(pn.guided.end || "Done")}</button>`}</div>`;
+  }
+  const doneBtn = pn.after ? (prog().done[s.id] ? `<a class="btn quiet" href="#/">Today</a>` : `<button class="btn" data-act="done" data-i="${i}">Done</button>`) : "";
+  return `${head}<h2 class="page-title">${esc(pn.heading || s.title)}</h2><div class="blocks">${blocks(pn.blocks)}</div>${doneBtn}`;
+}
+function vSteps() {
+  const nx = nextIdx(), p = prog(), total = D.steps.length, done = D.steps.filter((s) => p.done[s.id]).length;
+  const dot = (s, extra = "") => { const i = idx(s.id); return `<a class="dot${p.done[s.id] ? " d" : ""}${i === nx ? " now" : ""}${extra}" href="#/step/${i}" aria-label="${esc(s.label + ", " + s.title)}">${esc(s.short || i + 1)}</a>`; };
+  const row = (s) => { const i = idx(s.id); return `<a class="row" href="#/step/${i}"><span class="l">${esc(s.title)}<small>${esc(s.label)}</small></span><span class="r">${p.done[s.id] ? `<span class="mark">${ICON.check}</span>` : i === nx ? "Next" : ""}${ICON.chev}</span></a>`; };
+  const loose = D.steps.filter((s) => groupOf(s) < 0);
+  const grouped = D.groups.length > 0;
+  const looseHTML = grouped
+    ? loose.map((s) => `<a class="begin" href="#/step/${idx(s.id)}">${dot(s, " solo").replace(/^<a/, "<span").replace(/<\/a>$/, "</span>").replace(/ href="[^"]*"/, "")}<span>${esc(s.title)}</span></a>`).join("")
+    : `<div style="border-top:1px solid var(--line)">${loose.map(row).join("")}</div>`;
+  const groups = D.groups.map((g, gi) => {
+    const ss = D.steps.filter((s) => s.group === g.id), c = ss.filter((s) => p.done[s.id]).length;
+    const asGrid = ss.length <= 10 && ss.every((s) => String(s.short || "").length > 0 && String(s.short).length <= 3);
+    return `<div class="stage"><div class="sh"><b><em>${gi + 1}</em>${esc(g.title)}</b><span>${c ? c + " of " + ss.length : ""}</span></div>${asGrid ? `<div class="grid">${ss.map((s) => dot(s)).join("")}</div>` : ss.map(row).join("")}</div>`;
+  }).join("");
+  const withAudio = D.steps.filter((s) => s.audio), rec = withAudio.filter(hasAudio).length;
+  return `<div class="topline"><span class="eyebrow">${esc(D.words.steps)}</span><a href="#/shelf">Discs</a></div>
+    <div class="disc-title">${esc(D.title)}</div>
+    <div class="prog"><b>${done}<span> of ${total}</span></b></div>
+    <div class="pbar"><i style="width:${(done / total) * 100}%"></i></div>
+    ${looseHTML}${groups}
+    ${withAudio.length ? `<div class="foot"><button class="row" data-act="media"><span class="l">Recordings</span><span class="r">${rec} of ${withAudio.length} · Add${ICON.chev}</span></button></div>` : ""}`;
+}
+function vLibrary() {
+  const rows = D.library.map((pg) => `<a class="row" href="#/lib/${encodeURIComponent(pg.id)}"><span class="l">${esc(pg.title)}</span><span class="r">${esc(weekdayHint(pg))}${ICON.chev}</span></a>`).join("");
+  return `<div class="eyebrow" style="margin-top:2vh">${esc(D.words.libraryTitle || D.title)}</div><h1 class="big" style="margin:14px 0 30px">${esc(D.words.library)}</h1><div class="glist" style="border-top:1px solid var(--line)">${rows}</div>`;
+}
+function vPage(id) {
+  const pg = D.library.find((x) => x.id === id);
+  if (!pg) return vLibrary();
+  return `<a class="back" href="#/lib" data-act="back">${ICON.back}${esc(D.words.library)}</a><h2 class="page-title" style="margin-top:3vh">${esc(pg.title)}</h2>
+    ${pg.cue ? `<div class="tools"><button class="chip${cue ? " on" : ""}" data-act="cue">First letters</button></div>` : ""}
+    <div class="blocks">${blocks(pg.blocks)}</div>`;
+}
+function vShelf() {
+  const list = discs.map((m) => {
+    const p = S.prog[m.id] || { done: {} }, d = m.steps.filter((s) => p.done[s.id]).length;
+    return `<div class="row"><a class="l" style="flex:1" href="#/" data-act="use" data-id="${esc(m.id)}">${esc(m.title)}<small>${d} of ${m.steps.length}${m.id === (D && D.id) ? " · current" : ""}</small></a><button class="r" style="min-height:44px" data-act="remove" data-id="${esc(m.id)}">Remove</button></div>`;
+  }).join("");
+  return `<a class="back" href="#/steps">${ICON.back}${esc(D ? D.words.steps : "Back")}</a>
+    <h1 class="wordmark" style="margin-top:4vh;font-size:40px">Discs</h1>
+    <div style="margin-top:30px;border-top:1px solid var(--line)">${list}</div>
+    <button class="btn quiet" data-act="disc">Load a disc</button>`;
+}
+
+/* ---------- player ---------- */
+let curId = null, curURL = null;
+async function openPlayer(i) {
+  const s = D.steps[i], key = D.id + "/" + s.id;
+  if (curId !== key) {
+    if (curURL) URL.revokeObjectURL(curURL);
+    const b = await tx("media", "readonly", (st) => st.get(D.id + "/" + s.audio));
+    if (!b) { toast("That recording is missing"); return; }
+    curURL = URL.createObjectURL(b); curId = key; audio.src = curURL;
+    const at = prog().pos[s.id] || 0;
+    if (at) audio.addEventListener("loadedmetadata", () => { if (at < audio.duration - 5) audio.currentTime = at; }, { once: true });
+  }
+  playing = { disc: D.id, i };
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: `${s.label} · ${s.title}`, artist: D.title, album: groupLabel(s), artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
+    navigator.mediaSession.setActionHandler("play", () => audio.play());
+    navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+    navigator.mediaSession.setActionHandler("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
+  }
+  P.innerHTML = `<button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
+    <div class="t"><div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2></div>
+    <div class="ring"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/></svg>
+      <button class="pp" data-act="toggle" aria-label="Pause">${ICON.pause}</button></div>
+    <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(lenLabel(s))}</span><span style="width:44px"></span></div>`;
+  P.classList.remove("hidden"); $("#tabs").classList.add("hidden"); $("#toast").classList.remove("show");
+  try { await audio.play(); } catch (e) { paint(); }
+}
+let playing = null, lastSave = 0;
+function paint() {
+  if (P.classList.contains("hidden")) return;
+  const dur = audio.duration || 0, t = audio.currentTime || 0;
+  const bar = $(".bar", P); if (bar && dur) bar.style.strokeDashoffset = String(295.3 * (1 - t / dur));
+  const left = $(".left", P); if (left && dur) left.textContent = `${mmss(dur - t)} left`;
+  const pp = $(".pp", P); if (pp) { pp.innerHTML = audio.paused ? ICON.play : ICON.pause; pp.setAttribute("aria-label", audio.paused ? "Play" : "Pause"); }
+}
+const keepPos = () => { if (!playing || !S.prog[playing.disc]) return; const s = discs.find((m) => m.id === playing.disc).steps[playing.i]; S.prog[playing.disc].pos[s.id] = audio.currentTime; save(); };
+function closePlayer() { audio.pause(); P.classList.add("hidden"); $("#tabs").classList.remove("hidden"); route(); }
+audio.addEventListener("timeupdate", () => { paint(); if (Date.now() - lastSave > 4000) { lastSave = Date.now(); keepPos(); } });
+audio.addEventListener("play", paint);
+audio.addEventListener("pause", () => { paint(); if (!audio.ended) keepPos(); });
+audio.addEventListener("loadedmetadata", () => { if (curId && isFinite(audio.duration)) { S.durs[curId] = audio.duration; save(); } paint(); });
+audio.addEventListener("ended", () => {
+  if (!playing || playing.disc !== (D && D.id)) return;
+  const s = D.steps[playing.i]; delete prog().pos[s.id]; save();
+  P.classList.add("hidden"); $("#tabs").classList.remove("hidden");
+  const ap = afterPanel(s);
+  if (ap) location.hash = `#/p/${playing.i}/${encodeURIComponent(ap.id)}`;
+  else { markDone(s); location.hash = "#/"; route(); }
+});
+
+/* ---------- actions ---------- */
+let guidedStep = 0, navDepth = 0, removeArm = null;
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const a = b.dataset.act, i = Number(b.dataset.i);
+  if (a === "play") openPlayer(i);
+  else if (a === "toggle") audio.paused ? audio.play() : audio.pause();
+  else if (a === "back15") audio.currentTime = Math.max(0, audio.currentTime - 15);
+  else if (a === "close") closePlayer();
+  else if (a === "disc") $("#pickDisc").click();
+  else if (a === "media") $("#pickMedia").click();
+  else if (a === "sample") trySample();
+  else if (a === "done") { markDone(D.steps[i]); location.hash = "#/"; }
+  else if (a === "gnext") { guidedStep++; route(true); }
+  else if (a === "gend" || a === "back") { e.preventDefault(); if (navDepth > 0) history.back(); else location.hash = a === "gend" ? `#/step/${i}` : b.getAttribute("href"); }
+  else if (a === "cue") { cue = !cue; route(true); }
+  else if (a === "open") { const u = b.dataset.url; if (u) window.open(u, "_blank"); }
+  else if (a === "use") { e.preventDefault(); S.current = b.dataset.id; save(); await loadState(); if (location.hash === "#/") route(); else location.hash = "#/"; }
+  else if (a === "remove") {
+    if (removeArm !== b.dataset.id) { removeArm = b.dataset.id; b.textContent = "Remove?"; setTimeout(() => { if (removeArm === b.dataset.id) { removeArm = null; b.textContent = "Remove"; } }, 3000); }
+    else { removeArm = null; await removeDisc(b.dataset.id); }
+  }
+  else if (a === "noinstall") { S.noInstall = true; save(); $("#install").classList.add("hidden"); }
+});
+
+/* ---------- routing ---------- */
+let lastHash = "";
+function tabs(on) {
+  const t = $("#tabs");
+  if (!D) { t.classList.add("hidden"); return; }
+  const items = [["today", "#/", "Today"], ["steps", "#/steps", D.words.steps]];
+  if (D.library.length) items.push(["lib", "#/lib", D.words.library]);
+  t.firstElementChild.innerHTML = items.map(([k, h, l]) => `<a href="${h}" class="${k === on ? "on" : ""}">${esc(l)}</a>`).join("");
+  if (P.classList.contains("hidden")) t.classList.remove("hidden");
+}
+function route(keep) {
+  const h = location.hash || "#/";
+  const parts = h.slice(2).split("/").map(decodeURIComponent);
+  const [view, a1, a2] = parts;
+  if (h !== lastHash) { guidedStep = 0; cue = false; }
+  let html, tab = "";
+  const i = Number(a1);
+  if (!D) html = view === "shelf" && discs.length ? vShelf() : vWelcome();
+  else if (!view) { html = vToday(); tab = "today"; }
+  else if (view === "step" && D.steps[i]) { html = vStep(i); tab = "steps"; }
+  else if (view === "p" && D.steps[i]) { html = vPanel(i, a2); }
+  else if (view === "steps") { html = vSteps(); tab = "steps"; }
+  else if (view === "lib" && a1) { html = vPage(a1); tab = "lib"; }
+  else if (view === "lib") { html = vLibrary(); tab = "lib"; }
+  else if (view === "shelf") { html = vShelf(); tab = "steps"; }
+  else { html = vToday(); tab = "today"; }
+  while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
+  app.innerHTML = html;
+  if (D) hydrate(app);
+  tabs(tab);
+  if (!keep || h !== lastHash) window.scrollTo(0, 0);
+  lastHash = h;
+}
+window.addEventListener("hashchange", () => { navDepth++; route(); });
+
+/* ---------- start ---------- */
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if (ios && !standalone && !S.noInstall) $("#install").classList.remove("hidden");
+if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js");
+loadState().then(() => route()).catch(() => { app.textContent = "This browser can't store discs. Open Verger in Safari or Chrome."; });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && P.classList.contains("hidden")) route(true); });
+})();
+</script>
+</body>
+</html>

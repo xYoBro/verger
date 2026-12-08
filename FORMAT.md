@@ -1,0 +1,157 @@
+# The Verger disc format, version 1
+
+A disc is one **zip file**. At its root is `verger.json`, the manifest. Anything
+else in the zip (audio, images, documents) is media, referred to by its path
+inside the zip.
+
+    my-course.zip
+    ├── verger.json
+    ├── audio/day-01.mp3
+    └── images/map.png
+
+Zip rules:
+
+- Store audio and images **uncompressed** (zip method "stored"). Verger then
+  reads them straight from the file without holding them in memory. Text can be
+  deflated. Other compression methods are refused.
+- Keep a disc under 4 GB (no zip64).
+- Folders named `__MACOSX/` are ignored.
+
+## verger.json
+
+```json
+{
+  "verger": 1,
+  "id": "short-pause",
+  "title": "A Short Pause",
+  "version": "2026-12-08",
+  "pace": "daily",
+  "words": { "step": "Day", "steps": "Days", "group": "Week", "library": "Notes", "libraryTitle": "A Short Pause" },
+  "groups": [ { "id": "w1", "title": "Arriving" } ],
+  "steps": [ … ],
+  "library": [ … ],
+  "end": { "title": "That's the week.", "text": "Every day is still here." }
+}
+```
+
+| Field | | |
+|---|---|---|
+| `verger` | required | Always `1` for this version. |
+| `id` | required | Letters, digits, `.`, `_`, `-`. A disc with the same id replaces the old one and keeps each phone's place. Change it only for a different disc. |
+| `title` | required | Shown on the shelf and as the eyebrow on ungrouped steps. |
+| `version` | | Any string. Shown nowhere yet; useful to you. |
+| `pace` | | `daily`: after a step is done, the next one is shown as **Tomorrow**. `free` (default): shown as **Next**. Verger never locks a step. |
+| `words` | | What this disc calls things. Defaults: Step, Steps, Part, Library. `libraryTitle` is the small line above the library list. |
+| `groups` | | Optional sections (stages, weeks, chapters), in order. |
+| `steps` | required | The sequence, in order. At least one. |
+| `library` | | Reference pages that sit beside the sequence (prayers, glossary, how-tos). |
+| `end` | | What Today shows once every step is done. |
+
+## Steps
+
+```json
+{
+  "id": "pause-3",
+  "label": "Day 3",
+  "short": "3",
+  "title": "Read slowly",
+  "group": "w1",
+  "aim": "Three short lines. Read them more slowly than feels normal.",
+  "audio": "audio/pause-3.mp3",
+  "minutes": 12,
+  "blocks": [ … ],
+  "panels": [ … ],
+  "links": [ { "text": "Breathing in fours", "to": "library:fours" } ]
+}
+```
+
+| Field | | |
+|---|---|---|
+| `id` | required | Unique within the disc. Progress is kept by id, so keep ids stable between versions. Loose audio files are matched to steps by id (see below). |
+| `label` | | "Day 3". Defaults to `words.step` and the position. |
+| `short` | | A few characters for the progress grid. When every step in a group has one and the group has 10 steps or fewer, the group is drawn as a grid of dots; otherwise as a list. |
+| `title` | required | The step's name. |
+| `group` | | A group `id`. Steps without one are listed first, before the groups. |
+| `aim` | | One or two sentences: what this step is for. |
+| `audio` | | Path of the step's recording inside the zip. It may be missing from the zip and added later on the phone; until then the step shows **Add recording**. |
+| `minutes` | | Shown beside Play until the real length is known. |
+| `blocks` | | Content shown on the step itself, under the aim. |
+| `panels` | | Extra pages for the step, listed as rows under the main action. |
+| `links` | | Extra rows pointing at a library page (`library:id`) or another step (`step:id`). |
+
+**The one main action.** If the step has audio, it is **Play**. When the
+recording ends, Verger opens the step's `after` panel if it has one, or marks
+the step done. A step with no audio has a **Done** button, which opens the
+`after` panel first when there is one.
+
+### Panels
+
+```json
+{
+  "id": "read",
+  "title": "Reading",
+  "hint": "3 lines",
+  "heading": "Three lines",
+  "after": false,
+  "guided": {
+    "moves": [["Read", "Once, slowly."], ["Notice", "Which word stays with you?"], ["Rest", "Let it sit."]],
+    "dimLast": true,
+    "end": "Done"
+  },
+  "blocks": [ … ]
+}
+```
+
+- `hint` is the small text at the right of the row.
+- `after: true` makes this the step's closing page: it gets a **Done** button,
+  and the recording opens it when it ends. One per step.
+- `guided` walks through the panel in moves: a bar for each move, its name and
+  one line, with a button to the next. `dimLast` fades the content on the last
+  move (for a "rest" or "be quiet" move). `end` labels the final button.
+
+## Library pages
+
+```json
+{ "id": "fours", "title": "Breathing in fours", "cue": false, "blocks": [ … ] }
+```
+
+`cue: true` adds a **First letters** switch that reduces each `prayer` block to
+the first letter of each word, for learning a text by heart.
+
+## Blocks
+
+All text is plain text. Verger never renders HTML from a disc. Inside text,
+`**bold**` and `*italic*` work, and a newline breaks the line.
+
+| `t` | Fields | |
+|---|---|---|
+| `p` | `text` | A paragraph. |
+| `lead` | `text` | A larger opening paragraph. |
+| `h` | `text` | A small heading. |
+| `note` | `text` | Small, quiet text. |
+| `source` | `text` | Small text at the end: where it comes from. |
+| `prayer` | `text` | A text set apart, to say or learn. |
+| `ol`, `ul` | `items` | Numbered or bulleted list of strings. |
+| `facts` | `items` | Pairs `[term, text]`. |
+| `questions` | `items` | Large, spaced questions for reflection. |
+| `passage` | `ref`, `verses` | A reading. `verses` is a list of `[number, text]`; `null` leaves a gap between sections; a `null` number leaves the line unnumbered. |
+| `link` | `text`, `to` | `library:id` or `step:id`. |
+| `weekday` | `sets`, `today`, `heading` | Content that changes with the day of the week. Each set has `title`, `days` (0 = Sunday … 6 = Saturday), `when` and `items`. Today's set is shown first in a card; `today` is a pattern for its title, with `{}` standing for the set's title. |
+| `image` | `src`, `alt` | An image from the zip. |
+| `file` | `src`, `title` | A document from the zip (PDF, text), opened on tap. |
+
+Verger ignores blocks it doesn't know, so a disc made for a later version still
+opens.
+
+## Adding media later
+
+Recordings often come after the text. A step can name its `audio` path before
+the file exists. On the phone, **Steps → Recordings** takes any number of audio
+files and files each under the step whose `id` appears in its name (the longest
+matching id wins), so `day-07_v2.mp3` fills step `day-07`.
+
+## What stays on the phone
+
+Discs and media are kept in the browser's IndexedDB; progress, positions and
+lengths in localStorage, per disc id. Nothing is sent anywhere. Removing a disc
+from the shelf deletes its media and its progress on that phone.
