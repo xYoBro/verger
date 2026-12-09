@@ -12,8 +12,8 @@
 <meta name="theme-color" content="#F6F2EB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="icon" href="icon-192.png?v=2">
 <style>
 :root{
   --bg:#F6F2EB; --ink:#1F1C19; --ink2:#5C554D; --ink3:#968D83; --line:rgba(31,28,25,.10);
@@ -135,6 +135,45 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .stage .sh b em{font-style:normal;color:var(--ink3);margin-right:8px;font-family:var(--sans);font-size:13px}
 .stage .sh span{color:var(--ink3);font-size:14px;font-variant-numeric:tabular-nums}
 .grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+/* The path: where you are, always drawn as a line you walk along */
+.trail{margin:0 0 30px}
+.trail .tb{position:relative;display:flex;align-items:center;justify-content:space-between;height:18px}
+.trail .tb::before,.trail .tb .fill{content:"";position:absolute;left:5px;top:50%;height:2px;margin-top:-1px;border-radius:1px}
+.trail .tb::before{right:5px;background:var(--line)}
+.trail .tb .fill{background:var(--accent);opacity:.55}
+.trail .tb i{position:relative;flex:none;width:10px;height:10px;border-radius:50%;background:var(--bg);border:1.5px solid var(--ink3);opacity:.55}
+.trail .tb i.d{background:var(--accent);border-color:var(--accent);opacity:.8}
+.trail .tb i.now{width:16px;height:16px;border:2.5px solid var(--accent);background:var(--bg);opacity:1;box-shadow:0 0 0 5px var(--soft)}
+.trail .tb i.see{border-color:var(--ink);opacity:1}
+.trail .tb i.end{width:4px;height:4px;border:0;background:var(--ink3);opacity:.5}
+.trail .tc{display:flex;justify-content:space-between;gap:12px;margin-top:12px;font:600 12px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+.trail .tc span:last-child{text-align:right;flex:none}
+#player .trail{width:min(72vw,280px);margin:22px auto 0}
+#player .trail .tb::before{background:rgba(236,230,220,.14)}
+#player .trail .tb .fill{background:#D8A48C}
+#player .trail .tb i{background:#0E0D0C;border-color:#7B746B}
+#player .trail .tb i.d{background:#D8A48C;border-color:#D8A48C}
+#player .trail .tb i.now{border-color:#D8A48C;background:#0E0D0C;box-shadow:0 0 0 5px rgba(216,164,140,.14)}
+#player .trail .tc{color:#7B746B}
+.path{margin-top:8px}
+.tn{position:relative;padding:0 0 26px 38px;display:block}
+.tn::before{content:"";position:absolute;left:10px;top:22px;bottom:2px;width:2px;margin-left:-1px;background:var(--line);border-radius:1px}
+.tn:last-child::before{display:none}
+.tn.done::before{background:var(--accent);opacity:.55}
+.tn .nd{position:absolute;left:2px;top:3px;width:16px;height:16px;border-radius:50%;border:2px solid var(--line);background:var(--bg)}
+.tn.done .nd{background:var(--accent);border-color:var(--accent);opacity:.85}
+.tn.now .nd{border-color:var(--accent);box-shadow:0 0 0 5px var(--soft)}
+.tn .th{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:24px}
+.tn .th b{font:400 19px/1.25 var(--serif)}
+.tn .th b em{font-style:normal;color:var(--ink3);margin-right:8px;font:400 13px var(--sans)}
+.tn .th span{color:var(--ink3);font-size:14px;font-variant-numeric:tabular-nums;flex:none}
+.tn.now .th span{color:var(--accent)}
+.tn small{display:block;color:var(--ink3);font-size:14px;margin-top:2px}
+.tn .seg{position:relative;display:grid;gap:4px;margin-top:12px}
+.tn .seg::before{content:"";position:absolute;left:12px;right:12px;top:50%;height:1px;background:var(--line)}
+.tn .seg .dot{position:relative;background:var(--bg)}
+.tn .seg .dot.d{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}
+.tn .sub{margin-top:8px;border-top:1px solid var(--line)}
 .dot{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums;min-width:0}
 .dot.d{background:var(--soft);color:var(--accent)}
 .dot.now{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent);font-weight:600}
@@ -389,13 +428,37 @@ function stepCard(i, opts = {}) {
   const rows = (s.panels || []).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
   for (const l of s.links || []) rows.push(`<a class="row" href="${target(l.to)}"><span class="l">${esc(l.text)}</span><span class="r">${ICON.chev}</span></a>`);
   return `
-    <div class="eyebrow">${esc(opts.eyebrow || groupLabel(s))}</div>
-    <div class="dayno">${esc(s.label || `${D.words.step} ${i + 1}`)}${p.done[s.id] && !opts.hideDone ? ` · <span style="color:var(--accent)">done</span>` : ""}</div>
+    ${trail(i)}
+    <div class="dayno">${opts.eyebrow ? `<span style="color:var(--accent)">${esc(opts.eyebrow)}</span> · ` : ""}${esc(s.label || `${D.words.step} ${i + 1}`)}${p.done[s.id] && !opts.hideDone ? ` · <span style="color:var(--accent)">done</span>` : ""}</div>
     <h1 class="big">${esc(s.title)}</h1>
     ${s.aim ? `<p class="aim">${inline(s.aim)}</p>` : ""}
     ${s.blocks ? `<div class="blocks step-blocks">${blocks(s.blocks)}</div>` : ""}
     ${action ? `<div class="play">${action}</div>` : ""}
     ${rows.length ? `<div class="rows">${rows.join("")}</div>` : ""}`;
+}
+// The stretch of the path around step i: its group, or a window of steps when there are no groups.
+function trail(i, dark) {
+  const s = D.steps[i], gi = groupOf(s), nx = nextIdx(), p = prog();
+  let list, left, right = "";
+  if (gi >= 0) {
+    list = D.steps.filter((x) => x.group === s.group);
+    left = `${D.words.group} ${gi + 1} of ${D.groups.length} · ${D.groups[gi].title}`;
+    right = `${list.indexOf(s) + 1} of ${list.length}`;
+  } else if (D.groups.length) {
+    list = D.steps.filter((x) => groupOf(x) < 0).concat(D.steps.filter((x) => x.group === D.groups[0].id));
+    left = `Before ${D.words.group} 1`;
+  } else {
+    list = D.steps; left = D.title; right = `${i + 1} of ${D.steps.length}`;
+  }
+  let a = 0, b = list.length;
+  if (list.length > 12) { const k = list.indexOf(s); a = Math.max(0, Math.min(k - 5, list.length - 11)); b = a + 11; }
+  const win = list.slice(a, b), nk = win.findIndex((x) => idx(x.id) === nx);
+  const doneTo = nk >= 0 ? nk : nx < 0 || idx(win[win.length - 1].id) < nx ? win.length - 1 : 0;
+  const dots = win.map((x) => { const j = idx(x.id); return `<i class="${p.done[x.id] ? "d" : ""}${j === nx ? " now" : ""}${j === i && j !== nx ? " see" : ""}"></i>`; });
+  if (a > 0) dots.unshift('<i class="end"></i>');
+  if (b < list.length) dots.push('<i class="end"></i>');
+  const f = win.length > 1 ? doneTo / (win.length - 1) : 0;
+  return `<div class="trail" role="img" aria-label="${esc(left + (right ? ", " + right : ""))}"><div class="tb"><span class="fill" style="width:calc((100% - 10px) * ${f.toFixed(3)})"></span>${dots.join("")}</div><div class="tc"><span>${esc(left)}</span><span>${esc(right)}</span></div></div>`;
 }
 function vWelcome() {
   return `<div class="welcome"><h1 class="wordmark">Verger</h1><p class="tagline">One step at a time.</p>
@@ -432,24 +495,22 @@ function vPanel(i, pid) {
 }
 function vSteps() {
   const nx = nextIdx(), p = prog(), total = D.steps.length, done = D.steps.filter((s) => p.done[s.id]).length;
-  const dot = (s, extra = "") => { const i = idx(s.id); return `<a class="dot${p.done[s.id] ? " d" : ""}${i === nx ? " now" : ""}${extra}" href="#/step/${i}" aria-label="${esc(s.label + ", " + s.title)}">${esc(s.short || i + 1)}</a>`; };
+  const dot = (s) => { const i = idx(s.id); return `<a class="dot${p.done[s.id] ? " d" : ""}${i === nx ? " now" : ""}" href="#/step/${i}" aria-label="${esc(s.label + ", " + s.title)}">${esc(s.short || i + 1)}</a>`; };
+  const state = (ss) => ss.every((s) => p.done[s.id]) ? "done" : ss.some((s) => idx(s.id) === nx) ? "now" : "";
+  const stepNode = (s) => { const i = idx(s.id); return `<a class="tn ${state([s])}" href="#/step/${i}"><span class="nd"></span><span class="th"><b>${esc(s.title)}</b><span>${p.done[s.id] ? "" : i === nx ? "Next" : ""}</span></span><small>${esc(s.label)}</small></a>`; };
   const row = (s) => { const i = idx(s.id); return `<a class="row" href="#/step/${i}"><span class="l">${esc(s.title)}<small>${esc(s.label)}</small></span><span class="r">${p.done[s.id] ? `<span class="mark">${ICON.check}</span>` : i === nx ? "Next" : ""}${ICON.chev}</span></a>`; };
   const loose = D.steps.filter((s) => groupOf(s) < 0);
-  const grouped = D.groups.length > 0;
-  const looseHTML = grouped
-    ? loose.map((s) => `<a class="begin" href="#/step/${idx(s.id)}">${dot(s, " solo").replace(/^<a/, "<span").replace(/<\/a>$/, "</span>").replace(/ href="[^"]*"/, "")}<span>${esc(s.title)}</span></a>`).join("")
-    : `<div style="border-top:1px solid var(--line)">${loose.map(row).join("")}</div>`;
   const groups = D.groups.map((g, gi) => {
-    const ss = D.steps.filter((s) => s.group === g.id), c = ss.filter((s) => p.done[s.id]).length;
-    const asGrid = ss.length <= 10 && ss.every((s) => String(s.short || "").length > 0 && String(s.short).length <= 3);
-    return `<div class="stage"><div class="sh"><b><em>${gi + 1}</em>${esc(g.title)}</b><span>${c ? c + " of " + ss.length : ""}</span></div>${asGrid ? `<div class="grid">${ss.map((s) => dot(s)).join("")}</div>` : ss.map(row).join("")}</div>`;
+    const ss = D.steps.filter((s) => s.group === g.id), c = ss.filter((s) => p.done[s.id]).length, st = state(ss);
+    const asDots = ss.length <= 10 && ss.every((s) => String(s.short || "").length > 0 && String(s.short).length <= 3);
+    const body = asDots ? `<div class="seg" style="grid-template-columns:repeat(${Math.max(ss.length, 5)},1fr)">${ss.map(dot).join("")}</div>` : `<div class="sub">${ss.map(row).join("")}</div>`;
+    return `<div class="tn ${st}"><span class="nd"></span><div class="th"><b><em>${gi + 1}</em>${esc(g.title)}</b><span>${st === "done" ? "Done" : c ? c + " of " + ss.length : st === "now" ? "Now" : ""}</span></div>${body}</div>`;
   }).join("");
   const withAudio = D.steps.filter((s) => s.audio), rec = withAudio.filter(hasAudio).length;
   return `<div class="topline"><span class="eyebrow">${esc(D.words.steps)}</span><a href="#/shelf">Discs</a></div>
     <div class="disc-title">${esc(D.title)}</div>
-    <div class="prog"><b>${done}<span> of ${total}</span></b></div>
-    <div class="pbar"><i style="width:${(done / total) * 100}%"></i></div>
-    ${looseHTML}${groups}
+    <div class="prog" style="margin-bottom:34px"><b>${done}<span> of ${total}</span></b></div>
+    <div class="path">${loose.map(stepNode).join("")}${groups}</div>
     ${withAudio.length ? `<div class="foot"><button class="row" data-act="media"><span class="l">Recordings</span><span class="r">${rec} of ${withAudio.length} · Add${ICON.chev}</span></button></div>` : ""}`;
 }
 function vLibrary() {
@@ -494,7 +555,7 @@ async function openPlayer(i) {
     navigator.mediaSession.setActionHandler("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
   }
   P.innerHTML = `<button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
-    <div class="t"><div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2></div>
+    <div class="t"><div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2>${trail(i)}</div>
     <div class="ring"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/></svg>
       <button class="pp" data-act="toggle" aria-label="Pause">${ICON.pause}</button></div>
     <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(lenLabel(s))}</span><span style="width:44px"></span></div>`;
@@ -579,7 +640,11 @@ function route(keep) {
   app.innerHTML = html;
   if (D) hydrate(app);
   tabs(tab);
-  if (!keep || h !== lastHash) window.scrollTo(0, 0);
+  if (!keep || h !== lastHash) {
+    window.scrollTo(0, 0);
+    const here = view === "steps" && app.querySelector(".tn.now");
+    if (here && here.getBoundingClientRect().top > innerHeight * 0.6) here.scrollIntoView({ block: "center" });
+  }
   lastHash = h;
 }
 window.addEventListener("hashchange", () => { navDepth++; route(); });

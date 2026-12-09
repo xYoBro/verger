@@ -69,7 +69,7 @@ Zip rules:
 |---|---|---|
 | `id` | required | Unique within the disc. Progress is kept by id, so keep ids stable between versions. Loose audio files are matched to steps by id (see below). |
 | `label` | | "Day 3". Defaults to `words.step` and the position. |
-| `short` | | A few characters for the progress grid. When every step in a group has one and the group has 10 steps or fewer, the group is drawn as a grid of dots; otherwise as a list. |
+| `short` | | A few characters for the dots on the path. When every step in a group has one and the group has 10 steps or fewer, the group is drawn as a row of numbered dots; otherwise as a list under its point on the path. |
 | `title` | required | The step's name. |
 | `group` | | A group `id`. Steps without one are listed first, before the groups. |
 | `aim` | | One or two sentences: what this step is for. |
@@ -155,3 +155,10 @@ matching id wins), so `day-07_v2.mp3` fills step `day-07`.
 Discs and media are kept in the browser's IndexedDB; progress, positions and
 lengths in localStorage, per disc id. Nothing is sent anywhere. Removing a disc
 from the shelf deletes its media and its progress on that phone.
+
+## Where you are
+
+Verger always draws your place as a path. Today, each step and the player show
+the stretch you're on: the current group's steps (or, without groups, a window
+of steps) as dots on a line, done ones filled, yours ringed. Steps opens as the
+whole path, each group a point on it, scrolled to where you are.

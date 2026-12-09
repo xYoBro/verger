@@ -21,7 +21,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   const shot = (n) => SHOTS && page.screenshot({ path: `${SHOTS}/${n}.png` });
   const text = () => page.evaluate(() => document.querySelector("#app").innerText);
   const clearToast = () => page.evaluate(() => { document.querySelector("#toast").textContent = ""; });
-  const go = async (sel, re) => { await page.click(sel); await page.waitForFunction((s) => new RegExp(s).test(document.querySelector("#app").innerText), re.source); return text(); };
+  const go = async (sel, re) => { await page.click(sel); await page.waitForFunction(([s, f]) => new RegExp(s, f).test(document.querySelector("#app").innerText), [re.source, re.flags]); return text(); };
   const toast = async (re) => { await page.waitForFunction((s) => new RegExp(s).test(document.querySelector("#toast").textContent), re.source); return page.textContent("#toast"); };
   const wide = async (where) => ok(await page.evaluate(() => document.documentElement.scrollWidth <= 440), `no sideways scroll: ${where}`);
   const tab = async (label) => { const before = await page.evaluate(() => location.hash); await page.click(`nav.tabs a:text-is("${label}")`); await page.waitForTimeout(50); };
@@ -49,6 +49,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   ok(/Arrive/.test(t) && /Day 1/.test(t), "Today shows the first step");
   ok(await page.isVisible("button.go"), "audio in the disc: the one action is Play");
   ok(/1 min/.test(t), "length shows beside Play");
+  ok((await page.$$(".trail .tb i.now")).length === 1 && /1 of 5/i.test(t), "Today: the path shows where you are (1 of 5)");
   await shot("02-sample-today"); await wide("Today");
 
   await page.click("button.go");
@@ -56,6 +57,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   ok(await page.isVisible("#player") && !(await page.isVisible("#tabs")), "player fills the screen, tabs hidden");
   await page.waitForTimeout(1200); await shot("03-player");
   ok(/left/.test(await page.textContent("#player .left")), "player counts time left");
+  ok(await page.isVisible("#player .trail .tb i.now"), "player: the path shows where you are");
   await page.click('[data-act="back15"]');
   await finish();
   t = await text();
@@ -64,6 +66,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   await page.waitForFunction(() => /Breathe in fours/.test(document.querySelector("#app").innerText));
   t = await text();
   ok(/Day 1 done/.test(t) && /Tomorrow/i.test(t), "Done: Today shows Day 1 done, then Tomorrow");
+  ok((await page.$$(".trail .tb i.d")).length === 1 && /2 of 5/i.test(t), "path: one done, now at 2 of 5");
   await shot("04-tomorrow");
 
   // library link from a step, weekday page, cue
@@ -72,7 +75,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   t = await go('nav.tabs a:text-is("Notes")', /Words to keep/);
   const sampleSets = { 1: "Walk", 4: "Walk", 2: "Eat", 5: "Eat", 3: "Leave", 6: "Leave", 0: "Rest" };
   ok(new RegExp(sampleSets[new Date().getDay()] + "[^\\n]* today").test(t), "library list says what today's set is");
-  await go('a.row:has-text("Something for today")', /Leave a room/);
+  await go('a.row:has-text("Something for today")', /the week/i);
   ok(await page.isVisible(".todaycard") && await page.isVisible(".set.now"), "weekday page: today's card first, today's set marked");
   await go('nav.tabs a:text-is("Notes")', /Words to keep/); await go('a.row:has-text("Words to keep")', /Slow down/);
   await page.click('[data-act="cue"]');
@@ -83,9 +86,9 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   // guided panel on a step without audio
   t = await go('nav.tabs a:text-is("Days")', / of 5/);
   ok(/1 of 5/.test(t), "Days: 1 of 5");
-  ok(await page.$$eval(".row", (r) => r.length) >= 5, "ungrouped disc: steps as a list");
+  ok((await page.$$(".path .tn")).length === 5 && (await page.$$(".path .tn.done")).length === 1 && (await page.$$(".path .tn.now")).length === 1, "ungrouped disc: Days drawn as a path, done and next marked");
   await shot("05-sample-days"); await wide("Days list");
-  await go('a.row:has-text("Read slowly")', /Three short lines/);
+  await go('a.tn:has-text("Read slowly")', /Three short lines/);
   ok(await page.isVisible('a.pill:has-text("Done")'), "no audio: the one action is Done");
   await go('a.row:has-text("Reading")', /Once, slowly/);
   ok(/Read/.test(await page.textContent(".stepname")) && (await page.$$(".steps4 i.on")).length === 1, "guided: first move");
@@ -116,8 +119,8 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     ok(await page.isVisible("button.go"), "next step's recording is ready too");
 
     t = await go("nav.tabs a:nth-child(2)", /Recordings/);
-    ok(await page.$$eval(".grid", (g) => g.length) >= 1, "grouped disc: groups drawn as dot grids");
-    ok((await page.$$(".dot.d")).length >= 1 && (await page.$$(".dot.now")).length === 1, "grid marks done and next");
+    ok((await page.$$(".path .tn .seg")).length >= 1, "grouped disc: each group is a stretch of the path");
+    ok((await page.$$(".path .tn.done")).length >= 1 && (await page.$$(".dot.now")).length === 1 && (await page.$$(".path .tn.now")).length === 1, "path marks done, next and the current group");
     ok(/Recordings/.test(t) && /2 of/.test(t), "Days footer counts recordings on this phone");
     await shot("08-disc2-days"); await wide("disc 2 grid");
 
