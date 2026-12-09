@@ -600,24 +600,75 @@ function stagesOf() {
   if (loose.length) (P.length ? P[P.length - 1].steps.push(...loose) : P.push({ num: 0, title: D.title, steps: loose }));
   return P;
 }
-// A hand-drawn feeling: one long wave through the whole course, each step a little off the beat.
+// Each stage gets its own winding shape, drawn from a seed (disc id + stage), so it is the same
+// every time and on every device. A shape is kept only if every label clears the line and the
+// screen edge at both a small and a large phone width; otherwise the next seed is tried.
 const TW = 380, TOP = 50, GAP = 88;
-function trailPt(j) { return [TW / 2 + TW * (0.25 + 0.05 * Math.sin(j * 2.3)) * Math.sin(j * 0.92 + 0.6), Math.sin(j * 1.7) * 7]; }
-function trail2(steps, j0, nx, p) {
-  const n = steps.length, H = TOP * 2 + (n - 1) * GAP;
-  const pt = (k) => { const [x, dy] = trailPt(j0 + k); return [x, TOP + k * GAP + dy]; };
-  const seg = (k) => {
-    const [a, b, c, d] = [pt(k - 1), pt(k), pt(k + 1), pt(k + 2)];
-    const c1 = [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6], c2 = [c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6];
-    return `M${b[0].toFixed(1)} ${b[1].toFixed(1)}C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${c[0].toFixed(1)} ${c[1].toFixed(1)}`;
-  };
+function seedOf(str) { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function bez(P, k) { // Catmull-Rom from node k to node k+1 as cubic control points; P(k) gives node k
+  const [a, b, c, d] = [P(k - 1), P(k), P(k + 1), P(k + 2)];
+  return [b, [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6], [c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6], c];
+}
+function bAt([p0, p1, p2, p3], t) { const u = 1 - t; return [0, 1].map((i) => u * u * u * p0[i] + 3 * u * u * t * p1[i] + 3 * u * t * t * p2[i] + t * t * t * p3[i]); }
+const labelPx = (s, now) => Math.max(((now ? 7 : 0) + String(s.label).length) * 7.4, String(s.title).length * 9.6) + 6;
+function trailLayout(steps, key, nxId) {
+  const n = steps.length;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const r = rng(seedOf(key) + attempt * 7919), R = (a, b) => a + (b - a) * r();
+    const A1 = R(0.14, 0.27) * TW, f1 = R(0.55, 1.25), p1 = R(0, 6.283), A2 = R(0, 0.07) * TW, f2 = R(1.6, 2.6), p2 = R(0, 6.283);
+    const c = TW * R(0.45, 0.55), drift = R(-0.2, 0.2) * TW;
+    const raw = [];
+    for (let k = -2; k <= n + 1; k++) {
+      const t = n > 1 ? k / (n - 1) - 0.5 : 0;
+      let x = c + drift * t + A1 * Math.sin(f1 * k + p1) + A2 * Math.sin(f2 * k + p2) + R(-0.03, 0.03) * TW;
+      x = Math.min(TW * 0.84, Math.max(TW * 0.16, x));
+      raw.push([x, TOP + k * GAP + R(-9, 9)]);
+    }
+    const pts = raw, P = (k) => pts[k + 2]; // pts[k + 2] is node k
+    const sides = [];
+    let ok = true;
+    for (let k = 0; k < n && ok; k++) {
+      const s = steps[k], now = true, gap = now ? 34 : 28, [x, y] = P(k);
+      const segs = [bez(P, k - 1), bez(P, k)]; // into and out of node k
+      let chosen = null;
+      const order = x > TW / 2 ? ["l", "r"] : ["r", "l"];
+      for (const side of order) {
+        let fits = true;
+        for (const cw of [319, 504]) { // smallest and largest phone column, in px
+          const u = cw / TW, room = side === "l" ? x * u - gap : (TW - x) * u - gap, need = labelPx(s, now);
+          const lines = Math.ceil(need / Math.max(room, 1));
+          if (room < 96 || lines > 2) { fits = false; break; }
+          const hh = (18 + 22 * lines) / 2 + 6, x0 = side === "l" ? 0 : x * u + 28 - 6, x1 = side === "l" ? x * u - 28 + 6 : cw; // nearest a label ever sits
+          for (const sg of segs) for (let i = 0; i <= 30 && fits; i++) {
+            const [px, py] = bAt(sg, i / 30), X = px * u, Y = (py - y) * u;
+            if (X > x0 && X < x1 && Math.abs(Y) < hh) fits = false;
+          }
+          if (!fits) break;
+        }
+        if (fits) { chosen = side; break; }
+      }
+      if (!chosen) ok = false; else sides.push(chosen);
+    }
+    if (ok) return { P, sides };
+  }
+  // no clean seed (very long titles): fall back to the last try with labels on the roomier side
+  const P = (k) => [TW * (0.5 + 0.18 * Math.sin(k * 0.9)), TOP + k * GAP], sides = [];
+  for (let k = 0; k < n; k++) sides.push(P(k)[0] > TW / 2 ? "l" : "r");
+  return { P, sides };
+}
+function trail2(steps, key, nx, p) {
+  const n = steps.length, H = TOP * 2 + (n - 1) * GAP, nxId = nx >= 0 ? D.steps[nx].id : null;
+  const { P, sides } = trailLayout(steps, key, nxId);
+  const f = (v) => v.toFixed(1);
+  const seg = (k) => { const [b, c1, c2, c] = bez(P, k); return `M${f(b[0])} ${f(b[1])}C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(c[0])} ${f(c[1])}`; };
   const done = (k) => k >= 0 && k < n && p.done[steps[k].id];
   let paths = `<path class="tail seg-todo" d="${seg(-1)}"/>`;
   for (let k = 0; k < n - 1; k++) paths += `<path class="${done(k) ? "seg-done" : "seg-todo"}" d="${seg(k)}"/>`;
   paths += `<path class="tail seg-todo" d="${seg(n - 1)}"/>`;
   const nodes = steps.map((s, k) => {
-    const i = idx(s.id), [x, y] = pt(k), st = p.done[s.id] ? "done" : i === nx ? "now" : "";
-    const lx = (x / TW) * 100, ly = (y / H) * 100, left = x > TW / 2, gap = st === "now" ? 34 : 28;
+    const i = idx(s.id), [x, y] = P(k), st = p.done[s.id] ? "done" : i === nx ? "now" : "";
+    const lx = (x / TW) * 100, ly = (y / H) * 100, left = sides[k] === "l", gap = st === "now" ? 34 : 28;
     const pos = left ? `left:0;right:calc(${(100 - lx).toFixed(2)}% + ${gap}px)` : `left:calc(${lx.toFixed(2)}% + ${gap}px);right:0`;
     return `<a class="tn ${st}" href="#/step/${i}" style="left:${lx.toFixed(2)}%;top:${ly.toFixed(2)}%" aria-label="${esc(`${s.label}, ${s.title}${st === "done" ? ", done" : st === "now" ? ", next" : ""}`)}"><span class="nd">${esc(s.short || i + 1)}</span></a>
       <a class="lb ${left ? "l" : ""} ${st}" href="#/step/${i}" tabindex="-1" aria-hidden="true" style="${pos};top:${ly.toFixed(2)}%"><small>${st === "now" ? "Next · " : ""}${esc(s.label)}</small>${esc(s.title)}</a>`;
@@ -629,17 +680,18 @@ function vSteps() {
   const nx = nextIdx(), p = prog(), total = D.steps.length, done = D.steps.filter((s) => p.done[s.id]).length;
   const P = stagesOf(), nxId = nx >= 0 ? D.steps[nx].id : null;
   let nowK = P.findIndex((pn) => pn.steps.some((s) => s.id === nxId)); if (nowK < 0) nowK = P.length - 1;
-  let j = 0;
   const panels = P.map((pn, k) => {
-    const c = pn.steps.filter((s) => p.done[s.id]).length, j0 = j; j += pn.steps.length + 1;
+    const c = pn.steps.filter((s) => p.done[s.id]).length;
     const next = P[k + 1];
     return `<section class="stage" aria-label="${esc(pn.title)}">${P.length > 1 ? `<div class="sh">${pn.num ? `<span class="eyebrow">${esc(D.words.group)} ${pn.num} of ${D.groups.length}</span>` : ""}<div class="shr"><h3>${esc(pn.title)}</h3><span>${c === pn.steps.length ? "Done" : `${c} of ${pn.steps.length}`}</span></div></div>` : ""}
-      ${trail2(pn.steps, j0, nx, p)}
+      ${trail2(pn.steps, `${D.id}/${k}/${pn.title}`, nx, p)}
       ${next ? `<button class="nextstage" data-act="stage" data-to="${k + 1}">${esc(next.title)}${ICON.chev}</button>` : ""}</section>`;
   }).join("");
   let ov = "";
   if (P.length > 1) {
-    const xs = P.map((_, k) => 4 + (k * 92) / (P.length - 1)), wy = (x) => 50 + 26 * Math.sin((x / 100) * Math.PI * 2.2 + 0.4);
+    const r = rng(seedOf(D.id + "/overview")), R = (a, b) => a + (b - a) * r();
+    const [fa, pa, fb, pb, mix] = [R(1.4, 2.6), R(0, 6.283), R(3.2, 5.2), R(0, 6.283), R(0.15, 0.35)];
+    const xs = P.map((_, k) => 4 + (k * 92) / (P.length - 1)), wy = (x) => 50 + 30 * ((1 - mix) * Math.sin((x / 100) * Math.PI * fa + pa) + mix * Math.sin((x / 100) * Math.PI * fb + pb));
     const line = (a, b) => { let d = ""; for (let x = a; x <= b + 0.01; x += 1) d += `${d ? "L" : "M"}${x.toFixed(1)} ${wy(x).toFixed(1)}`; return d; };
     const nowX = xs[nowK];
     ov = `<div class="ov" aria-label="The whole path"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">

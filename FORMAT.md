@@ -183,6 +183,9 @@ the walked part solid, the rest dotted, the next step ringed. Above it, a small
 line with a point for every stage shows the whole sequence and where you are.
 Swipe sideways or tap a point to move between stages; Days opens on yours.
 Steps outside any group join the stage after them.
+Each stage's trail has its own shape, drawn from the disc's id and the stage,
+so it looks the same every time and on every phone, and never shifts as you go.
+The shape is chosen so no label touches the line or the edge of the screen.
 
 ## Where things live
 
