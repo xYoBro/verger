@@ -176,10 +176,13 @@ kept only for steps not yet done.
 
 ## Where you are
 
-Verger always draws your place as a path. Today, each step and the player show
-the stretch you're on: the current group's steps (or, without groups, a window
-of steps) as dots on a line, done ones filled, yours ringed. Steps opens as the
-whole path, each group a point on it, scrolled to where you are.
+Verger always draws your place as a path. Today and the player show the
+stretch you're on as dots on a line. Days shows one stage per screen (each
+group, or tens of steps for a long disc without groups) as a winding trail:
+the walked part solid, the rest dotted, the next step ringed. Above it, a small
+line with a point for every stage shows the whole sequence and where you are.
+Swipe sideways or tap a point to move between stages; Days opens on yours.
+Steps outside any group join the stage after them.
 
 ## Where things live
 

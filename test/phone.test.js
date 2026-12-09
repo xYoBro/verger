@@ -94,9 +94,10 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   // guided panel on a step without audio
   t = await go('nav.tabs a:has-text("Days")', / of 5/);
   ok(/1 of 5/.test(t), "Days: 1 of 5");
-  ok((await page.$$(".path .tn")).length === 5 && (await page.$$(".path .tn.done")).length === 1 && (await page.$$(".path .tn.now")).length === 1, "ungrouped disc: Days drawn as a path, done and next marked");
+  ok((await page.$$(".tw a.tn")).length === 5 && (await page.$$(".tw a.tn.done")).length === 1 && (await page.$$(".tw a.tn.now")).length === 1, "short disc: one winding trail, done and next marked");
+  ok((await page.$$(".tw path.seg-done")).length >= 1 && (await page.$$(".tw path.seg-todo")).length >= 1 && !(await page.$(".ov")), "trail: walked part solid, the rest dotted; no overview for one stage");
   await shot("05-sample-days"); await wide("Days list");
-  await go('a.tn:has-text("Read slowly")', /Three short lines/);
+  await go('a.lb:has-text("Read slowly")', /Three short lines/);
   ok(await page.isVisible('a.pill:has-text("Done")'), "no audio: the one action is Done");
   await go('a.row:has-text("Reading")', /Once, slowly/);
   ok(/Read/.test(await page.textContent(".stepname")) && (await page.$$(".steps4 i.on")).length === 1, "guided: first move");
@@ -177,15 +178,39 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     await page.waitForFunction(() => /done/.test(document.querySelector("#app").innerText));
     ok(await page.isVisible("button.go"), "next step's recording is ready too");
 
-    await page.click("nav.tabs a:nth-child(2)"); await page.waitForSelector(".path"); t = await text();
-    ok((await page.$$(".path .tn .seg")).length >= 1, "grouped disc: each group is a stretch of the path");
-    ok((await page.$$(".path .tn.done")).length >= 1 && (await page.$$(".dot.now")).length === 1 && (await page.$$(".path .tn.now")).length === 1, "path marks done, next and the current group");
+    await page.click("nav.tabs a:nth-child(2)"); await page.waitForSelector(".stages"); await page.waitForTimeout(150); t = await text();
+    const nStages = (await page.$$(".stage")).length;
+    ok(nStages >= 2 && (await page.$$(".ov button")).length === nStages, `grouped disc: ${nStages} stages, each a point on the overview`);
+    ok((await page.$$(".tw a.tn.done")).length >= 1 && (await page.$$(".ov button.now")).length === 1 && (await page.$$(".tw a.tn.now")).length === 1, "trail marks done and next; overview marks the stage you're in");
+    const onScreen = () => page.evaluate(() => { const b = document.querySelector(".stages"); return [Math.round(b.scrollLeft / b.clientWidth), Number(b.dataset.now), [...document.querySelectorAll(".ov button")].findIndex((x) => x.classList.contains("on"))]; });
+    let [shown, nowK, onPip] = await onScreen();
+    ok(shown === nowK && onPip === nowK, "Days opens on today's stage");
+    const nowBox = await page.$eval(".stage:nth-child(" + (nowK + 1) + ") .tn.now", (e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; });
+    ok(nowBox[0] >= 0 && nowBox[1] <= 440, "today's day is on screen");
+    await shot("08-disc2-days"); await wide("disc 2 days");
+    await page.click(".stage:nth-child(" + (nowK + 1) + ") .nextstage");
+    await page.waitForFunction((k) => { const b = document.querySelector(".stages"); return Math.abs(b.scrollLeft - (k + 1) * b.clientWidth) < 2; }, nowK);
+    await page.waitForTimeout(200);
+    [shown, , onPip] = await onScreen();
+    ok(shown === nowK + 1 && onPip === nowK + 1, "next-stage button slides to the next stage; overview follows");
+    await page.waitForTimeout(700);
+    const headTop = await page.$eval(".stage:nth-child(" + (nowK + 2) + ") .shr", (e) => e.getBoundingClientRect().top);
+    ok(headTop > 0 && headTop < 500, "the next stage opens at its top, with the overview in view");
+    await shot("08b-disc2-next-stage");
+    // a sideways swipe: scroll the strip the way a finger does
+    await page.evaluate(() => { const b = document.querySelector(".stages"); b.scrollBy({ left: b.clientWidth }); });
+    await page.waitForTimeout(400);
+    [shown, , onPip] = await onScreen();
+    ok(shown === nowK + 2 && onPip === shown, "sideways scroll moves one stage; overview follows");
+    await page.click('.ov button[data-to="0"]');
+    await page.waitForFunction(() => document.querySelector(".stages").scrollLeft < 2);
+    ok(true, "tapping a point on the overview goes to that stage");
     ok(!/Move to another|Recordings/.test(t), "Days is only the path");
     t = await go('nav.tabs a:has-text("Discs")', /Recordings/);
     ok(/2 of \d+ on this device/.test(t), "Discs counts recordings on this phone: " + (t.match(/\d+ of \d+ on this device/) || [""])[0]);
     ok(/Also on this device/i.test(t) && /A Short Pause/.test(t), "Discs lists the other disc on this phone");
     await shot("16-discs-two"); await wide("Discs with two");
-    await page.click("nav.tabs a:nth-child(2)"); await page.waitForSelector(".path");
+    await page.click("nav.tabs a:nth-child(2)"); await page.waitForSelector(".stages");
     await shot("08-disc2-days"); await wide("disc 2 grid");
 
     // reload: everything stays on the phone
