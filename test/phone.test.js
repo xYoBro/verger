@@ -24,7 +24,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   const go = async (sel, re) => { await page.click(sel); await page.waitForFunction(([s, f]) => new RegExp(s, f).test(document.querySelector("#app").innerText), [re.source, re.flags]); return text(); };
   const toast = async (re) => { await page.waitForFunction((s) => new RegExp(s).test(document.querySelector("#toast").textContent), re.source); return page.textContent("#toast"); };
   const wide = async (where) => ok(await page.evaluate(() => document.documentElement.scrollWidth <= 440), `no sideways scroll: ${where}`);
-  const tab = async (label) => { const before = await page.evaluate(() => location.hash); await page.click(`nav.tabs a:text-is("${label}")`); await page.waitForTimeout(50); };
+  const tab = async (label) => { const before = await page.evaluate(() => location.hash); await page.click(`nav.tabs a:has-text("${label}")`); await page.waitForTimeout(50); };
   const finish = async () => { // jump to the last second of the playing recording and let it end
     await page.waitForFunction(() => !document.querySelector("#audio").paused && document.querySelector("#audio").duration > 0);
     await page.evaluate(() => { const a = document.querySelector("#audio"); a.currentTime = a.duration - 0.6; });
@@ -51,6 +51,14 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   ok(/1 min/.test(t), "length shows beside Play");
   ok((await page.$$(".trail .tb i.now")).length === 1 && /1 of 5/i.test(t), "Today: the path shows where you are (1 of 5)");
   await shot("02-sample-today"); await wide("Today");
+  const tabNames = await page.$$eval("nav.tabs a", (a) => a.map((x) => x.innerText.trim()));
+  ok(tabNames.join(",") === "Today,Days,Notes,Discs", "tab bar: Today, Days, Notes, Discs, each with an icon (" + tabNames + ")");
+  ok((await page.$$("nav.tabs a svg")).length === 4, "every tab has an icon");
+  t = await go('nav.tabs a:has-text("Discs")', /Move to another device/);
+  ok(/Playing/i.test(t) && /A Short Pause/.test(t) && /Recordings/.test(t) && /Load a disc/.test(t), "Discs: the disc playing, its recordings, moving, loading, all on one page");
+  ok(!(await page.isVisible('[data-act="remove"]')), "Discs: Remove stays hidden until Edit");
+  await shot("15-discs"); await wide("Discs");
+  await page.click('nav.tabs a:has-text("Today")'); await page.waitForSelector("h1.big");
 
   await page.click("button.go");
   await page.waitForFunction(() => !document.querySelector("#audio").paused);
@@ -72,19 +80,19 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   // library link from a step, weekday page, cue
   t = await go('a.row:has-text("Breathing in fours")', /Hold for/);
   ok(/Hold for/.test(t), "step link opens its library page");
-  t = await go('nav.tabs a:text-is("Notes")', /Words to keep/);
+  t = await go('nav.tabs a:has-text("Notes")', /Words to keep/);
   const sampleSets = { 1: "Walk", 4: "Walk", 2: "Eat", 5: "Eat", 3: "Leave", 6: "Leave", 0: "Rest" };
   ok(new RegExp(sampleSets[new Date().getDay()] + "[^\\n]* today").test(t), "library list says what today's set is");
   await go('a.row:has-text("Something for today")', /the week/i);
   ok(await page.isVisible(".todaycard") && await page.isVisible(".set.now"), "weekday page: today's card first, today's set marked");
-  await go('nav.tabs a:text-is("Notes")', /Words to keep/); await go('a.row:has-text("Words to keep")', /Slow down/);
+  await go('nav.tabs a:has-text("Notes")', /Words to keep/); await go('a.row:has-text("Words to keep")', /Slow down/);
   await page.click('[data-act="cue"]');
   ok(/S d\.\s*L u\.\s*B a\./.test(await page.textContent(".prayer")), "First letters reduces the text");
-  await go('nav.tabs a:text-is("Notes")', /Words to keep/); await go('a.row:has-text("Words to keep")', /practise/);
+  await go('nav.tabs a:has-text("Notes")', /Words to keep/); await go('a.row:has-text("Words to keep")', /practise/);
   ok(/Slow down/.test(await page.textContent(".prayer")), "First letters resets when you come back");
 
   // guided panel on a step without audio
-  t = await go('nav.tabs a:text-is("Days")', / of 5/);
+  t = await go('nav.tabs a:has-text("Days")', / of 5/);
   ok(/1 of 5/.test(t), "Days: 1 of 5");
   ok((await page.$$(".path .tn")).length === 5 && (await page.$$(".path .tn.done")).length === 1 && (await page.$$(".path .tn.now")).length === 1, "ungrouped disc: Days drawn as a path, done and next marked");
   await shot("05-sample-days"); await wide("Days list");
@@ -100,7 +108,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
   // ---------- move to another device ----------
   const SAMPLE = __dirname + "/../samples/a-short-pause.zip", PLACE = "/tmp/verger-place-test.json";
-  t = await go('nav.tabs a:text-is("Days")', /Move to another device/);
+  t = await go('nav.tabs a:has-text("Discs")', /Move to another device/);
   t = await go('a.row:has-text("Move to another device")', /Send my place/);
   ok(/1 done/.test(t) && /Load a disc/.test(t), "move page: says what goes, one button, two steps for the other device");
   await shot("12-move"); await wide("move");
@@ -169,10 +177,15 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     await page.waitForFunction(() => /done/.test(document.querySelector("#app").innerText));
     ok(await page.isVisible("button.go"), "next step's recording is ready too");
 
-    t = await go("nav.tabs a:nth-child(2)", /Recordings/);
+    await page.click("nav.tabs a:nth-child(2)"); await page.waitForSelector(".path"); t = await text();
     ok((await page.$$(".path .tn .seg")).length >= 1, "grouped disc: each group is a stretch of the path");
     ok((await page.$$(".path .tn.done")).length >= 1 && (await page.$$(".dot.now")).length === 1 && (await page.$$(".path .tn.now")).length === 1, "path marks done, next and the current group");
-    ok(/Recordings/.test(t) && /2 of/.test(t), "Days footer counts recordings on this phone");
+    ok(!/Move to another|Recordings/.test(t), "Days is only the path");
+    t = await go('nav.tabs a:has-text("Discs")', /Recordings/);
+    ok(/2 of \d+ on this device/.test(t), "Discs counts recordings on this phone: " + (t.match(/\d+ of \d+ on this device/) || [""])[0]);
+    ok(/Also on this device/i.test(t) && /A Short Pause/.test(t), "Discs lists the other disc on this phone");
+    await shot("16-discs-two"); await wide("Discs with two");
+    await page.click("nav.tabs a:nth-child(2)"); await page.waitForSelector(".path");
     await shot("08-disc2-days"); await wide("disc 2 grid");
 
     // reload: everything stays on the phone
@@ -186,7 +199,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
     // library if the disc has one
     const tabs = await page.$$eval("nav.tabs a", (a) => a.map((x) => x.textContent));
-    if (tabs.length === 3) {
+    if (tabs.length === 4) {
       await go("nav.tabs a:nth-child(3)", /./); await page.waitForSelector(".glist"); await shot("09-disc2-library"); await wide("disc 2 library");
       const rows = await page.$$eval(".glist .row", (r) => r.map((x) => x.getAttribute("href")));
       for (const h of rows) {
@@ -197,13 +210,16 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     }
 
     // shelf: switch back to the sample, then remove it
-    await page.goto(URL0 + "#/shelf"); await page.waitForSelector(".wordmark");
-    ok((await page.$$('[data-act="remove"]')).length === 2, "shelf lists both discs");
-    await shot("11-shelf"); await wide("shelf");
+    await page.goto(URL0 + "#/shelf"); await page.waitForSelector(".titlerow");
+    await page.click('[data-act="edit"]');
+    ok((await page.$$('[data-act="remove"]')).length === 2 && /Done/.test(await page.textContent('[data-act="edit"]')), "Edit shows Remove beside both discs");
+    await shot("11-shelf-edit"); await wide("shelf edit");
+    await page.click('[data-act="edit"]');
     await page.click('[data-act="use"][data-id="a-short-pause"]');
     await page.waitForFunction(() => /Breathe in fours/.test(document.querySelector("#app").innerText));
     ok(true, "shelf: switching disc picks up its own place");
-    await page.goto(URL0 + "#/shelf"); await page.waitForSelector(".wordmark");
+    await page.goto(URL0 + "#/shelf"); await page.waitForSelector(".titlerow");
+    await page.click('[data-act="edit"]');
     await page.click('[data-act="remove"][data-id="a-short-pause"]');
     ok((await page.textContent('[data-act="remove"][data-id="a-short-pause"]')) === "Remove?", "Remove asks with a second tap");
     await page.click('[data-act="remove"][data-id="a-short-pause"]');

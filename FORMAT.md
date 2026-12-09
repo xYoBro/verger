@@ -38,7 +38,7 @@ Zip rules:
 |---|---|---|
 | `verger` | required | Always `1` for this version. |
 | `id` | required | Letters, digits, `.`, `_`, `-`. A disc with the same id replaces the old one and keeps each phone's place. Change it only for a different disc. |
-| `title` | required | Shown on the shelf and as the eyebrow on ungrouped steps. |
+| `title` | required | Shown in Discs and as the eyebrow on ungrouped steps. |
 | `version` | | Any string. Shown nowhere yet; useful to you. |
 | `pace` | | `daily`: after a step is done, the next one is shown as **Tomorrow**. `free` (default): shown as **Next**. Verger never locks a step. |
 | `words` | | What this disc calls things. Defaults: Step, Steps, Part, Library. `libraryTitle` is the small line above the library list. |
@@ -146,7 +146,7 @@ opens.
 ## Adding media later
 
 Recordings often come after the text. A step can name its `audio` path before
-the file exists. On the phone, **Steps → Recordings** takes any number of audio
+the file exists. On the phone, **Discs → Recordings** takes any number of audio
 files and files each under the step whose `id` appears in its name (the longest
 matching id wins), so `day-07_v2.mp3` fills step `day-07`.
 
@@ -154,11 +154,11 @@ matching id wins), so `day-07_v2.mp3` fills step `day-07`.
 
 Discs and media are kept in the browser's IndexedDB; progress, positions and
 lengths in localStorage, per disc id. Nothing is sent anywhere. Removing a disc
-from the shelf deletes its media and its progress on that phone.
+in Discs (Edit, then Remove) deletes its media and its progress on that phone.
 
 ## Moving your place
 
-Days, then **Move to another device**, then **Send my place** makes one small
+**Discs**, then **Move to another device**, then **Send my place** makes one small
 file, `<disc title> - my place.json`, and hands it to the system share sheet
 (AirDrop, Messages, Save to Files) or downloads it where sharing files isn't
 offered. It holds only progress, never the disc:
@@ -180,3 +180,10 @@ Verger always draws your place as a path. Today, each step and the player show
 the stretch you're on: the current group's steps (or, without groups, a window
 of steps) as dots on a line, done ones filled, yours ringed. Steps opens as the
 whole path, each group a point on it, scrolled to where you are.
+
+## Where things live
+
+Four tabs: **Today** (the next step), the steps (named by the disc, e.g. Days),
+the library if the disc has one, and **Discs**. Discs is the one home for
+everything about the discs on this device: the one playing, its recordings,
+moving your place, the other discs, loading a new one, and Edit to remove.

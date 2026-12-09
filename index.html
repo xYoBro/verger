@@ -190,8 +190,14 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 /* Tabs */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:var(--bot)}
 nav.tabs div{max-width:560px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
-nav.tabs a{height:56px;display:grid;place-items:center;font-size:15px;color:var(--ink3)}
-nav.tabs a.on{color:var(--ink);font-weight:600}
+nav.tabs a{height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;letter-spacing:.01em;color:var(--ink3)}
+nav.tabs a svg{width:25px;height:25px}
+nav.tabs a.on{color:var(--accent);font-weight:600}
+.sect{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin:34px 0 6px}
+.titlerow{display:flex;align-items:baseline;justify-content:space-between;margin-top:4vh}
+.titlerow button{color:var(--accent);font-size:17px;min-height:44px;padding:0 4px}
+.row .rm{color:#B3261E;font-size:15px;min-height:44px;padding:0 4px;flex:none}
+.under{text-align:center;color:var(--ink3);font-size:14px;margin-top:8px}
 #toast{position:fixed;left:50%;bottom:calc(var(--bot) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:22px;font-size:15px;z-index:30;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 #toast.show{opacity:1}
 #toast{white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 48px)}
@@ -226,6 +232,10 @@ const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>',
+  steps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6.6 12h3.8M13.6 12h3.8"/><circle cx="4.5" cy="12" r="2.1" fill="currentColor"/><circle cx="12" cy="12" r="2.1"/><circle cx="19.5" cy="12" r="2.1"/></svg>',
+  lib: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3.5 5.5c2.6-1.2 5.6-1.2 8.5.6 2.9-1.8 5.9-1.8 8.5-.6v13c-2.6-1.2-5.6-1.2-8.5.6-2.9-1.8-5.9-1.8-8.5-.6zM12 6.1v13"/></svg>',
+  shelf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2.4"/></svg>',
 };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Disc text is plain text. Two marks only: **strong** and *emphasis*; a newline breaks the line.
@@ -570,12 +580,10 @@ function vSteps() {
     const body = asDots ? `<div class="seg" style="grid-template-columns:repeat(${Math.max(ss.length, 5)},1fr)">${ss.map(dot).join("")}</div>` : `<div class="sub">${ss.map(row).join("")}</div>`;
     return `<div class="tn ${st}"><span class="nd"></span><div class="th"><b><em>${gi + 1}</em>${esc(g.title)}</b><span>${st === "done" ? "Done" : c ? c + " of " + ss.length : st === "now" ? "Now" : ""}</span></div>${body}</div>`;
   }).join("");
-  const withAudio = D.steps.filter((s) => s.audio), rec = withAudio.filter(hasAudio).length;
-  return `<div class="topline"><span class="eyebrow">${esc(D.words.steps)}</span><a href="#/shelf">Discs</a></div>
+  return `<div class="topline"><span class="eyebrow">${esc(D.words.steps)}</span></div>
     <div class="disc-title">${esc(D.title)}</div>
     <div class="prog" style="margin-bottom:34px"><b>${done}<span> of ${total}</span></b></div>
-    <div class="path">${loose.map(stepNode).join("")}${groups}</div>
-    <div class="foot">${withAudio.length ? `<button class="row" data-act="media"><span class="l">Recordings</span><span class="r">${rec} of ${withAudio.length} · Add${ICON.chev}</span></button>` : ""}<a class="row" href="#/move"><span class="l">Move to another device</span><span class="r">${ICON.chev}</span></a></div>`;
+    <div class="path">${loose.map(stepNode).join("")}${groups}</div>`;
 }
 function vLibrary() {
   const rows = D.library.map((pg) => `<a class="row" href="#/lib/${encodeURIComponent(pg.id)}"><span class="l">${esc(pg.title)}</span><span class="r">${esc(weekdayHint(pg))}${ICON.chev}</span></a>`).join("");
@@ -590,7 +598,7 @@ function vPage(id) {
 }
 function vMove() {
   const n = D.steps.filter((s) => prog().done[s.id]).length;
-  return `<a class="back" href="#/steps" data-act="back">${ICON.back}${esc(D.words.steps)}</a>
+  return `<a class="back" href="#/shelf">${ICON.back}Discs</a>
     <h2 class="page-title" style="margin-top:3vh">Move to another device</h2>
     <p class="aim">Your place in ${esc(D.title)} goes as one small file${n ? `, with ${n} done` : ""}. AirDrop it, or save it to iCloud Drive.</p>
     <button class="btn" data-act="sendplace">Send my place</button>
@@ -599,15 +607,25 @@ function vMove() {
     <li>Pick the disc and your place file together.</li></ol></div>
     <button class="textlink" data-act="disc">Open a place file here</button>`;
 }
+let editing = false;
 function vShelf() {
-  const list = discs.map((m) => {
-    const p = S.prog[m.id] || { done: {} }, d = m.steps.filter((s) => p.done[s.id]).length;
-    return `<div class="row"><a class="l" style="flex:1" href="#/" data-act="use" data-id="${esc(m.id)}">${esc(m.title)}<small>${d} of ${m.steps.length}${m.id === (D && D.id) ? " · current" : ""}</small></a><button class="r" style="min-height:44px" data-act="remove" data-id="${esc(m.id)}">Remove</button></div>`;
-  }).join("");
-  return `<a class="back" href="#/steps">${ICON.back}${esc(D ? D.words.steps : "Back")}</a>
-    <h1 class="wordmark" style="margin-top:4vh;font-size:40px">Discs</h1>
-    <div style="margin-top:30px;border-top:1px solid var(--line)">${list}</div>
-    <button class="btn quiet" data-act="disc">Load a disc</button>`;
+  const count = (m) => { const p = S.prog[m.id] || { done: {} }; return `${m.steps.filter((s) => p.done[s.id]).length} of ${m.steps.length} done`; };
+  const rm = (m) => editing ? `<button class="rm" data-act="remove" data-id="${esc(m.id)}">Remove</button>` : "";
+  let cur = "";
+  if (D) {
+    const withAudio = D.steps.filter((s) => s.audio), rec = withAudio.filter(hasAudio).length;
+    cur = `<div class="sect">Playing</div>
+      <div class="row"><span class="l">${esc(D.title)}<small>${count(D)}</small></span>${rm(D)}</div>
+      ${withAudio.length ? `<button class="row" data-act="media"><span class="l">Recordings<small>${rec} of ${withAudio.length} on this device</small></span><span class="r">Add${ICON.chev}</span></button>` : ""}
+      <a class="row" href="#/move"><span class="l">Move to another device<small>Or keep a copy in iCloud Drive</small></span><span class="r">${ICON.chev}</span></a>`;
+  }
+  const others = discs.filter((m) => !D || m.id !== D.id);
+  const list = others.length ? `<div class="sect">Also on this device</div>${others.map((m) =>
+    `<div class="row"><a class="l" style="flex:1" href="#/" data-act="use" data-id="${esc(m.id)}">${esc(m.title)}<small>${count(m)}</small></a>${editing ? rm(m) : `<span class="r">Play${ICON.chev}</span>`}</div>`).join("")}` : "";
+  return `<div class="titlerow"><h2 class="page-title" style="margin:0">Discs</h2>${discs.length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
+    ${cur}${list}
+    <button class="btn quiet" data-act="disc" style="margin-top:34px">Load a disc</button>
+    <p class="under">Also opens a place file from another device.</p>`;
 }
 
 /* ---------- player ---------- */
@@ -673,6 +691,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "media") $("#pickMedia").click();
   else if (a === "sample") trySample();
   else if (a === "sendplace") sendPlace();
+  else if (a === "edit") { editing = !editing; route(true); }
   else if (a === "done") { markDone(D.steps[i]); location.hash = "#/"; }
   else if (a === "gnext") { guidedStep++; route(true); }
   else if (a === "gend" || a === "back") { e.preventDefault(); if (navDepth > 0) history.back(); else location.hash = a === "gend" ? `#/step/${i}` : b.getAttribute("href"); }
@@ -693,14 +712,15 @@ function tabs(on) {
   if (!D) { t.classList.add("hidden"); return; }
   const items = [["today", "#/", "Today"], ["steps", "#/steps", D.words.steps]];
   if (D.library.length) items.push(["lib", "#/lib", D.words.library]);
-  t.firstElementChild.innerHTML = items.map(([k, h, l]) => `<a href="${h}" class="${k === on ? "on" : ""}">${esc(l)}</a>`).join("");
+  items.push(["shelf", "#/shelf", "Discs"]);
+  t.firstElementChild.innerHTML = items.map(([k, h, l]) => `<a href="${h}" class="${k === on ? "on" : ""}"${k === on ? ' aria-current="page"' : ""}>${ICON[k]}<span>${esc(l)}</span></a>`).join("");
   if (P.classList.contains("hidden")) t.classList.remove("hidden");
 }
 function route(keep) {
   const h = location.hash || "#/";
   const parts = h.slice(2).split("/").map(decodeURIComponent);
   const [view, a1, a2] = parts;
-  if (h !== lastHash) { guidedStep = 0; cue = false; }
+  if (h !== lastHash) { guidedStep = 0; cue = false; if (view !== "shelf") editing = false; }
   let html, tab = "";
   const i = Number(a1);
   if (!D) html = view === "shelf" && discs.length ? vShelf() : vWelcome();
@@ -710,8 +730,8 @@ function route(keep) {
   else if (view === "steps") { html = vSteps(); tab = "steps"; }
   else if (view === "lib" && a1) { html = vPage(a1); tab = "lib"; }
   else if (view === "lib") { html = vLibrary(); tab = "lib"; }
-  else if (view === "shelf") { html = vShelf(); tab = "steps"; }
-  else if (view === "move") { html = vMove(); tab = "steps"; }
+  else if (view === "shelf") { html = vShelf(); tab = "shelf"; }
+  else if (view === "move") { html = vMove(); tab = "shelf"; }
   else { html = vToday(); tab = "today"; }
   while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
   app.innerHTML = html;
