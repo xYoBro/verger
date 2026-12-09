@@ -76,7 +76,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   await page.waitForFunction(() => /Breathe in fours/.test(document.querySelector("#app").innerText));
   t = await text();
   ok(/Day 1 done/.test(t) && /Tomorrow/i.test(t), "Today shows Day 1 done, then Tomorrow, without pressing Done");
-  ok(await page.isVisible("button.go"), "tomorrow's recording can still be played today");
+  ok(/opens tomorrow/.test(t) && !(await page.$("button.go")) && await page.isVisible('button:has-text("Play anyway")'), "daily pace: tomorrow's day says it opens tomorrow, with Play anyway");
   ok((await page.$$(".trail .tb i.d")).length === 1 && /2 of 5/i.test(t), "path: one done, now at 2 of 5");
   await shot("04-tomorrow");
 
@@ -101,7 +101,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   ok((await page.$$(".tw path.seg-done")).length >= 1 && (await page.$$(".tw path.seg-todo")).length >= 1 && !(await page.$(".ov")), "trail: walked part solid, the rest dotted; no overview for one stage");
   await shot("05-sample-days"); await wide("Days list");
   await go('a.lb:has-text("Read slowly")', /Three short lines/);
-  ok(await page.isVisible('a.pill:has-text("Done")'), "no audio: the one action is Done");
+  ok(/opens in 2 days/.test(await text()) && await page.isVisible('.wait :text("Done anyway")'), "no audio, not open yet: says when it opens, with Done anyway");
   await go('a.row:has-text("Reading")', /Once, slowly/);
   ok(/Read/.test(await page.textContent(".stepname")) && (await page.$$(".steps4 i.on")).length === 1, "guided: first move");
   await page.click('[data-act="gnext"]'); await page.click('[data-act="gnext"]');
@@ -179,12 +179,12 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     ok(/Afterwards/i.test(t), "disc 2: recording ends on Afterwards");
     await page.click('a.btn:has-text("Today")');
     await page.waitForFunction(() => /done/.test(document.querySelector("#app").innerText));
-    ok(await page.isVisible("button.go"), "next step's recording is ready too");
+    ok(await page.isVisible('button:has-text("Play anyway")'), "next step's recording is ready too, behind Play anyway");
     await page.tap("a.trail"); await page.waitForSelector(".stages"); await page.waitForTimeout(150);
     ok(/^#\/steps\/\d+$/.test(await page.evaluate(() => location.hash)) && (await page.$$(".tw a.tn.now")).length === 1, "tapping the small path on Today opens Days at that stage");
     await page.tap('.tw a.tn:not(.done):not(.now)'); await page.waitForSelector("h1.big");
     ok(/^#\/step\/\d+$/.test(await page.evaluate(() => location.hash)), "tapping a later day on the trail opens that day");
-    await page.click('nav.tabs a:has-text("Today")'); await page.waitForSelector("button.go");
+    await page.click('nav.tabs a:has-text("Today")'); await page.waitForSelector('button:has-text("Play anyway")');
 
     await page.click("nav.tabs a:nth-child(2)"); await page.waitForSelector(".stages"); await page.waitForTimeout(150); t = await text();
     const nStages = (await page.$$(".stage")).length;
@@ -223,12 +223,12 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
     // reload: everything stays on the phone
     await page.goto(URL0 + "#/"); await page.reload(); await page.waitForSelector("h1.big");
-    ok(await page.isVisible("button.go"), "after reload: same disc, recording still here");
+    ok(await page.isVisible('button[data-act="play"]'), "after reload: same disc, recording still here");
     // the same disc loaded again keeps progress and added recordings
     await clearToast(); await page.setInputFiles("#pickDisc", DISC2); await toast(/loaded/);
-    await page.waitForSelector("button.go");
+    await page.waitForSelector('button[data-act="play"]');
     ok(await page.isVisible(".done-line"), "loading the same disc again keeps the place");
-    ok(await page.isVisible("button.go"), "reload of the same disc keeps added recordings");
+    ok(await page.isVisible('button[data-act="play"]'), "reload of the same disc keeps added recordings");
 
     // library if the disc has one
     const tabs = await page.$$eval("nav.tabs a", (a) => a.map((x) => x.textContent));

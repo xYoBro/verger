@@ -46,6 +46,8 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .play{margin:44px 0 0;display:flex;align-items:center;gap:18px}
 .play button.go{width:84px;height:84px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 8px 24px -10px var(--accent)}
 .play button.go svg{width:30px;height:30px;margin-left:4px}
+.play .wait p{margin:0;font:400 20px/1.35 var(--serif);color:var(--ink2)}
+.play .wait .textlink{text-align:left;width:auto;margin-top:4px;padding:0;color:var(--accent)}
 .play button.pill{height:56px;padding:0 30px;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-weight:600}
 .play .len{color:var(--ink3);font-size:16px}
 .rows{margin-top:56px;border-top:1px solid var(--line)}
@@ -307,7 +309,7 @@ async function entryBlob(file, name, e) {
   const lh = new DataView(await file.slice(e.lho, e.lho + 30).arrayBuffer());
   const start = e.lho + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
   const raw = file.slice(start, start + e.csize);
-  if (e.method === 0) return new Blob([raw], { type: typeOf(name) });
+  if (e.method === 0) return new Blob([await raw.arrayBuffer()], { type: typeOf(name) }); // a copy: a slice of the zip can lose its range when stored
   if (e.method === 8) return new Blob([await new Response(raw.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob()], { type: typeOf(name) });
   throw new Error("That disc uses a kind of compression Verger can't read.");
 }
@@ -408,7 +410,8 @@ async function addMedia(files) {
     const name = f.name.toLowerCase();
     const s = byLen.find((x) => name.includes(x.id.toLowerCase()));
     if (!s) continue;
-    await tx("media", "readwrite", (st) => st.put(new Blob([f], { type: f.type || typeOf(f.name) }), D.id + "/" + s.audio));
+    const copy = new Blob([await f.arrayBuffer()], { type: f.type || typeOf(f.name) });
+    await tx("media", "readwrite", (st) => st.put(copy, D.id + "/" + s.audio));
     delete S.durs[D.id + "/" + s.id]; n++;
   }
   save();
@@ -440,6 +443,15 @@ const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1)
 const idx = (id) => D.steps.findIndex((s) => s.id === id);
 const nextIdx = () => D.steps.findIndex((s) => !prog().done[s.id]);
 const doneToday = () => D.steps.filter((s) => prog().done[s.id] === today());
+// Daily pace: the next step opens the day after the last one was done, later steps a day apart.
+// waitDays is 0 when step i is open, or how many days until it opens.
+const waitDays = (i) => {
+  if (D.pace !== "daily" || prog().done[D.steps[i].id]) return 0;
+  const nx = nextIdx(); if (nx < 0) return 0;
+  const ahead = D.steps.slice(nx, i).filter((x) => !prog().done[x.id]).length;
+  return ahead + (doneToday().length ? 1 : 0);
+};
+const waitLine = (i) => { const n = waitDays(i), l = D.steps[i].label || `${D.words.step} ${i + 1}`; return n === 1 ? `${l} opens tomorrow.` : `${l} opens in ${n} days.`; };
 const markDone = (s) => { prog().done[s.id] = today(); delete prog().pos[s.id]; save(); };
 const groupOf = (s) => D.groups.findIndex((g) => g.id === s.group);
 const groupLabel = (s) => { const i = groupOf(s); return i < 0 ? D.title : `${D.words.group} ${i + 1} · ${D.groups[i].title}`; };
@@ -501,7 +513,11 @@ const weekdayHint = (page) => { const w = (page.blocks || []).find((b) => b.t ==
 function stepCard(i, opts = {}) {
   const s = D.steps[i], p = prog();
   let action;
-  if (hasAudio(s)) action = `<button class="go" data-act="play" data-i="${i}" aria-label="Play ${esc(s.label)}">${ICON.play}</button><span class="len">${esc(lenLabel(s))}${p.pos[s.id] ? " · resume" : ""}</span>`;
+  const wait = waitDays(i) > 0;
+  const early = hasAudio(s) ? `<button class="textlink" data-act="play" data-i="${i}">Play anyway</button>`
+    : s.audio ? "" : afterPanel(s) ? `<a class="textlink" href="#/p/${i}/${esc(afterPanel(s).id)}">Done anyway</a>` : `<button class="textlink" data-act="done" data-i="${i}">Done anyway</button>`;
+  if (wait) action = `<div class="wait"><p>${esc(waitLine(i))}</p>${early}</div>`;
+  else if (hasAudio(s)) action = `<button class="go" data-act="play" data-i="${i}" aria-label="Play ${esc(s.label)}">${ICON.play}</button><span class="len">${esc(lenLabel(s))}${p.pos[s.id] ? " · resume" : ""}</span>`;
   else if (s.audio) action = `<button class="pill" data-act="media">Add recording</button>`;
   else if (p.done[s.id]) action = "";
   else action = afterPanel(s) ? `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(afterPanel(s).id)}">Done</a>` : `<button class="pill" data-act="done" data-i="${i}">Done</button>`;
@@ -772,7 +788,9 @@ async function openPlayer(i) {
     if (curURL) URL.revokeObjectURL(curURL);
     const b = await tx("media", "readonly", (st) => st.get(D.id + "/" + s.audio));
     if (!b) { toast("That recording is missing"); return; }
-    curURL = URL.createObjectURL(b); curId = key; audio.src = curURL;
+    const head = new Uint8Array(await b.slice(0, 4).arrayBuffer());
+    if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 3 && head[3] === 4) { toast("Load this disc again in Discs to fix its recordings"); return; }
+    audio.pause(); curURL = URL.createObjectURL(b); curId = key; audio.src = curURL; audio.load();
     const at = prog().pos[s.id] || 0;
     if (at) audio.addEventListener("loadedmetadata", () => { if (at < audio.duration - 5) audio.currentTime = at; }, { once: true });
   }
@@ -886,7 +904,14 @@ window.addEventListener("hashchange", () => { navDepth++; route(); });
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 if (ios && !standalone && !S.noInstall) $("#install").classList.remove("hidden");
-if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js");
+if ("serviceWorker" in navigator && isSecureContext) {
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js").then((reg) => document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); }));
+  // a new build took over: reload when nothing is playing, so the phone never runs yesterday's player
+  let fresh = false;
+  const reloadWhenIdle = () => { if (!hadSW || fresh) return; if (!audio.paused || !P.classList.contains("hidden")) { setTimeout(reloadWhenIdle, 5000); return; } fresh = true; location.reload(); };
+  navigator.serviceWorker.addEventListener("controllerchange", reloadWhenIdle);
+}
 loadState().then(() => route()).catch(() => { app.textContent = "This browser can't store discs. Open Verger in Safari or Chrome."; });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && P.classList.contains("hidden")) route(true); });
 })();

@@ -40,7 +40,7 @@ Zip rules:
 | `id` | required | Letters, digits, `.`, `_`, `-`. A disc with the same id replaces the old one and keeps each phone's place. Change it only for a different disc. |
 | `title` | required | Shown in Discs and as the eyebrow on ungrouped steps. |
 | `version` | | Any string. Shown nowhere yet; useful to you. |
-| `pace` | | `daily`: after a step is done, the next one is shown as **Tomorrow**. `free` (default): shown as **Next**. Verger never locks a step. |
+| `pace` | | `daily`: one step a day. After a step is done, the next one is shown as **Tomorrow**, and a step not open yet says when it opens ("Day 1 opens tomorrow.") with a quiet **Play anyway**. `free` (default): every step is open and the next is shown as **Next**. Verger never locks a step. |
 | `words` | | What this disc calls things. Defaults: Step, Steps, Part, Library. `libraryTitle` is the small line above the library list. |
 | `groups` | | Optional sections (stages, weeks, chapters), in order. |
 | `steps` | required | The sequence, in order. At least one. |
@@ -82,8 +82,9 @@ Zip rules:
 **The one main action.** If the step has audio, it is **Play**. When the
 recording plays to its end, the step is done, and Verger opens the step's
 `after` panel if it has one. A step with no audio has a **Done** button, which
-opens the `after` panel first when there is one. Any step can be opened and
-played at any time from Days, even one not reached yet.
+opens the `after` panel first when there is one. Any step can be opened from
+Days; on a daily disc, one not open yet says when it opens and offers
+**Play anyway** (or **Done anyway**).
 
 ### Panels
 
