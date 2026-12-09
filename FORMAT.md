@@ -156,6 +156,24 @@ Discs and media are kept in the browser's IndexedDB; progress, positions and
 lengths in localStorage, per disc id. Nothing is sent anywhere. Removing a disc
 from the shelf deletes its media and its progress on that phone.
 
+## Moving your place
+
+Days, then **Move to another device**, then **Send my place** makes one small
+file, `<disc title> - my place.json`, and hands it to the system share sheet
+(AirDrop, Messages, Save to Files) or downloads it where sharing files isn't
+offered. It holds only progress, never the disc:
+
+```json
+{ "verger-place": 1, "disc": "<disc id>", "title": "<disc title>",
+  "saved": "<ISO time>", "done": { "<step id>": "<YYYY-MM-DD>" },
+  "pos": { "<step id>": <seconds> } }
+```
+
+**Load a disc** takes discs and place files together or one at a time, in
+either order. A place for a disc that isn't on the device yet waits for it.
+Places merge: a step done on either device stays done, and a resume position is
+kept only for steps not yet done.
+
 ## Where you are
 
 Verger always draws your place as a path. Today, each step and the player show

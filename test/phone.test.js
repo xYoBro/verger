@@ -98,6 +98,57 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   await page.click('[data-act="gend"]');
   ok(/Read slowly/.test(await page.textContent("h1.big")), "guided: Done returns to the step");
 
+  // ---------- move to another device ----------
+  const SAMPLE = __dirname + "/../samples/a-short-pause.zip", PLACE = "/tmp/verger-place-test.json";
+  t = await go('nav.tabs a:text-is("Days")', /Move to another device/);
+  t = await go('a.row:has-text("Move to another device")', /Send my place/);
+  ok(/1 done/.test(t) && /Load a disc/.test(t), "move page: says what goes, one button, two steps for the other device");
+  await shot("12-move"); await wide("move");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click('[data-act="sendplace"]')]);
+  await dl.saveAs(PLACE);
+  const place = JSON.parse(fs.readFileSync(PLACE, "utf8"));
+  ok(place["verger-place"] === 1 && place.disc === "a-short-pause" && Object.keys(place.done).length === 1 && /my place\.json$/.test(dl.suggestedFilename()), "Send my place: one small file, only progress (" + fs.statSync(PLACE).size + " bytes)");
+
+  { // a new phone: disc and place picked together
+    const c2 = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: UA });
+    const p2 = await c2.newPage(); p2.on("pageerror", (e) => errors.push(String(e)));
+    await p2.goto(URL0); await p2.waitForSelector(".wordmark");
+    await p2.setInputFiles("#pickDisc", [SAMPLE, PLACE]);
+    await p2.waitForFunction(() => /place is here/.test(document.querySelector("#toast").textContent));
+    ok(/Day 2 is next/.test(await p2.textContent("#toast")), "new phone, both files at once: " + await p2.textContent("#toast"));
+    await p2.waitForSelector("h1.big");
+    ok(/Breathe in fours/.test(await p2.textContent("#app")) && (await p2.$$(".trail .tb i.d")).length === 1, "new phone opens on Day 2 with Day 1 done");
+    if (SHOTS) await p2.screenshot({ path: `${SHOTS}/13-moved.png` });
+    // an older place never undoes what's done here
+    await p2.evaluate(() => { const s = JSON.parse(localStorage.getItem("verger.v1")); s.prog["a-short-pause"].done["pause-2"] = "2026-12-09"; localStorage.setItem("verger.v1", JSON.stringify(s)); });
+    await p2.reload(); await p2.waitForSelector("h1.big");
+    await p2.goto(URL0 + "#/move"); await p2.waitForSelector('[data-act="sendplace"]');
+    await p2.setInputFiles("#pickDisc", PLACE);
+    await p2.waitForFunction(() => /place is here/.test(document.querySelector("#toast").textContent));
+    ok(/Day 3 is next/.test(await p2.textContent("#toast")), "older place merged: nothing done here is undone");
+    await c2.close();
+  }
+  { // a new phone: place first, disc after
+    const c3 = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: UA });
+    const p3 = await c3.newPage(); p3.on("pageerror", (e) => errors.push(String(e)));
+    await p3.goto(URL0); await p3.waitForSelector(".wordmark");
+    await p3.setInputFiles("#pickDisc", PLACE);
+    await p3.waitForFunction(() => /Place kept/.test(document.querySelector("#toast").textContent));
+    await p3.waitForFunction(() => /Load that disc/.test(document.querySelector("#app").innerText));
+    ok(true, "place first: kept, and the welcome screen says to load the disc");
+    if (SHOTS) await p3.screenshot({ path: `${SHOTS}/14-place-first.png` });
+    await p3.setInputFiles("#pickDisc", SAMPLE);
+    await p3.waitForFunction(() => /Day 2 is next/.test(document.querySelector("#toast").textContent));
+    await p3.waitForSelector("h1.big");
+    ok(/Breathe in fours/.test(await p3.textContent("#app")), "then the disc: picks up at Day 2");
+    await c3.close();
+  }
+  { // a file that isn't a place
+    const bad = "/tmp/verger-not-a-place.json"; fs.writeFileSync(bad, '{"hello":1}');
+    await clearToast(); await page.setInputFiles("#pickDisc", bad);
+    ok(/isn't a Verger place/.test(await toast(/place/)), "a stray .json is turned away plainly");
+  }
+
   // ---------- second disc ----------
   if (DISC2) {
     await clearToast(); await page.setInputFiles("#pickDisc", DISC2);

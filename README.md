@@ -29,6 +29,11 @@ audio files. A file is matched to its step when its name contains the step's id
 Loading a newer version of the same disc (same `id`) keeps your place and any
 recordings you added.
 
+To carry on another device: **Days**, then **Move to another device**, then
+**Send my place** (AirDrop works well). On the new device tap **Load a disc** and
+pick the disc and the place file together. Recordings you added stay on each
+device, so add them again there. No server is involved.
+
 ## Make a disc
 
 See [FORMAT.md](FORMAT.md). The sample disc in `samples/` is built by

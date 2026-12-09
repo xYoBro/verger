@@ -194,6 +194,8 @@ nav.tabs a{height:56px;display:grid;place-items:center;font-size:15px;color:var(
 nav.tabs a.on{color:var(--ink);font-weight:600}
 #toast{position:fixed;left:50%;bottom:calc(var(--bot) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:22px;font-size:15px;z-index:30;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 #toast.show{opacity:1}
+#toast{white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 48px)}
+body:has(#install:not(.hidden)) #toast{bottom:calc(var(--bot) + 170px)}
 #install{position:fixed;left:16px;right:16px;bottom:calc(var(--bot) + 72px);z-index:11;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px;font-size:15px;color:var(--ink2);box-shadow:0 10px 30px -18px rgba(0,0,0,.4);max-width:528px;margin:0 auto}
 #install svg{width:18px;height:18px;flex:none;color:var(--accent)}
 #install button{margin-left:auto;width:32px;height:32px;color:var(--ink3);flex:none}
@@ -208,7 +210,7 @@ nav.tabs a.on{color:var(--ink);font-weight:600}
 <div id="toast"></div>
 <div id="busy" class="hidden"></div>
 <div id="install" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg><span>Keep your place: Share, then Add to Home Screen.</span><button aria-label="Close" data-act="noinstall">✕</button></div>
-<input type="file" id="pickDisc" accept=".zip,application/zip" class="hidden">
+<input type="file" id="pickDisc" accept=".zip,.json,application/zip,application/json" multiple class="hidden">
 <input type="file" id="pickMedia" accept="audio/*,.mp3,.m4a" multiple class="hidden">
 <audio id="audio" preload="metadata"></audio>
 <script>
@@ -298,7 +300,7 @@ function checkManifest(m) {
   m.groups = m.groups || []; m.library = m.library || []; m.pace = m.pace || "free";
   return m;
 }
-async function loadDisc(file) {
+async function loadDisc(file, quiet) {
   busy("Loading…");
   try {
     const ents = await readZip(file);
@@ -313,11 +315,68 @@ async function loadDisc(file) {
     await tx("discs", "readwrite", (s) => s.put({ manifest: m, file: file.name, loaded: Date.now() }, m.id));
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
     S.current = m.id; save();
+    const moved = S.pending && S.pending[m.id] ? applyPlace(S.pending[m.id]) : null;
     await loadState();
-    busy(); toast(`${m.title} loaded`);
-    location.hash = "#/";
-    route();
-  } catch (err) { busy(); toast(err.message || "Couldn't load that disc"); }
+    busy();
+    if (!quiet) { toast(moved ? placeLine() : `${m.title} loaded`); location.hash = "#/"; route(); }
+    if (moved) m.moved = true;
+    return m;
+  } catch (err) { busy(); toast(err.message || "Couldn't load that disc"); return null; }
+}
+
+/* ---------- your place, carried to another device as one small file ---------- */
+function placeFile() {
+  const pr = prog(), body = { "verger-place": 1, disc: D.id, title: D.title, saved: new Date().toISOString(), done: pr.done, pos: pr.pos };
+  const name = `${D.title.replace(/[\\/:*?"<>|]+/g, " ").trim()} - my place.json`;
+  return new File([JSON.stringify(body)], name, { type: "application/json" });
+}
+async function sendPlace() {
+  const f = placeFile();
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Saved to Downloads");
+}
+// Merge an incoming place into this device's: nothing done here is ever undone.
+function placeLine() {
+  const n = nextIdx(), s = D.steps[n];
+  return s ? `Your place is here. ${s.label || D.words.step + " " + (n + 1)} is next.` : "Your place is here. All done.";
+}
+function applyPlace(pl) {
+  const pr = (S.prog[pl.disc] = S.prog[pl.disc] || { done: {}, pos: {} });
+  for (const [id, d] of Object.entries(pl.done || {})) if (!pr.done[id]) pr.done[id] = d;
+  for (const [id, t] of Object.entries(pl.pos || {})) if (!pr.done[id] && !(pr.pos[id] > t)) pr.pos[id] = t;
+  if (S.pending) delete S.pending[pl.disc];
+  S.current = pl.disc; save();
+  return pl;
+}
+async function readPlace(file) {
+  let pl;
+  try { pl = JSON.parse(await file.text()); } catch (e) { pl = null; }
+  if (!pl || pl["verger-place"] !== 1 || !pl.disc) throw new Error("That file isn't a Verger place.");
+  return pl;
+}
+// One picker takes discs and place files, together or one at a time, in any order.
+async function openFiles(files) {
+  const zips = files.filter((f) => !/\.json$/i.test(f.name) && f.type !== "application/json");
+  const places = files.filter((f) => !zips.includes(f));
+  let last = null;
+  for (const f of zips) last = (await loadDisc(f, true)) || last;
+  let moved = null, waiting = null;
+  for (const f of places) {
+    try {
+      const pl = await readPlace(f);
+      if (discs.some((m) => m.id === pl.disc)) moved = applyPlace(pl);
+      else { S.pending = S.pending || {}; S.pending[pl.disc] = pl; save(); waiting = pl; }
+    } catch (err) { toast(err.message); return; }
+  }
+  await loadState();
+  if (moved || (last && last.moved)) toast(placeLine());
+  else if (waiting) toast(`Place kept. Now load ${waiting.title}.`);
+  else if (last) toast(`${last.title} loaded`);
+  location.hash = "#/"; route();
 }
 // Loose media: a file whose name holds a step's id fills that step's audio.
 async function addMedia(files) {
@@ -343,7 +402,7 @@ async function removeDisc(id) {
   delete S.prog[id]; if (S.current === id) S.current = null; save();
   await loadState(); route();
 }
-$("#pickDisc").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) loadDisc(f); });
+$("#pickDisc").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) openFiles(fs); });
 $("#pickMedia").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; addMedia(fs); });
 async function trySample() {
   busy("Loading…");
@@ -353,7 +412,7 @@ async function trySample() {
 
 /* ---------- small helpers ---------- */
 let toastT;
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2400); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), msg.length > 30 ? 3600 : 2400); }
 function busy(msg) { const b = $("#busy"); b.textContent = msg || ""; b.classList.toggle("hidden", !msg); }
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -460,10 +519,15 @@ function trail(i, dark) {
   const f = win.length > 1 ? doneTo / (win.length - 1) : 0;
   return `<div class="trail" role="img" aria-label="${esc(left + (right ? ", " + right : ""))}"><div class="tb"><span class="fill" style="width:calc((100% - 10px) * ${f.toFixed(3)})"></span>${dots.join("")}</div><div class="tc"><span>${esc(left)}</span><span>${esc(right)}</span></div></div>`;
 }
+function pendingNote() {
+  const pl = S.pending && Object.values(S.pending)[0];
+  return pl ? `<p class="note" style="text-align:center;margin-top:24px">Your place in ${esc(pl.title)} is here. Load that disc to pick it up.</p>` : "";
+}
 function vWelcome() {
   return `<div class="welcome"><h1 class="wordmark">Verger</h1><p class="tagline">One step at a time.</p>
     <button class="btn" data-act="disc">Load a disc</button>
-    <button class="textlink" data-act="sample">Try a sample</button></div>`;
+    <button class="textlink" data-act="sample">Try a sample</button></div>
+    ${pendingNote()}`;
 }
 function vToday() {
   const n = nextIdx(), dt = doneToday();
@@ -511,7 +575,7 @@ function vSteps() {
     <div class="disc-title">${esc(D.title)}</div>
     <div class="prog" style="margin-bottom:34px"><b>${done}<span> of ${total}</span></b></div>
     <div class="path">${loose.map(stepNode).join("")}${groups}</div>
-    ${withAudio.length ? `<div class="foot"><button class="row" data-act="media"><span class="l">Recordings</span><span class="r">${rec} of ${withAudio.length} · Add${ICON.chev}</span></button></div>` : ""}`;
+    <div class="foot">${withAudio.length ? `<button class="row" data-act="media"><span class="l">Recordings</span><span class="r">${rec} of ${withAudio.length} · Add${ICON.chev}</span></button>` : ""}<a class="row" href="#/move"><span class="l">Move to another device</span><span class="r">${ICON.chev}</span></a></div>`;
 }
 function vLibrary() {
   const rows = D.library.map((pg) => `<a class="row" href="#/lib/${encodeURIComponent(pg.id)}"><span class="l">${esc(pg.title)}</span><span class="r">${esc(weekdayHint(pg))}${ICON.chev}</span></a>`).join("");
@@ -523,6 +587,17 @@ function vPage(id) {
   return `<a class="back" href="#/lib" data-act="back">${ICON.back}${esc(D.words.library)}</a><h2 class="page-title" style="margin-top:3vh">${esc(pg.title)}</h2>
     ${pg.cue ? `<div class="tools"><button class="chip${cue ? " on" : ""}" data-act="cue">First letters</button></div>` : ""}
     <div class="blocks">${blocks(pg.blocks)}</div>`;
+}
+function vMove() {
+  const n = D.steps.filter((s) => prog().done[s.id]).length;
+  return `<a class="back" href="#/steps" data-act="back">${ICON.back}${esc(D.words.steps)}</a>
+    <h2 class="page-title" style="margin-top:3vh">Move to another device</h2>
+    <p class="aim">Your place in ${esc(D.title)} goes as one small file${n ? `, with ${n} done` : ""}. AirDrop it, or save it to iCloud Drive.</p>
+    <button class="btn" data-act="sendplace">Send my place</button>
+    <div class="blocks"><h3>On the other device</h3>
+    <ol><li>Open Verger and tap <strong>Load a disc</strong>.</li>
+    <li>Pick the disc and your place file together.</li></ol></div>
+    <button class="textlink" data-act="disc">Open a place file here</button>`;
 }
 function vShelf() {
   const list = discs.map((m) => {
@@ -597,6 +672,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "disc") $("#pickDisc").click();
   else if (a === "media") $("#pickMedia").click();
   else if (a === "sample") trySample();
+  else if (a === "sendplace") sendPlace();
   else if (a === "done") { markDone(D.steps[i]); location.hash = "#/"; }
   else if (a === "gnext") { guidedStep++; route(true); }
   else if (a === "gend" || a === "back") { e.preventDefault(); if (navDepth > 0) history.back(); else location.hash = a === "gend" ? `#/step/${i}` : b.getAttribute("href"); }
@@ -635,6 +711,7 @@ function route(keep) {
   else if (view === "lib" && a1) { html = vPage(a1); tab = "lib"; }
   else if (view === "lib") { html = vLibrary(); tab = "lib"; }
   else if (view === "shelf") { html = vShelf(); tab = "steps"; }
+  else if (view === "move") { html = vMove(); tab = "steps"; }
   else { html = vToday(); tab = "today"; }
   while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
   app.innerHTML = html;
