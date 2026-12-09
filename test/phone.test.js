@@ -70,10 +70,13 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   await finish();
   t = await text();
   ok(/Afterwards/i.test(t) && /What did you notice first/.test(t), "recording ends: Afterwards opens");
-  await page.click('button[data-act="done"]');
+  ok(!(await page.$('button[data-act="done"]')) && await page.isVisible('a.btn:has-text("Today")'), "hearing it to the end finishes the day: Afterwards offers Today, not Done");
+  // leave Afterwards by the tab, as people do: the day still counts
+  await page.click('nav.tabs a:has-text("Today")');
   await page.waitForFunction(() => /Breathe in fours/.test(document.querySelector("#app").innerText));
   t = await text();
-  ok(/Day 1 done/.test(t) && /Tomorrow/i.test(t), "Done: Today shows Day 1 done, then Tomorrow");
+  ok(/Day 1 done/.test(t) && /Tomorrow/i.test(t), "Today shows Day 1 done, then Tomorrow, without pressing Done");
+  ok(await page.isVisible("button.go"), "tomorrow's recording can still be played today");
   ok((await page.$$(".trail .tb i.d")).length === 1 && /2 of 5/i.test(t), "path: one done, now at 2 of 5");
   await shot("04-tomorrow");
 
@@ -174,9 +177,14 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     await page.click("button.go"); await finish();
     t = await text();
     ok(/Afterwards/i.test(t), "disc 2: recording ends on Afterwards");
-    await page.click('button[data-act="done"]');
+    await page.click('a.btn:has-text("Today")');
     await page.waitForFunction(() => /done/.test(document.querySelector("#app").innerText));
     ok(await page.isVisible("button.go"), "next step's recording is ready too");
+    await page.tap("a.trail"); await page.waitForSelector(".stages"); await page.waitForTimeout(150);
+    ok(/^#\/steps\/\d+$/.test(await page.evaluate(() => location.hash)) && (await page.$$(".tw a.tn.now")).length === 1, "tapping the small path on Today opens Days at that stage");
+    await page.tap('.tw a.tn:not(.done):not(.now)'); await page.waitForSelector("h1.big");
+    ok(/^#\/step\/\d+$/.test(await page.evaluate(() => location.hash)), "tapping a later day on the trail opens that day");
+    await page.click('nav.tabs a:has-text("Today")'); await page.waitForSelector("button.go");
 
     await page.click("nav.tabs a:nth-child(2)"); await page.waitForSelector(".stages"); await page.waitForTimeout(150); t = await text();
     const nStages = (await page.$$(".stage")).length;

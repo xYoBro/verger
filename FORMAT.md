@@ -80,9 +80,10 @@ Zip rules:
 | `links` | | Extra rows pointing at a library page (`library:id`) or another step (`step:id`). |
 
 **The one main action.** If the step has audio, it is **Play**. When the
-recording ends, Verger opens the step's `after` panel if it has one, or marks
-the step done. A step with no audio has a **Done** button, which opens the
-`after` panel first when there is one.
+recording plays to its end, the step is done, and Verger opens the step's
+`after` panel if it has one. A step with no audio has a **Done** button, which
+opens the `after` panel first when there is one. Any step can be opened and
+played at any time from Days, even one not reached yet.
 
 ### Panels
 
@@ -103,8 +104,9 @@ the step done. A step with no audio has a **Done** button, which opens the
 ```
 
 - `hint` is the small text at the right of the row.
-- `after: true` makes this the step's closing page: it gets a **Done** button,
-  and the recording opens it when it ends. One per step.
+- `after: true` makes this the step's closing page: the recording opens it when
+  it ends (the step already counts as done). For a step with no audio it holds
+  the **Done** button. One per step.
 - `guided` walks through the panel in moves: a bar for each move, its name and
   one line, with a button to the next. `dimLast` fades the content on the last
   move (for a "rest" or "be quiet" move). `end` labels the final button.
@@ -182,6 +184,7 @@ group, or tens of steps for a long disc without groups) as a winding trail:
 the walked part solid, the rest dotted, the next step ringed. Above it, a small
 line with a point for every stage shows the whole sequence and where you are.
 Swipe sideways or tap a point to move between stages; Days opens on yours.
+Tapping the small path on Today or a step's page opens Days at that stage.
 Steps outside any group join the stage after them.
 Each stage's trail has its own shape, drawn from the disc's id and the stage,
 so it looks the same every time and on every phone, and never shifts as you go.

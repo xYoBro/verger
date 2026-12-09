@@ -131,7 +131,7 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .begin{display:flex;align-items:center;gap:14px;min-height:52px;color:var(--ink2);font-size:16px;margin-bottom:12px}
 .grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
 /* The path: where you are, always drawn as a line you walk along */
-.trail{margin:0 0 30px}
+.trail{margin:0 0 30px;display:block;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .trail .tb{position:relative;display:flex;align-items:center;justify-content:space-between;height:18px}
 .trail .tb::before,.trail .tb .fill{content:"";position:absolute;left:5px;top:50%;height:2px;margin-top:-1px;border-radius:1px}
 .trail .tb::before{right:5px;background:var(--line)}
@@ -538,7 +538,8 @@ function trail(i, dark) {
   if (a > 0) dots.unshift('<i class="end"></i>');
   if (b < list.length) dots.push('<i class="end"></i>');
   const f = win.length > 1 ? doneTo / (win.length - 1) : 0;
-  return `<div class="trail" role="img" aria-label="${esc(left + (right ? ", " + right : ""))}"><div class="tb"><span class="fill" style="width:calc((100% - 10px) * ${f.toFixed(3)})"></span>${dots.join("")}</div><div class="tc"><span>${esc(left)}</span><span>${esc(right)}</span></div></div>`;
+  const tag = dark ? "div" : "a", go = dark ? 'role="img"' : `href="#/steps/${stageIdx(i)}"`;
+  return `<${tag} class="trail" ${go} aria-label="${esc(left + (right ? ", " + right : ""))}${dark ? "" : `. Open ${esc(D.words.steps)}`}"><div class="tb"><span class="fill" style="width:calc((100% - 10px) * ${f.toFixed(3)})"></span>${dots.join("")}</div><div class="tc"><span>${esc(left)}</span><span>${esc(right)}</span></div></${tag}>`;
 }
 function pendingNote() {
   const pl = S.pending && Object.values(S.pending)[0];
@@ -579,6 +580,7 @@ function vPanel(i, pid) {
   return `${head}<h2 class="page-title">${esc(pn.heading || s.title)}</h2><div class="blocks">${blocks(pn.blocks)}</div>${doneBtn}`;
 }
 // Days are drawn one stage per screen: groups in order, loose steps joining the stage after them.
+const stageIdx = (i) => Math.max(0, stagesOf().findIndex((pn) => pn.steps.includes(D.steps[i])));
 function stagesOf() {
   const P = [];
   if (!D.groups.length) {
@@ -782,7 +784,7 @@ async function openPlayer(i) {
     navigator.mediaSession.setActionHandler("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
   }
   P.innerHTML = `<button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
-    <div class="t"><div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2>${trail(i)}</div>
+    <div class="t"><div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2>${trail(i, true)}</div>
     <div class="ring"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/></svg>
       <button class="pp" data-act="toggle" aria-label="Pause">${ICON.pause}</button></div>
     <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(lenLabel(s))}</span><span style="width:44px"></span></div>`;
@@ -805,11 +807,11 @@ audio.addEventListener("pause", () => { paint(); if (!audio.ended) keepPos(); })
 audio.addEventListener("loadedmetadata", () => { if (curId && isFinite(audio.duration)) { S.durs[curId] = audio.duration; save(); } paint(); });
 audio.addEventListener("ended", () => {
   if (!playing || playing.disc !== (D && D.id)) return;
-  const s = D.steps[playing.i]; delete prog().pos[s.id]; save();
+  const s = D.steps[playing.i]; markDone(s);
   P.classList.add("hidden"); $("#tabs").classList.remove("hidden");
   const ap = afterPanel(s);
   if (ap) location.hash = `#/p/${playing.i}/${encodeURIComponent(ap.id)}`;
-  else { markDone(s); location.hash = "#/"; route(); }
+  else { location.hash = "#/"; route(); }
 });
 
 /* ---------- actions ---------- */
@@ -855,7 +857,7 @@ function route(keep) {
   const h = location.hash || "#/";
   const parts = h.slice(2).split("/").map(decodeURIComponent);
   const [view, a1, a2] = parts;
-  if (h !== lastHash) { guidedStep = 0; cue = false; if (view !== "shelf") editing = false; if (view === "steps") stageView = null; }
+  if (h !== lastHash) { guidedStep = 0; cue = false; if (view !== "shelf") editing = false; if (view === "steps") stageView = a1 ? Number(a1) || 0 : null; }
   let html, tab = "";
   const i = Number(a1);
   if (!D) html = view === "shelf" && discs.length ? vShelf() : vWelcome();
