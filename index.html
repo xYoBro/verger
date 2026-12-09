@@ -47,7 +47,8 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .play button.go{width:84px;height:84px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 8px 24px -10px var(--accent)}
 .play button.go svg{width:30px;height:30px;margin-left:4px}
 .play .wait p{margin:0;font:400 20px/1.35 var(--serif);color:var(--ink2)}
-.play .wait .textlink{text-align:left;width:auto;margin-top:4px;padding:0;color:var(--accent)}
+.carry{margin:6px 0 34px;padding-left:16px;border-left:2px solid var(--accent)}
+.carry p{margin:8px 0 0;font:italic 400 22px/1.35 var(--serif);color:var(--ink)}
 .play button.pill{height:56px;padding:0 30px;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-weight:600}
 .play .len{color:var(--ink3);font-size:16px}
 .rows{margin-top:56px;border-top:1px solid var(--line)}
@@ -451,6 +452,8 @@ const waitDays = (i) => {
   const ahead = D.steps.slice(nx, i).filter((x) => !prog().done[x.id]).length;
   return ahead + (doneToday().length ? 1 : 0);
 };
+// What to carry from a finished day: the disc's own line for it, or the last question it closed with.
+const carryOf = (s) => { if (s.carry) return s.carry; const q = ((afterPanel(s) || {}).blocks || []).filter((b) => b.t === "questions").pop(); return q && q.items && q.items.length ? q.items[q.items.length - 1] : ""; };
 const waitLine = (i) => { const n = waitDays(i), l = D.steps[i].label || `${D.words.step} ${i + 1}`; return n === 1 ? `${l} opens tomorrow.` : `${l} opens in ${n} days.`; };
 const markDone = (s) => { prog().done[s.id] = today(); delete prog().pos[s.id]; save(); };
 const groupOf = (s) => D.groups.findIndex((g) => g.id === s.group);
@@ -514,15 +517,13 @@ function stepCard(i, opts = {}) {
   const s = D.steps[i], p = prog();
   let action;
   const wait = waitDays(i) > 0;
-  const early = hasAudio(s) ? `<button class="textlink" data-act="play" data-i="${i}">Play anyway</button>`
-    : s.audio ? "" : afterPanel(s) ? `<a class="textlink" href="#/p/${i}/${esc(afterPanel(s).id)}">Done anyway</a>` : `<button class="textlink" data-act="done" data-i="${i}">Done anyway</button>`;
-  if (wait) action = `<div class="wait"><p>${esc(waitLine(i))}</p>${early}</div>`;
+  if (wait) action = `<div class="wait"><p>${esc(waitLine(i))}</p></div>`;
   else if (hasAudio(s)) action = `<button class="go" data-act="play" data-i="${i}" aria-label="Play ${esc(s.label)}">${ICON.play}</button><span class="len">${esc(lenLabel(s))}${p.pos[s.id] ? " · resume" : ""}</span>`;
   else if (s.audio) action = `<button class="pill" data-act="media">Add recording</button>`;
   else if (p.done[s.id]) action = "";
   else action = afterPanel(s) ? `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(afterPanel(s).id)}">Done</a>` : `<button class="pill" data-act="done" data-i="${i}">Done</button>`;
-  const rows = (s.panels || []).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
-  for (const l of s.links || []) rows.push(`<a class="row" href="${target(l.to)}"><span class="l">${esc(l.text)}</span><span class="r">${ICON.chev}</span></a>`);
+  const rows = wait ? [] : (s.panels || []).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
+  if (!wait) for (const l of s.links || []) rows.push(`<a class="row" href="${target(l.to)}"><span class="l">${esc(l.text)}</span><span class="r">${ICON.chev}</span></a>`);
   return `
     ${trail(i)}
     <div class="dayno">${opts.eyebrow ? `<span style="color:var(--accent)">${esc(opts.eyebrow)}</span> · ` : ""}${esc(s.label || `${D.words.step} ${i + 1}`)}${p.done[s.id] && !opts.hideDone ? ` · <span style="color:var(--accent)">done</span>` : ""}</div>
@@ -575,14 +576,14 @@ function vToday() {
       <p class="aim">${inline(e.text || `Every ${D.words.step.toLowerCase()} is still here.`)}</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a></div>`;
   }
   const last = dt[dt.length - 1];
-  const top = last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>` : "";
+  const top = last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>${D.pace === "daily" && carryOf(last) ? `<div class="carry"><div class="eyebrow">Sit with this until tomorrow</div><p>${inline(carryOf(last))}</p></div>` : ""}` : "";
   const eyebrow = last ? (D.pace === "daily" ? "Tomorrow" : "Next") : null;
   return `<div class="hero">${top}${stepCard(n, { eyebrow })}</div>`;
 }
 function vStep(i) { return `<a class="back" href="#/steps">${ICON.back}${esc(D.words.steps)}</a><div style="padding-top:4vh">${stepCard(i)}</div>`; }
 function vPanel(i, pid) {
   const s = D.steps[i], pn = (s.panels || []).find((x) => x.id === pid);
-  if (!pn) return vStep(i);
+  if (!pn || waitDays(i) > 0) return vStep(i);
   const head = `<a class="back" href="#/step/${i}" data-act="back">${ICON.back}${esc(s.label)}</a><div class="eyebrow" style="margin-top:3vh">${esc(pn.title)}</div>`;
   if (pn.guided) {
     const mv = pn.guided.moves, k = Math.min(guidedStep, mv.length - 1), last = k === mv.length - 1;
@@ -783,6 +784,7 @@ function vShelf() {
 /* ---------- player ---------- */
 let curId = null, curURL = null;
 async function openPlayer(i) {
+  if (waitDays(i) > 0) { toast(waitLine(i)); return; }
   const s = D.steps[i], key = D.id + "/" + s.id;
   if (curId !== key) {
     if (curURL) URL.revokeObjectURL(curURL);
@@ -847,7 +849,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "sendplace") sendPlace();
   else if (a === "edit") { editing = !editing; route(true); }
   else if (a === "stage") { const box = app.querySelector(".stages"); box.scrollTo({ left: Number(b.dataset.to) * box.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
-  else if (a === "done") { markDone(D.steps[i]); location.hash = "#/"; }
+  else if (a === "done") { if (waitDays(i) > 0) return; markDone(D.steps[i]); location.hash = "#/"; }
   else if (a === "gnext") { guidedStep++; route(true); }
   else if (a === "gend" || a === "back") { e.preventDefault(); if (navDepth > 0) history.back(); else location.hash = a === "gend" ? `#/step/${i}` : b.getAttribute("href"); }
   else if (a === "cue") { cue = !cue; route(true); }

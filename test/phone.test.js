@@ -25,6 +25,11 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   const toast = async (re) => { await page.waitForFunction((s) => new RegExp(s).test(document.querySelector("#toast").textContent), re.source); return page.textContent("#toast"); };
   const wide = async (where) => ok(await page.evaluate(() => document.documentElement.scrollWidth <= 440), `no sideways scroll: ${where}`);
   const tab = async (label) => { const before = await page.evaluate(() => location.hash); await page.click(`nav.tabs a:has-text("${label}")`); await page.waitForTimeout(50); };
+  const passDays = (n) => page.evaluate((n) => {
+    const s = JSON.parse(localStorage.getItem("verger.v1")), pr = s.prog[s.current];
+    for (const id of Object.keys(pr.done)) { const d = new Date(pr.done[id] + "T12:00"); d.setDate(d.getDate() - n); pr.done[id] = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+    localStorage.setItem("verger.v1", JSON.stringify(s));
+  }, n);
   const finish = async () => { // jump to the last second of the playing recording and let it end
     await page.waitForFunction(() => !document.querySelector("#audio").paused && document.querySelector("#audio").duration > 0);
     await page.evaluate(() => { const a = document.querySelector("#audio"); a.currentTime = a.duration - 0.6; });
@@ -76,11 +81,14 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   await page.waitForFunction(() => /Breathe in fours/.test(document.querySelector("#app").innerText));
   t = await text();
   ok(/Day 1 done/.test(t) && /Tomorrow/i.test(t), "Today shows Day 1 done, then Tomorrow, without pressing Done");
-  ok(/opens tomorrow/.test(t) && !(await page.$("button.go")) && await page.isVisible('button:has-text("Play anyway")'), "daily pace: tomorrow's day says it opens tomorrow, with Play anyway");
+  ok(/opens tomorrow/.test(t) && !(await page.$('[data-act="play"]')), "daily pace: tomorrow's day is locked and says it opens tomorrow");
+  ok(await page.isVisible(".carry") && /until tomorrow/i.test(t) && /What did you notice first|\?/.test(await page.textContent(".carry p")), "a line from the finished day to sit with until tomorrow");
   ok((await page.$$(".trail .tb i.d")).length === 1 && /2 of 5/i.test(t), "path: one done, now at 2 of 5");
   await shot("04-tomorrow");
 
   // library link from a step, weekday page, cue
+  await passDays(1); await page.reload(); await page.waitForSelector("h1.big"); // the next morning: Day 2 is open
+  ok(!(await page.$(".carry")) && await page.isVisible("button.go"), "next morning: Day 2 opens, the line to carry is gone");
   t = await go('a.row:has-text("Breathing in fours")', /Hold for/);
   ok(/Hold for/.test(t), "step link opens its library page");
   t = await go('nav.tabs a:has-text("Notes")', /Words to keep/);
@@ -101,7 +109,11 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   ok((await page.$$(".tw path.seg-done")).length >= 1 && (await page.$$(".tw path.seg-todo")).length >= 1 && !(await page.$(".ov")), "trail: walked part solid, the rest dotted; no overview for one stage");
   await shot("05-sample-days"); await wide("Days list");
   await go('a.lb:has-text("Read slowly")', /Three short lines/);
-  ok(/opens in 2 days/.test(await text()) && await page.isVisible('.wait :text("Done anyway")'), "no audio, not open yet: says when it opens, with Done anyway");
+  ok(/opens (tomorrow|in \d+ days)/.test(await text()) && !(await page.$('[data-act="done"]')) && !(await page.$("a.row")), "a later day is locked: says when it opens, nothing to play, do or read ahead");
+  // a day passes with Day 2 done: Day 3 opens (put back afterwards)
+  const saved = await page.evaluate(() => localStorage.getItem("verger.v1"));
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("verger.v1")); s.prog[s.current].done["pause-2"] = "2000-01-02"; localStorage.setItem("verger.v1", JSON.stringify(s)); });
+  await passDays(1); await page.reload(); await page.waitForSelector("h1.big");
   await go('a.row:has-text("Reading")', /Once, slowly/);
   ok(/Read/.test(await page.textContent(".stepname")) && (await page.$$(".steps4 i.on")).length === 1, "guided: first move");
   await page.click('[data-act="gnext"]'); await page.click('[data-act="gnext"]');
@@ -109,6 +121,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   await shot("06-guided");
   await page.click('[data-act="gend"]');
   ok(/Read slowly/.test(await page.textContent("h1.big")), "guided: Done returns to the step");
+  await page.evaluate((v) => localStorage.setItem("verger.v1", v), saved); await page.goto(URL0 + "#/"); await page.reload(); await page.waitForSelector("h1.big");
 
   // ---------- move to another device ----------
   const SAMPLE = __dirname + "/../samples/a-short-pause.zip", PLACE = "/tmp/verger-place-test.json";
@@ -179,12 +192,12 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     ok(/Afterwards/i.test(t), "disc 2: recording ends on Afterwards");
     await page.click('a.btn:has-text("Today")');
     await page.waitForFunction(() => /done/.test(document.querySelector("#app").innerText));
-    ok(await page.isVisible('button:has-text("Play anyway")'), "next step's recording is ready too, behind Play anyway");
+    ok(await page.isVisible(".wait") && !(await page.$('[data-act="play"]')), "next step is locked until tomorrow");
     await page.tap("a.trail"); await page.waitForSelector(".stages"); await page.waitForTimeout(150);
     ok(/^#\/steps\/\d+$/.test(await page.evaluate(() => location.hash)) && (await page.$$(".tw a.tn.now")).length === 1, "tapping the small path on Today opens Days at that stage");
     await page.tap('.tw a.tn:not(.done):not(.now)'); await page.waitForSelector("h1.big");
     ok(/^#\/step\/\d+$/.test(await page.evaluate(() => location.hash)), "tapping a later day on the trail opens that day");
-    await page.click('nav.tabs a:has-text("Today")'); await page.waitForSelector('button:has-text("Play anyway")');
+    await page.click('nav.tabs a:has-text("Today")'); await page.waitForSelector(".wait");
 
     await page.click("nav.tabs a:nth-child(2)"); await page.waitForSelector(".stages"); await page.waitForTimeout(150); t = await text();
     const nStages = (await page.$$(".stage")).length;
@@ -222,12 +235,12 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     await shot("08-disc2-days"); await wide("disc 2 grid");
 
     // reload: everything stays on the phone
-    await page.goto(URL0 + "#/"); await page.reload(); await page.waitForSelector("h1.big");
+    await passDays(1); await page.goto(URL0 + "#/"); await page.reload(); await page.waitForSelector("h1.big");
     ok(await page.isVisible('button[data-act="play"]'), "after reload: same disc, recording still here");
     // the same disc loaded again keeps progress and added recordings
     await clearToast(); await page.setInputFiles("#pickDisc", DISC2); await toast(/loaded/);
     await page.waitForSelector('button[data-act="play"]');
-    ok(await page.isVisible(".done-line"), "loading the same disc again keeps the place");
+    ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("verger.v1")); return Object.keys(s.prog[s.current].done).length >= 1; }) && !/^Before/.test(await page.textContent(".dayno")), "loading the same disc again keeps the place");
     ok(await page.isVisible('button[data-act="play"]'), "reload of the same disc keeps added recordings");
 
     // library if the disc has one
