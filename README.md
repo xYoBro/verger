@@ -72,6 +72,13 @@ Then open http://localhost:8000. Tests use Playwright with Chrome:
 `npm i jsdom fake-indexeddb`, then `node test/shelf.test.js index.html` and
 `node test/tracks.test.js index.html`. The converters' tests need nothing: `node test/pages.test.js` and `node test/liftoscript.test.js`.
 
+### The one cartridge check
+
+`node tools/check.js "A Course.verger.zip"` runs Verger's own load check (read out of `index.html`, so the
+two never drift apart) and then everything a phone would only find later: blocks Verger can't show, links and
+pages that go nowhere, pictures missing from the zip. Every cartridge passes it before it is handed to a phone;
+Sacristan's cartridge tests run it on every cartridge. Its test: `node test/check.test.js`.
+
 ### The look lock
 
 `node test/look.test.js` photographs 27 screens of a 90-day-style course and a Bible-style plan
