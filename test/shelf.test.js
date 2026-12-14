@@ -1,5 +1,5 @@
 // Run: npm i jsdom fake-indexeddb, then node test/shelf.test.js index.html
-// The Discs list in a plain DOM (no browser): order, what each row says, switching, Edit.
+// The Cartridges list in a plain DOM (no browser): order, what each row says, switching, Edit.
 require("fake-indexeddb/auto");
 const { JSDOM } = require("jsdom"), fs = require("fs");
 const html = fs.readFileSync(process.argv[2], "utf8");
@@ -20,7 +20,7 @@ const mk = (id, title, n, extra = {}) => ({ verger: 1, id, title, words: { step:
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await wait(300);
   const $ = (s) => w.document.querySelector(s);
-  ok(!!$(".switch") && /Course/.test($(".switch").textContent), "Today links to Discs by the disc's title: " + ($(".switch") || {}).textContent);
+  ok(!!$(".switch") && /Course/.test($(".switch").textContent), "Today links to Cartridges by the cartridge's title: " + ($(".switch") || {}).textContent);
   w.location.hash = "#/shelf"; await wait(200);
   const rows = [...w.document.querySelectorAll("#app .row")].map((r) => r.textContent.replace(/\s+/g, " ").trim());
   console.log(rows.join("\n"));
@@ -32,7 +32,7 @@ const mk = (id, title, n, extra = {}) => ({ verger: 1, id, title, words: { step:
   ok(/Recordings for Course.*0 of 2/.test(rows[5] || ""), "recordings row only while missing");
   ok(!/Also opens a place file/.test($("#app").textContent) && /Move my place/.test($("#app").textContent), "move link, no extra note");
   w.document.querySelectorAll("#app .row")[2].click(); await wait(300);
-  ok(JSON.parse(w.localStorage.getItem("verger.v1")).current === "a", "tapping a row switches to that disc");
+  ok(JSON.parse(w.localStorage.getItem("verger.v1")).current === "a", "tapping a row switches to that cartridge");
   w.location.hash = "#/shelf"; await wait(200);
   ok(/^Alpha/.test($("#app .row").textContent.trim()), "and it moves to the top");
   $('[data-act="edit"]').click(); await wait(100);

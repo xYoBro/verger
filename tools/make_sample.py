@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build samples/a-short-pause.zip, the small neutral disc that ships with Verger.
+"""Build samples/a-short-pause.zip, the small neutral cartridge that ships with Verger.
 
     python3 tools/make_sample.py
 

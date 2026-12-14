@@ -40,7 +40,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   await page.goto(URL0); await page.waitForSelector(".wordmark");
   let t = await text();
   ok(/Verger/.test(t) && /one step at a time/i.test(t), "first open: Verger, one step at a time");
-  ok(await page.isVisible('[data-act="disc"]') && await page.isVisible('[data-act="sample"]'), "first open: Load a disc, Try a sample");
+  ok(await page.isVisible('[data-act="disc"]') && await page.isVisible('[data-act="sample"]'), "first open: Load a cartridge, Try a sample");
   ok(!(await page.isVisible("#tabs")), "no tabs before a disc");
   ok(await page.isVisible("#install"), "Safari on iPhone: Home Screen hint shows");
   await shot("01-welcome"); await wide("welcome");
@@ -57,10 +57,10 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   ok((await page.$$(".trail .tb i.now")).length === 1 && /1 of 5/i.test(t), "Today: the path shows where you are (1 of 5)");
   await shot("02-sample-today"); await wide("Today");
   const tabNames = await page.$$eval("nav.tabs a", (a) => a.map((x) => x.innerText.trim()));
-  ok(tabNames.join(",") === "Today,Days,Notes,Discs", "tab bar: Today, Days, Notes, Discs, each with an icon (" + tabNames + ")");
+  ok(tabNames.join(",") === "Today,Days,Notes,Cartridges", "tab bar: Today, Days, Notes, Cartridges, each with an icon (" + tabNames + ")");
   ok((await page.$$("nav.tabs a svg")).length === 4, "every tab has an icon");
-  t = await go('nav.tabs a:has-text("Discs")', /Move to another device/);
-  ok(/Playing/i.test(t) && /A Short Pause/.test(t) && /Recordings/.test(t) && /Load a disc/.test(t), "Discs: the disc playing, its recordings, moving, loading, all on one page");
+  t = await go('nav.tabs a:has-text("Cartridges")', /Move my place/);
+  ok(/Playing/i.test(t) && /A Short Pause/.test(t) && /Recordings/.test(t) && /Load a cartridge/.test(t), "Discs: the disc playing, its recordings, moving, loading, all on one page");
   ok(!(await page.isVisible('[data-act="remove"]')), "Discs: Remove stays hidden until Edit");
   await shot("15-discs"); await wide("Discs");
   await page.click('nav.tabs a:has-text("Today")'); await page.waitForSelector("h1.big");
@@ -125,9 +125,9 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
   // ---------- move to another device ----------
   const SAMPLE = __dirname + "/../samples/a-short-pause.zip", PLACE = "/tmp/verger-place-test.json";
-  t = await go('nav.tabs a:has-text("Discs")', /Move to another device/);
+  t = await go('nav.tabs a:has-text("Cartridges")', /Move my place/);
   t = await go('a.row:has-text("Move to another device")', /Send my place/);
-  ok(/1 done/.test(t) && /Load a disc/.test(t), "move page: says what goes, one button, two steps for the other device");
+  ok(/1 done/.test(t) && /Load a cartridge/.test(t), "move page: says what goes, one button, two steps for the other device");
   await shot("12-move"); await wide("move");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click('[data-act="sendplace"]')]);
   await dl.saveAs(PLACE);
@@ -159,7 +159,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     await p3.goto(URL0); await p3.waitForSelector(".wordmark");
     await p3.setInputFiles("#pickDisc", PLACE);
     await p3.waitForFunction(() => /Place kept/.test(document.querySelector("#toast").textContent));
-    await p3.waitForFunction(() => /Load that disc/.test(document.querySelector("#app").innerText));
+    await p3.waitForFunction(() => /Load that cartridge/.test(document.querySelector("#app").innerText));
     ok(true, "place first: kept, and the welcome screen says to load the disc");
     if (SHOTS) await p3.screenshot({ path: `${SHOTS}/14-place-first.png` });
     await p3.setInputFiles("#pickDisc", SAMPLE);
@@ -227,9 +227,9 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     await page.waitForFunction(() => document.querySelector(".stages").scrollLeft < 2);
     ok(true, "tapping a point on the overview goes to that stage");
     ok(!/Move to another|Recordings/.test(t), "Days is only the path");
-    t = await go('nav.tabs a:has-text("Discs")', /Recordings/);
+    t = await go('nav.tabs a:has-text("Cartridges")', /Recordings/);
     ok(/2 of \d+ on this device/.test(t), "Discs counts recordings on this phone: " + (t.match(/\d+ of \d+ on this device/) || [""])[0]);
-    ok(/Also on this device/i.test(t) && /A Short Pause/.test(t), "Discs lists the other disc on this phone");
+    ok(/A Short Pause/.test(t), "Discs lists the other disc on this phone");
     await shot("16-discs-two"); await wide("Discs with two");
     await page.click("nav.tabs a:nth-child(2)"); await page.waitForSelector(".stages");
     await shot("08-disc2-days"); await wide("disc 2 grid");

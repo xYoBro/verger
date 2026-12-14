@@ -1,6 +1,6 @@
-# The Verger disc format, version 1
+# The Verger cartridge format, version 1
 
-A disc is one **zip file**. At its root is `verger.json`, the manifest. Anything
+A cartridge is one **zip file**. At its root is `verger.json`, the manifest. Anything
 else in the zip (audio, images, documents) is media, referred to by its path
 inside the zip.
 
@@ -14,7 +14,7 @@ Zip rules:
 - Store audio and images **uncompressed** (zip method "stored"). Verger then
   reads them straight from the file without holding them in memory. Text can be
   deflated. Other compression methods are refused.
-- Keep a disc under 4 GB (no zip64).
+- Keep a cartridge under 4 GB (no zip64).
 - Folders named `__MACOSX/` are ignored.
 
 ## verger.json
@@ -37,11 +37,11 @@ Zip rules:
 | Field | | |
 |---|---|---|
 | `verger` | required | Always `1` for this version. |
-| `id` | required | Letters, digits, `.`, `_`, `-`. A disc with the same id replaces the old one and keeps each phone's place. Change it only for a different disc. |
-| `title` | required | Shown in Discs and as the eyebrow on ungrouped steps. |
+| `id` | required | Letters, digits, `.`, `_`, `-`. A cartridge with the same id replaces the old one and keeps each phone's place. Change it only for a different cartridge. |
+| `title` | required | Shown in Cartridges and as the eyebrow on ungrouped steps. |
 | `version` | | Any string. Shown nowhere yet; useful to you. |
 | `pace` | | `daily`: one step a day. A step opens the day after the one before it was done; until then it shows its title and aim and says when it opens ("Day 1 opens tomorrow."), with nothing to play or read ahead. After a step is done, Today shows a line to sit with until tomorrow. `free` (default): every step is open, and the next is shown as **Next**. |
-| `words` | | What this disc calls things. Defaults: Step, Steps, Part, Library. `libraryTitle` is the small line above the library list. |
+| `words` | | What this cartridge calls things. Defaults: Step, Steps, Part, Library. `libraryTitle` is the small line above the library list. |
 | `groups` | | Optional sections (stages, weeks, chapters), in order. |
 | `steps` | required | The sequence, in order. At least one. |
 | `library` | | Reference pages that sit beside the sequence (prayers, glossary, how-tos). |
@@ -67,13 +67,13 @@ Zip rules:
 
 | Field | | |
 |---|---|---|
-| `id` | required | Unique within the disc. Progress is kept by id, so keep ids stable between versions. Loose audio files are matched to steps by id (see below). |
+| `id` | required | Unique within the cartridge. Progress is kept by id, so keep ids stable between versions. Loose audio files are matched to steps by id (see below). |
 | `label` | | "Day 3". Defaults to `words.step` and the position. |
-| `short` | | A few characters shown in the step's dot on the path. Defaults to its position in the disc. |
+| `short` | | A few characters shown in the step's dot on the path. Defaults to its position in the cartridge. |
 | `title` | required | The step's name. |
 | `group` | | A group `id`. Steps without one join the group after them (the last group, if none follows). |
 | `aim` | | One or two sentences: what this step is for. |
-| `carry` | | On a daily disc, the line to sit with until tomorrow once this step is done. If absent, the last question of the step's `after` panel. |
+| `carry` | | On a daily cartridge, the line to sit with until tomorrow once this step is done. If absent, the last question of the step's `after` panel. |
 | `audio` | | Path of the step's recording inside the zip. It may be missing from the zip and added later on the phone; until then the step shows **Add recording**. |
 | `minutes` | | Shown beside Play until the real length is known. |
 | `blocks` | | Content shown on the step itself, under the aim. |
@@ -84,7 +84,7 @@ Zip rules:
 recording plays to its end, the step is done, and Verger opens the step's
 `after` panel if it has one. A step with no audio has a **Done** button, which
 opens the `after` panel first when there is one. Any step can be opened from
-Days; on a daily disc, one not open yet only says when it opens.
+Days; on a daily cartridge, one not open yet only says when it opens.
 
 ### Panels
 
@@ -123,7 +123,7 @@ the first letter of each word, for learning a text by heart.
 
 ## Blocks
 
-All text is plain text. Verger never renders HTML from a disc. Inside text,
+All text is plain text. Verger never renders HTML from a cartridge. Inside text,
 `**bold**` and `*italic*` work, and a newline breaks the line.
 
 | `t` | Fields | |
@@ -143,38 +143,39 @@ All text is plain text. Verger never renders HTML from a disc. Inside text,
 | `image` | `src`, `alt` | An image from the zip. |
 | `file` | `src`, `title` | A document from the zip (PDF, text), opened on tap. |
 
-Verger ignores blocks it doesn't know, so a disc made for a later version still
+Verger ignores blocks it doesn't know, so a cartridge made for a later version still
 opens.
 
 ## Adding media later
 
 Recordings often come after the text. A step can name its `audio` path before
-the file exists. On the phone, **Discs → Recordings** takes any number of audio
+the file exists. On the phone, **Cartridges → Recordings** takes any number of audio
 files and files each under the step whose `id` appears in its name (the longest
 matching id wins), so `day-07_v2.mp3` fills step `day-07`.
 
 ## What stays on the phone
 
-Discs and media are kept in the browser's IndexedDB; progress, positions and
-lengths in localStorage, per disc id. Nothing is sent anywhere. Removing a disc
-in Discs (Edit, then Remove) deletes the disc and its media on that phone; its
-place stays, so loading the disc again picks up where it left off.
+Cartridges and media are kept in the browser's IndexedDB; progress, positions and
+lengths in localStorage, per cartridge id. Nothing is sent anywhere. Removing a cartridge
+in Cartridges (Edit, then Remove) deletes the cartridge and its media on that phone; its
+place stays, so loading the cartridge again picks up where it left off.
 
 ## Moving your place
 
-**Discs**, then **Move my place to another device**, then **Send my place** makes one small
-file, `<disc title> - my place.json`, and hands it to the system share sheet
+**Cartridges**, then **Move my place to another device**, then **Send my place** makes one small
+file, `<cartridge title> - my place.json`, and hands it to the system share sheet
 (AirDrop, Messages, Save to Files) or downloads it where sharing files isn't
-offered. It holds only progress, never the disc:
+offered. It holds only progress, never the cartridge. (Its `disc` field is the cartridge's
+id; it keeps that name from before cartridges were called cartridges.)
 
 ```json
-{ "verger-place": 1, "disc": "<disc id>", "title": "<disc title>",
+{ "verger-place": 1, "disc": "<cartridge id>", "title": "<cartridge title>",
   "saved": "<ISO time>", "done": { "<step id>": "<YYYY-MM-DD>" },
   "pos": { "<step id>": <seconds> } }
 ```
 
-**Load a disc** takes discs and place files together or one at a time, in
-either order. A place for a disc that isn't on the device yet waits for it.
+**Load a cartridge** takes cartridges and place files together or one at a time, in
+either order. A place for a cartridge that isn't on the device yet waits for it.
 Places merge: a step done on either device stays done, and a resume position is
 kept only for steps not yet done.
 
@@ -182,23 +183,23 @@ kept only for steps not yet done.
 
 Verger always draws your place as a path. Today and the player show the
 stretch you're on as dots on a line. Days shows one stage per screen (each
-group, or tens of steps for a long disc without groups) as a winding trail:
+group, or tens of steps for a long cartridge without groups) as a winding trail:
 the walked part solid, the rest dotted, the next step ringed. Above it, a small
 line with a point for every stage shows the whole sequence and where you are.
 Swipe sideways or tap a point to move between stages; Days opens on yours.
 Tapping the small path on Today or a step's page opens Days at that stage.
 Steps outside any group join the stage after them.
-Each stage's trail has its own shape, drawn from the disc's id and the stage,
+Each stage's trail has its own shape, drawn from the cartridge's id and the stage,
 so it looks the same every time and on every phone, and never shifts as you go.
 The shape is chosen so no label touches the line or the edge of the screen.
 
 ## Where things live
 
-Four tabs: **Today** (the next step), the steps (named by the disc, e.g. Days),
-the library if the disc has one, and **Discs**. Discs is one list of every disc
+Four tabs: **Today** (the next step), the steps (named by the cartridge, e.g. Days),
+the library if the cartridge has one, and **Cartridges**. Cartridges is one list of every cartridge
 on this device: the one in use first, then the others by when they were last
 used, then ones not begun, then finished ones. Each row says what comes next.
-Tap a row to switch to that disc. Below the list: recordings still missing from
-the disc in use, **Load a disc**, and moving your place. Edit removes a disc.
-When more than one disc is on the device, Today shows the disc's title as a
-link to Discs.
+Tap a row to switch to that cartridge. Below the list: recordings still missing from
+the cartridge in use, **Load a cartridge**, and moving your place. Edit removes a cartridge.
+When more than one cartridge is on the device, Today shows the cartridge's title as a
+link to Cartridges.

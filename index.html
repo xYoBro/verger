@@ -239,7 +239,7 @@ body:has(#install:not(.hidden)) #toast{bottom:calc(var(--bot) + 170px)}
 <script>
 "use strict";
 (() => {
-/* Verger: one step at a time. A player for sequences ("discs"). See FORMAT.md. */
+/* Verger: one step at a time. A player for sequences ("cartridges"). See FORMAT.md. */
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app"), audio = $("#audio"), P = $("#player");
 const ICON = {
@@ -255,7 +255,7 @@ const ICON = {
   shelf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2.4"/></svg>',
 };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-// Disc text is plain text. Two marks only: **strong** and *emphasis*; a newline breaks the line.
+// Cartridge text is plain text. Two marks only: **strong** and *emphasis*; a newline breaks the line.
 const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>").replace(/\n/g, "<br>");
 
 /* ---------- storage: everything stays on this device ---------- */
@@ -271,9 +271,9 @@ const db = () => dbp || (dbp = new Promise((res, rej) => {
 }));
 const tx = async (store, mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(store, mode); const r = fn(t.objectStore(store)); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
 
-let D = null;          // the current disc's manifest
+let D = null;          // the current cartridge's manifest
 let discs = [];        // [{id, title, steps}] on this device
-let have = new Set();  // media paths stored for the current disc
+let have = new Set();  // media paths stored for the current cartridge
 const prog = () => (S.prog[D.id] = S.prog[D.id] || { done: {}, pos: {} });
 
 async function loadState() {
@@ -287,19 +287,19 @@ async function loadState() {
   } else have = new Set();
 }
 
-/* ---------- reading a disc: a zip, read in place, no library ---------- */
+/* ---------- reading a cartridge: a zip, read in place, no library ---------- */
 async function readZip(file) {
   const size = file.size, tailLen = Math.min(size, 65557);
   const tail = new DataView(await file.slice(size - tailLen).arrayBuffer());
   let eocd = -1;
   for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error("That file isn't a disc.");
+  if (eocd < 0) throw new Error("That file isn't a cartridge.");
   const n = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
-  if (cdOff === 0xffffffff || n === 0xffff) throw new Error("That disc is too large. Keep it under 4 GB.");
+  if (cdOff === 0xffffffff || n === 0xffff) throw new Error("That cartridge is too large. Keep it under 4 GB.");
   const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
   const dec = new TextDecoder(), out = {};
   for (let i = 0, p = 0; i < n; i++) {
-    if (cd.getUint32(p, true) !== 0x02014b50) throw new Error("That disc is damaged.");
+    if (cd.getUint32(p, true) !== 0x02014b50) throw new Error("That cartridge is damaged.");
     const method = cd.getUint16(p + 10, true), csize = cd.getUint32(p + 20, true);
     const nlen = cd.getUint16(p + 28, true), elen = cd.getUint16(p + 30, true), clen = cd.getUint16(p + 32, true), lho = cd.getUint32(p + 42, true);
     const name = dec.decode(new Uint8Array(cd.buffer, p + 46, nlen));
@@ -316,12 +316,12 @@ async function entryBlob(file, name, e) {
   const raw = file.slice(start, start + e.csize);
   if (e.method === 0) return new Blob([await raw.arrayBuffer()], { type: typeOf(name) }); // a copy: a slice of the zip can lose its range when stored
   if (e.method === 8) return new Blob([await new Response(raw.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob()], { type: typeOf(name) });
-  throw new Error("That disc uses a kind of compression Verger can't read.");
+  throw new Error("That cartridge uses a kind of compression Verger can't read.");
 }
 function checkManifest(m) {
-  if (!m || m.verger !== 1) throw new Error("That file isn't a Verger disc.");
-  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(m.id || "")) throw new Error("That disc has no id.");
-  if (!Array.isArray(m.steps) || !m.steps.length) throw new Error("That disc has no steps.");
+  if (!m || m.verger !== 1) throw new Error("That file isn't a Verger cartridge.");
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(m.id || "")) throw new Error("That cartridge has no id.");
+  if (!Array.isArray(m.steps) || !m.steps.length) throw new Error("That cartridge has no steps.");
   const ids = new Set();
   for (const s of m.steps) { if (!s.id || ids.has(s.id)) throw new Error("Two steps share an id: " + s.id); ids.add(s.id); }
   m.words = Object.assign({ step: "Step", steps: "Steps", group: "Part", library: "Library", libraryTitle: "" }, m.words || {});
@@ -333,7 +333,7 @@ async function loadDisc(file, quiet) {
   let m = null, had = false;
   try {
     const ents = await readZip(file);
-    if (!ents["verger.json"]) throw new Error("That file isn't a Verger disc.");
+    if (!ents["verger.json"]) throw new Error("That file isn't a Verger cartridge.");
     m = checkManifest(JSON.parse(await (await entryBlob(file, "verger.json", ents["verger.json"])).text()));
     had = discs.some((x) => x.id === m.id);
     const names = Object.keys(ents).filter((n) => n !== "verger.json" && !n.startsWith("__MACOSX/"));
@@ -352,11 +352,11 @@ async function loadDisc(file, quiet) {
     if (moved) m.moved = true;
     return m;
   } catch (err) {
-    // a disc that didn't finish loading leaves nothing behind
+    // a cartridge that didn't finish loading leaves nothing behind
     if (m && !had) await tx("media", "readwrite", (s) => s.delete(IDBKeyRange.bound(m.id + "/", m.id + "/\uffff"))).catch(() => {});
     busy();
     const full = err && (err.name === "QuotaExceededError" || /quota|space/i.test(err.message || ""));
-    toast(full ? "This phone is out of room for that disc. Remove one you've finished, then try again." : (err && err.message) || "Couldn't load that disc");
+    toast(full ? "This phone is out of room for that cartridge. Remove one you've finished, then try again." : (err && err.message) || "Couldn't load that cartridge");
     return null;
   }
 }
@@ -395,7 +395,7 @@ async function readPlace(file) {
   if (!pl || pl["verger-place"] !== 1 || !pl.disc) throw new Error("That file isn't a Verger place.");
   return pl;
 }
-// One picker takes discs and place files, together or one at a time, in any order.
+// One picker takes cartridges and place files, together or one at a time, in any order.
 async function openFiles(files) {
   const zips = files.filter((f) => !/\.json$/i.test(f.name) && f.type !== "application/json");
   const places = files.filter((f) => !zips.includes(f));
@@ -431,7 +431,7 @@ async function addMedia(files) {
   save();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
   await loadState();
-  toast(n ? (n === 1 ? "Recording added" : `${n} recordings added`) : "No recordings for this disc in that pick");
+  toast(n ? (n === 1 ? "Recording added" : `${n} recordings added`) : "No recordings for this cartridge in that pick");
   route();
 }
 async function removeDisc(id) {
@@ -465,7 +465,7 @@ const waitDays = (i) => {
   const ahead = D.steps.slice(nx, i).filter((x) => !prog().done[x.id]).length;
   return ahead + (doneToday().length ? 1 : 0);
 };
-// What to carry from a finished day: the disc's own line for it, or the last question it closed with.
+// What to carry from a finished day: the cartridge's own line for it, or the last question it closed with.
 const carryOf = (s) => { if (s.carry) return s.carry; const q = ((afterPanel(s) || {}).blocks || []).filter((b) => b.t === "questions").pop(); return q && q.items && q.items.length ? q.items[q.items.length - 1] : ""; };
 const waitLine = (i) => { const n = waitDays(i), l = D.steps[i].label || `${D.words.step} ${i + 1}`; return n === 1 ? `${l} opens tomorrow.` : `${l} opens in ${n} days.`; };
 const markDone = (s) => { prog().done[s.id] = today(); delete prog().pos[s.id]; touch(D.id); save(); };
@@ -481,7 +481,7 @@ const target = (to) => { // "library:id" or "step:id"
   return "#/";
 };
 const mediaURLs = [];
-async function hydrate(root) { // fill images and files from the disc
+async function hydrate(root) { // fill images and files from the cartridge
   for (const el of root.querySelectorAll("[data-media]")) {
     const b = await tx("media", "readonly", (s) => s.get(D.id + "/" + el.dataset.media));
     if (!b) continue;
@@ -490,7 +490,7 @@ async function hydrate(root) { // fill images and files from the disc
   }
 }
 
-/* ---------- blocks: the disc's content, drawn the same way everywhere ---------- */
+/* ---------- blocks: the cartridge's content, drawn the same way everywhere ---------- */
 let cue = false;
 const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 function blocks(list) {
@@ -573,11 +573,11 @@ function trail(i, dark) {
 }
 function pendingNote() {
   const pl = S.pending && Object.values(S.pending)[0];
-  return pl ? `<p class="note" style="text-align:center;margin-top:24px">Your place in ${esc(pl.title)} is here. Load that disc to pick it up.</p>` : "";
+  return pl ? `<p class="note" style="text-align:center;margin-top:24px">Your place in ${esc(pl.title)} is here. Load that cartridge to pick it up.</p>` : "";
 }
 function vWelcome() {
   return `<div class="welcome"><h1 class="wordmark">Verger</h1><p class="tagline">One step at a time.</p>
-    <button class="btn" data-act="disc">Load a disc</button>
+    <button class="btn" data-act="disc">Load a cartridge</button>
     ${location.protocol.startsWith("http") ? '<button class="textlink" data-act="sample">Try a sample</button>' : ""}</div>
     ${pendingNote()}`;
 }
@@ -633,7 +633,7 @@ function stagesOf() {
   if (loose.length) (P.length ? P[P.length - 1].steps.push(...loose) : P.push({ num: 0, title: D.title, steps: loose }));
   return P;
 }
-// Each stage gets its own winding shape, drawn from a seed (disc id + stage), so it is the same
+// Each stage gets its own winding shape, drawn from a seed (cartridge id + stage), so it is the same
 // every time and on every device. A shape is kept only if every label clears the line and the
 // screen edge at both a small and a large phone width; otherwise the next seed is tried.
 const TW = 380, TOP = 50, GAP = 88;
@@ -765,18 +765,18 @@ function vPage(id) {
 }
 function vMove() {
   const n = D.steps.filter((s) => prog().done[s.id]).length;
-  return `<a class="back" href="#/shelf">${ICON.back}Discs</a>
+  return `<a class="back" href="#/shelf">${ICON.back}Cartridges</a>
     <h2 class="page-title" style="margin-top:3vh">Move to another device</h2>
     <p class="aim">Your place in ${esc(D.title)} goes as one small file${n ? `, with ${n} done` : ""}. AirDrop it, or save it to iCloud Drive.</p>
     <button class="btn" data-act="sendplace">Send my place</button>
     <div class="blocks"><h3>On the other device</h3>
-    <ol><li>Open Verger and tap <strong>Load a disc</strong>.</li>
-    <li>Pick the disc and your place file together.</li></ol></div>
+    <ol><li>Open Verger and tap <strong>Load a cartridge</strong>.</li>
+    <li>Pick the cartridge and your place file together.</li></ol></div>
     <button class="textlink" data-act="disc">Open a place file here</button>`;
 }
 let editing = false;
 function vShelf() {
-  // One list: the disc in use, then the others by when they were last used, then ones not begun, then finished ones.
+  // One list: the cartridge in use, then the others by when they were last used, then ones not begun, then finished ones.
   const info = (m) => {
     const p = S.prog[m.id] || { done: {} }, n = m.steps.filter((s) => p.done[s.id]).length, i = m.steps.findIndex((s) => !p.done[s.id]);
     if (i < 0) return { n, rank: 3, line: "Finished" };
@@ -794,9 +794,9 @@ function vShelf() {
     const withAudio = D.steps.filter((s) => s.audio), got = withAudio.filter(hasAudio).length;
     if (got < withAudio.length) rec = `<button class="row" data-act="media"><span class="l">Recordings for ${esc(D.title)}<small>${got} of ${withAudio.length} on this device</small></span><span class="r">Add${ICON.chev}</span></button>`;
   }
-  return `<div class="titlerow"><h2 class="page-title" style="margin:0">Discs</h2>${discs.length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
+  return `<div class="titlerow"><h2 class="page-title" style="margin:0">Cartridges</h2>${discs.length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
     <div style="margin-top:18px">${rows}${rec}</div>
-    <button class="btn quiet" data-act="disc" style="margin-top:34px">Load a disc</button>
+    <button class="btn quiet" data-act="disc" style="margin-top:34px">Load a cartridge</button>
     ${D ? '<a class="textlink" href="#/move">Move my place to another device</a>' : ""}`;
 }
 
@@ -810,7 +810,7 @@ async function openPlayer(i) {
     const b = await tx("media", "readonly", (st) => st.get(D.id + "/" + s.audio));
     if (!b) { toast("That recording is missing"); return; }
     const head = new Uint8Array(await b.slice(0, 4).arrayBuffer());
-    if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 3 && head[3] === 4) { toast("Load this disc again in Discs to fix its recordings"); return; }
+    if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 3 && head[3] === 4) { toast("Load this cartridge again in Cartridges to fix its recordings"); return; }
     audio.pause(); curURL = URL.createObjectURL(b); curId = key; audio.src = curURL; audio.load();
     const at = prog().pos[s.id] || 0;
     if (at) audio.addEventListener("loadedmetadata", () => { if (at < audio.duration - 5) audio.currentTime = at; }, { once: true });
@@ -888,7 +888,7 @@ function tabs(on) {
   if (!D) { t.classList.add("hidden"); return; }
   const items = [["today", "#/", "Today"], ["steps", "#/steps", D.words.steps]];
   if (D.library.length) items.push(["lib", "#/lib", D.words.library]);
-  items.push(["shelf", "#/shelf", "Discs"]);
+  items.push(["shelf", "#/shelf", "Cartridges"]);
   t.firstElementChild.innerHTML = items.map(([k, h, l]) => `<a href="${h}" class="${k === on ? "on" : ""}"${k === on ? ' aria-current="page"' : ""}>${ICON[k]}<span>${esc(l)}</span></a>`).join("");
   if (P.classList.contains("hidden")) t.classList.remove("hidden");
 }
@@ -933,7 +933,7 @@ if ("serviceWorker" in navigator && isSecureContext) {
   const reloadWhenIdle = () => { if (!hadSW || fresh) return; if (!audio.paused || !P.classList.contains("hidden")) { setTimeout(reloadWhenIdle, 5000); return; } fresh = true; location.reload(); };
   navigator.serviceWorker.addEventListener("controllerchange", reloadWhenIdle);
 }
-loadState().then(() => route()).catch(() => { app.textContent = "This browser can't store discs. Open Verger in Safari or Chrome."; });
+loadState().then(() => route()).catch(() => { app.textContent = "This browser can't store cartridges. Open Verger in Safari or Chrome."; });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && P.classList.contains("hidden")) route(true); });
 })();
 </script>
