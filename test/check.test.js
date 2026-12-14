@@ -34,5 +34,10 @@ ok(load.errors.length === 1 && /isn't a number of seconds/.test(load.errors[0]),
 const noAudio = fromZip("na.zip", F.zip({ "verger.json": JSON.stringify(F.course) }));
 ok(noAudio.errors.length === 0 && noAudio.warnings.some((x) => /isn't in the zip yet/.test(x)), "recordings still to come are a note, not a fault");
 
+const doored = (doors, door) => { const m = JSON.parse(JSON.stringify(F.plan)); m.collection.doors = doors; m.collection.sections[0].door = door; return C.check(m); };
+ok(doored([{ id: "sel", title: "Selections" }, { id: "books", title: "Every book" }], "books").errors.length === 0, "a shelf behind two doors passes");
+ok(doored([{ id: "sel", title: "Selections" }, { id: "sel", title: "Again" }], "sel").errors.some((x) => /door 2 needs its own id/.test(x)), "two doors with one id: named");
+ok(doored([{ id: "sel", title: "Selections" }], "gone").warnings.some((x) => /names door "gone"/.test(x)), "a section naming a door that isn't there: a note");
+
 console.log(fails ? `${fails} failed` : "ALL PASS");
 process.exitCode = fails ? 1 : 0;

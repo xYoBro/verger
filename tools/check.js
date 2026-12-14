@@ -21,6 +21,11 @@ function check(manifest, files) {
   try { m = checkManifest(JSON.parse(JSON.stringify(manifest))); } catch (e) { return { errors: [e.message], warnings }; }
   if (!["daily", "free"].includes(m.pace)) errors.push(`pace is "${m.pace}"; it can be "daily" or "free".`);
   if (manifest.seek !== undefined && !["anywhere", "shelf", "nowhere"].includes(manifest.seek)) errors.push(`seek is "${manifest.seek}"; it can be "anywhere", "shelf" or "nowhere".`);
+  if (m.collection && m.collection.doors) {   // doors: each with its own id and title; a section naming none sits behind the first
+    const ds = m.collection.doors, ids = ds.map((d) => d.id);
+    ds.forEach((d, k) => { if (!d.id || !d.title || ids.indexOf(d.id) !== k) errors.push(`collection door ${k + 1} needs its own id and a title.`); });
+    for (const sec of m.collection.sections) if (sec.door !== undefined && !ids.includes(sec.door)) warnings.push(`collection section "${sec.title || "?"}" names door "${sec.door}", which isn't there; it sits behind the first door.`);
+  }
   const groups = new Set(m.groups.map((g) => g.id)), steps = new Set(m.steps.map((s) => s.id)), lib = new Set(m.library.map((p) => p.id));
   const target = (to, where) => {
     const [k, v] = String(to || "").split(":");

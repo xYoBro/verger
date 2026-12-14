@@ -137,6 +137,14 @@ const seen = {}, failed = [];
   await page.click('[data-act="wnext"]'); await page.waitForSelector(".wring"); await shot("33-workout-rest");
   await page.click(".wall summary"); await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await shot("34-workout-rest-list-open");
 
+  // ---------- a shelf behind two doors (collection "doors"): sections folded, a chapter in two parts counted once ----------
+  const doorsZip = path.join(tmp, "A Shelf With Doors.verger.zip"); fs.writeFileSync(doorsZip, F.dooredZip());
+  await page.setInputFiles("#pickDisc", doorsZip);
+  await page.waitForFunction(() => (document.querySelector(".switch")?.textContent || "").includes("A Shelf With Doors"));
+  await tab("Books"); await page.waitForSelector(".doors"); await shot("39-shelf-doors");
+  await page.click('.grp[data-k="0"]'); await page.waitForSelector(".grpitems"); await shot("40-shelf-doors-open");
+  await page.click('.doors [data-id="books"]'); await page.waitForTimeout(80); await page.click('.grp[data-k="3"]'); await page.waitForSelector(".grpitems"); await shot("41-shelf-every-book");
+
   await browser.close();
   if (errors.length) failed.push("page errors: " + errors.join(" | "));
   if (APPROVE) { fs.writeFileSync(path.join(DIR, "words.json"), JSON.stringify(seen, null, 1) + "\n"); console.log(`Approved ${Object.keys(seen).length} screens.`); return; }

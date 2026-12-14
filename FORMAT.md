@@ -185,6 +185,7 @@ by id:
 | `src` | required | Path of the recording inside the zip. |
 | `title` | | Shown in the player while it plays ("Genesis 2 · 2 of 3"). Defaults to the id. |
 | `seconds` | | Its length. Give it: a step's place across several tracks is one number of seconds, and Verger uses these to find the track and the point to resume at. |
+| `unit` | | The chapter (or other whole) it is part of, when one is recorded in more than one track ("Psalm 119" on both halves). The shelf counts tracks that share a `unit` once, and counts it heard when every part is. Leave it off a track that is a whole chapter by itself. |
 
 A step with `tracks` plays them in order with no gap and no tap between them, also
 with the screen off, and counts as done when the last one ends. The ring and the time
@@ -211,6 +212,22 @@ heard ones are ticked. Playing an item goes on through its tracks with a Next bu
 (and next and previous on the lock screen). Each item keeps its own place, apart from
 the daily path, and a track counts as heard wherever it was heard. `note` shows on
 the item's page (for example, which chapter isn't recorded).
+
+A big shelf can stand behind **doors**: two or more ways into it, such as chosen readings and
+every book in order. Name them in `doors`, and give each section the `door` it stands behind:
+
+```json
+"doors": [ { "id": "sel", "title": "Selections", "item": "reading", "items": "readings" },
+           { "id": "books", "title": "Every book", "item": "book", "items": "books" } ],
+"sections": [ { "title": "Wisdom", "door": "sel", "items": [ … ] }, { "title": "The Pentateuch", "door": "books", "items": [ … ] } ]
+```
+
+With two or more doors in use, the tab shows Start here or Continue, then a two-way switch with the
+doors, then that door's sections, each folded to one row that says how many it holds (in the door's
+`item`/`items` words) and opens with a tap. Verger remembers the door last used; sections open closed.
+Choose another isn't shown, since the folded sections already fit about one screen. A section that
+names no door, or one that isn't there, stands behind the first. With one door or none, the shelf is
+one plain list, as above.
 
 ## Library pages
 

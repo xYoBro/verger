@@ -85,7 +85,7 @@ Sacristan's cartridge tests run it on every cartridge. Its test: `node test/chec
 
 ### The look lock
 
-`node test/look.test.js` photographs every screen (38) of a 90-day-style course and a Bible-style plan
+`node test/look.test.js` photographs every screen (41) of a 90-day-style course and a Bible-style plan
 (made from `test/fixtures.js`) and compares them with the approved pictures in `test/look/`.
 If anything on those screens changes, even by a pixel or a word, it fails, puts the new pictures in
 `test/look/new/` and lists the changed words. Run it before and after every change to Verger. Only the
@@ -94,6 +94,9 @@ cartridge must leave every one of these screens exactly as it was.
 
 `node test/keepup.test.js` (plain DOM) checks the welcome line after time away and only then, Start here on an
 unplayed shelf, and the daily reminder's calendar file.
+
+`node test/doors.test.js` (plain DOM) checks a shelf behind two doors: the switch and the door it remembers,
+sections folded with their counts, chapters recorded in parts counted once, and a shelf without doors left as it was.
 
 `node test/workout.test.js` walks through a workout cartridge (sets, timed rests on tap and on auto, a page
 during a rest, carrying on, finishing).

@@ -78,6 +78,18 @@ const plan = {
   end: { title: "The whole plan is read.", text: "Every day is still here." },
 };
 
+// The reading plan again, its shelf behind two doors (Selections and Every book) with a chapter recorded in two parts.
+const U = (id, title, seconds, unit) => Object.assign(T(id, title, seconds), { unit });
+const doored = Object.assign(JSON.parse(JSON.stringify(plan)), { id: "fixture-doors", title: "A Shelf With Doors",
+  tracks: [...plan.tracks, U("r-03-1a", "Book Three 1:1-20", 4, "Book Three 1"), U("r-03-1b", "Book Three 1:21-40", 4, "Book Three 1"), T("r-03-2", "Book Three 2", 4)] });
+doored.collection = { ...plan.collection,
+  doors: [{ id: "sel", title: "Selections", item: "reading", items: "readings" }, { id: "books", title: "Every book", item: "book", items: "books" }],
+  sections: [
+    { title: "Wisdom", door: "sel", items: [{ id: "w-1", title: "The first words", tracks: ["r-01-1"] }, { id: "w-2", title: "A long song", tracks: ["r-03-1a", "r-03-1b"] }] },
+    { title: "Stories", door: "sel", items: [{ id: "st-1", title: "The journey", tracks: ["r-02-1", "r-02-2"] }] },
+    { ...plan.collection.sections[0], door: "books" },
+    { title: "The later books", door: "books", items: [{ id: "b-3", title: "Book Three", tracks: ["r-03-1a", "r-03-1b", "r-03-2"] }] }] };
+
 // A workout: one step whose main action is a walk-through of sets and timed rests, with a page shown in a rest.
 const workout = {
   verger: 1, id: "fixture-workout", title: "A Week of Lifting", subtitle: "Three days a week", author: "Test",
@@ -108,4 +120,4 @@ function build(m, seconds) {
 }
 // The same cartridge under another id and title, on a shelf: for the Cartridges page once there are many.
 const shelved = (m, id, title, shelf) => build(Object.assign(JSON.parse(JSON.stringify(m)), { id, title, shelf }), {});
-module.exports = { wav, zip, course, plan, workout, shelved, courseZip: () => build(course, {}), planZip: () => build(plan, {}), workoutZip: () => build(workout, {}) };
+module.exports = { wav, zip, course, plan, doored, workout, shelved, dooredZip: () => build(doored, {}), courseZip: () => build(course, {}), planZip: () => build(plan, {}), workoutZip: () => build(workout, {}) };

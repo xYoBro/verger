@@ -103,7 +103,9 @@ all three answers are yes:
 Any no means a new cartridge. When unsure, start a new one: two cartridges side by side are easy
 to live with, and splitting one later costs listeners their place.
 
-Within a shelf, **sections** do the grouping a new cartridge would otherwise do. Examples:
+Within a shelf, **sections** do the grouping a new cartridge would otherwise do. A big shelf can
+put its sections behind two **doors** (the Bible: Selections, and Every book in order), each section
+folded to one row, so the whole shelf still fits about one screen. Examples:
 
 - More sessions of a game campaign join that campaign's section; a new campaign is a new section
   of the same "Game nights" cartridge.
@@ -138,7 +140,8 @@ Within a shelf, **sections** do the grouping a new cartridge would otherwise do.
   paused chapter, workouts (one move per screen, timed rests with a bell), shelves on the
   Cartridges tab once a phone holds two or more kinds, an "Also today" line for another
   cartridge with a step open, "Welcome back" after time away, Start here on a shelf not yet
-  played from, and Remind me daily (one repeating event in the phone's calendar).
+  played from, Remind me daily (one repeating event in the phone's calendar), and a big shelf
+  behind two doors (Selections, Every book) with its sections folded and chapters counted, not parts.
 - Sacristan: Start a new cartridge (a course or workouts), the director's view for courses
   (every piece editable, checked before saving, changed parts marked to record again), Finish and
   pack, pages from `.md`, `.txt` and pictures.

@@ -259,6 +259,12 @@ nav.tabs div{max-width:560px;margin:0 auto;display:grid;grid-auto-flow:column;gr
 nav.tabs a{height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;letter-spacing:.01em;color:var(--ink3)}
 nav.tabs a svg{width:25px;height:25px}
 nav.tabs a.on{color:var(--accent);font-weight:600}
+.doors{display:flex;gap:4px;margin:26px 0 22px;padding:4px;border-radius:14px;background:var(--soft)}
+.doors button{flex:1;min-height:44px;border-radius:10px;font-size:16px;color:var(--ink2)}
+.doors button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.10)}
+.grp .l{font-weight:600}
+.grp[aria-expanded="true"] .r svg{transform:rotate(90deg)}
+.grpitems{padding-left:18px}
 .sect{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin:34px 0 6px}
 .titlerow{display:flex;align-items:baseline;justify-content:space-between;margin-top:4vh}
 .titlerow button{color:var(--accent);font-size:17px;min-height:44px;padding:0 4px}
@@ -1020,22 +1026,42 @@ function vPage(id) {
 }
 function vColl() {
   const C = D.collection, c = cprog(), li = c.last && itemOf(c.last), at = li && c.at[c.last];
+  // Doors: when the sections fall behind two or more doors (say Selections and Every book), one switch picks
+  // which, and each section folds to one row with how many it holds. Without doors, one plain list as before.
+  const doors = (C.doors || []).filter((d) => C.sections.some((sec) => doorOf(sec, C) === d.id)), byDoor = doors.length > 1;
   let cont = "";
   // Nothing played from the shelf yet: one obvious place to start (its first item), the whole shelf one tap away.
   const first = !c.last && !Object.keys(c.at).length && C.sections.flatMap((sec) => sec.items || []).find((it) => it.tracks.length && trackOf(it.tracks[0]));
+  const head = `<div class="eyebrow" style="margin-top:2vh">${esc(C.title || D.title)}</div><h1 class="big" style="margin:14px 0 18px">${esc(C.word)}</h1>`;
   if (first) {
-    const all = `<div style="margin-top:22px;border-top:1px solid var(--line)"><button class="row" data-act="allitems" aria-expanded="${showAll}"><span class="l">Choose another</span><span class="r">${showAll ? "Hide" : "Show"}</span></button></div>`;
-    cont = `<div class="contcard"><div class="l"><div class="eyebrow">Start here</div><b>${esc(first.title)}</b><span>${esc(trackOf(first.tracks[0]).title || "")}</span></div><button data-act="book" data-id="${esc(first.id)}" aria-label="Start ${esc(first.title)}">${ICON.play}</button></div>${all}`;
-    if (!showAll) return `<div class="eyebrow" style="margin-top:2vh">${esc(C.title || D.title)}</div><h1 class="big" style="margin:14px 0 18px">${esc(C.word)}</h1>${cont}`;
+    cont = `<div class="contcard"><div class="l"><div class="eyebrow">Start here</div><b>${esc(first.title)}</b><span>${esc(trackOf(first.tracks[0]).title || "")}</span></div><button data-act="book" data-id="${esc(first.id)}" aria-label="Start ${esc(first.title)}">${ICON.play}</button></div>`;
+    if (!byDoor) {
+      cont += `<div style="margin-top:22px;border-top:1px solid var(--line)"><button class="row" data-act="allitems" aria-expanded="${showAll}"><span class="l">Choose another</span><span class="r">${showAll ? "Hide" : "Show"}</span></button></div>`;
+      if (!showAll) return head + cont;
+    }
   }
   else if (at && trackOf(li.tracks[at.k])) cont = `<div class="contcard"><div class="l"><div class="eyebrow">Continue</div><b>${esc(li.title)}</b><span>${esc(trackOf(li.tracks[at.k]).title)}</span></div><button data-act="book" data-id="${esc(li.id)}" aria-label="Continue ${esc(li.title)}">${ICON.play}</button></div>`;
-  const secs = C.sections.map((sec) => `${sec.title ? `<div class="sect">${esc(sec.title)}</div>` : ""}<div class="glist" style="border-top:1px solid var(--line)">${(sec.items || []).map((it) => {
-    const n = it.tracks.length, h = it.tracks.filter((id) => c.heard[id]).length;
+  const row = (it) => {
+    const us = unitsOf(it), n = us.length, h = us.filter((u) => u.every((id) => c.heard[id])).length;
     const r = h === n ? "Heard" : h ? `${h} of ${n} heard` : `${n} ${n === 1 ? C.unit : C.units}`;
     return `<a class="row" href="#/c/${encodeURIComponent(it.id)}"><span class="l">${esc(it.title)}</span><span class="r">${esc(r)}${ICON.chev}</span></a>`;
-  }).join("")}</div>`).join("");
-  return `<div class="eyebrow" style="margin-top:2vh">${esc(C.title || D.title)}</div><h1 class="big" style="margin:14px 0 18px">${esc(C.word)}</h1>${cont}${secs}`;
+  };
+  if (!byDoor) return head + cont + C.sections.map((sec) => `${sec.title ? `<div class="sect">${esc(sec.title)}</div>` : ""}<div class="glist" style="border-top:1px solid var(--line)">${(sec.items || []).map(row).join("")}</div>`).join("");
+  const door = doors.find((d) => d.id === c.door) || doors[0];
+  const sw = `<div class="doors" role="tablist">${doors.map((d) => `<button role="tab" data-act="door" data-id="${esc(d.id)}" aria-selected="${d === door}"${d === door ? ' class="on"' : ""}>${esc(d.title)}</button>`).join("")}</div>`;
+  const grps = C.sections.map((sec, k) => {
+    if (doorOf(sec, C) !== door.id || !(sec.items || []).length) return "";
+    if (!sec.title) return (sec.items || []).map(row).join("");
+    const open = openGrp.has(`${D.id}|${k}`), n = sec.items.length;
+    const count = door.items ? `${n} ${n === 1 ? door.item || door.items : door.items}` : String(n);
+    return `<button class="row grp" data-act="grp" data-k="${k}" aria-expanded="${open}"><span class="l">${esc(sec.title)}</span><span class="r">${esc(count)}${ICON.chev}</span></button>${open ? `<div class="glist grpitems">${sec.items.map(row).join("")}</div>` : ""}`;
+  }).join("");
+  return head + cont + sw + `<div style="border-top:1px solid var(--line)">${grps}</div>`;
 }
+// A section's door: its own, or the first door when it names none (or one that isn't there).
+const doorOf = (sec, C) => ((C.doors || []).some((d) => d.id === sec.door) ? sec.door : (C.doors || [])[0]?.id);
+// An item's units (its chapters): tracks that share a "unit" count once; a track with none is a unit of its own.
+const unitsOf = (it) => { const m = new Map(); for (const id of it.tracks) { const u = trackOf(id)?.unit || "\u0000" + id; if (!m.has(u)) m.set(u, []); m.get(u).push(id); } return [...m.values()]; };
 function vItem(id) {
   const C = D.collection, it = itemOf(id);
   if (!it) return vColl();
@@ -1089,6 +1115,7 @@ function remindMe() {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 let editing = false, showDone = false, showAll = false;
+const openGrp = new Set();   // the shelf's sections opened this visit (closed again next time Verger opens)
 function vShelf() {
   // One list: the cartridge in use, then the others by when they were last used, then ones not begun, then finished ones.
   const info = (m) => {
@@ -1349,6 +1376,8 @@ document.addEventListener("click", async (e) => {
   else if (a === "edit") { editing = !editing; route(true); }
   else if (a === "finished") { showDone = !showDone; route(true); }
   else if (a === "allitems") { showAll = !showAll; route(true); }
+  else if (a === "door") { cprog().door = b.dataset.id; save(); route(true); }
+  else if (a === "grp") { const k = `${D.id}|${b.dataset.k}`; openGrp.has(k) ? openGrp.delete(k) : openGrp.add(k); route(true); }
   else if (a === "remind") remindMe();
   else if (a === "stage") { const box = app.querySelector(".stages"); box.scrollTo({ left: Number(b.dataset.to) * box.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   else if (a === "done") { if (waitDays(i) > 0) return; markDone(D.steps[i]); location.hash = "#/"; }
