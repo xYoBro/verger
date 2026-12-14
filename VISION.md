@@ -2,7 +2,9 @@
 
 One person makes something for the people they love, most often by reading it aloud. The
 recordings sound good, and the listener is ushered through it one step at a time, offline, for
-decades. No server, no account, no searching for files.
+decades. No server, no account, no searching for files. Words used throughout: **material** is
+whatever a cartridge holds, a **recording** is audio and nothing else, a **step** is one unit of it.
+Never "content".
 
 Read this before changing any part of the suite. When a change and this page disagree, change
 one of them on purpose.
@@ -11,10 +13,10 @@ one of them on purpose.
 
 | Part | What it is | Who sees it |
 |---|---|---|
-| **Cartridge** | Any sequenced experience, in one zip: `verger.json`, plus recordings, images or documents if it has them. Audio is optional. A course, a book, a scripture read along a plan, a study, family recordings, later a game. Format: Verger's `FORMAT.md`. | The listener, through Verger |
-| **Verger** | The player. Takes any well-formed cartridge and ushers the listener: what today's step is, what it asks, where they are. A Walkman and its tapes: the player knows nothing about any one cartridge. | The listener |
-| **Sacristan** | The studio. The reader records in short parts, Finish cleans and joins them, Pack writes the cartridge. One voice, one mic, one button to finish. | The reader only |
-| **Sacristy** | The app repository: Sacristan, with Verger inside it as a submodule, and the guide to how it all fits. Published as web pages; nothing personal in it. | Anyone |
+| **Cartridge** | Any sequenced material, in one zip: `verger.json`, plus recordings, images or pages if it has them. Recordings are optional. A course, a book, a scripture read along a plan, a study, a training program, family recordings, later a game. Format: Verger's `FORMAT.md`. | The listener, through Verger |
+| **Verger** | The player. Takes any well-formed cartridge and ushers the listener: what today's step is, what it asks, where they are. A Walkman and its tapes: the player knows nothing about any one cartridge. On a phone it holds many cartridges, grouped by shelf. | The listener |
+| **Sacristan** | The studio. Start a new cartridge (a course, readings or workouts), shape and edit it in the director's view, record in short parts, and Finish: it cleans and joins the recordings and packs the cartridge. | The reader only |
+| **Sacristy** | The app repository (public, MIT): Sacristan, with Verger inside it as a submodule, and the front page that explains it all (https://xyobro.github.io/sacristy/). Nothing personal in it. | Anyone |
 | **Cartridges** (the folder) | The reader's own data, kept apart from the apps: each packed cartridge at the top, one READ ME, and Sources (each cartridge's scripts, plans, recordings and plain MP3s). It is the archive, and the only thing to back up besides the repository. | The reader |
 
 ### Boundaries
@@ -32,8 +34,10 @@ one of them on purpose.
 
 ## Principles
 
-1. **Usher, don't menu.** The next step is always one tap away. No settings. When a cartridge is
-   daily, the lock is real: tomorrow's step waits for tomorrow.
+1. **Usher, don't menu.** The next step is always one tap away. No settings menu: how a cartridge
+   moves is set by its maker, and the few choices left to a phone sit where they're needed (the
+   rest bell, under the ring). When a cartridge is daily, the lock is real: tomorrow's step waits
+   for tomorrow.
 2. **Generic apps, personal cartridges.** The test for any change to an app: could a stranger use
    it tomorrow without seeing anything of ours?
 3. **Offline and private.** Nothing is uploaded. Each device keeps its own place, and a place moves
@@ -43,31 +47,45 @@ one of them on purpose.
    Backups follow 3-2-1.
 5. **Quality you don't notice.** Level, gentle de-essing, joins inside silences over the room's own
    tone, so a day never sounds stitched. Never cut into the voice to remove noise.
-6. **Dummy-proof and documented.** One place to start. Nothing to hunt for. The guide in the Sacristy
-   repository is updated whenever the system changes, so anyone (the reader after a break included) can pick it back up.
-7. **One format in the player; converters at the door.** Verger reads only `verger.json`. Text
+6. **Dummy-proof and documented.** One place to start. Nothing to hunt for. The front page in the
+   Sacristy repository is updated whenever the system changes, so anyone (the reader after a break
+   included) can pick it back up.
+7. **Made in Sacristan, start to finish.** Every kind of cartridge can be started from nothing in
+   Sacristan, with the app guiding each step, and every part of it can be seen and changed later
+   in the director's view. An LLM can help draft, but is never needed. A kind of cartridge
+   Sacristan can't start yet is a gap to close, not a reason to edit files by hand.
+8. **One format in the player; converters at the door.** Verger reads only `verger.json`. Text
    (`.md`, `.txt`) and pictures are converted into its blocks before packing (`tools/pages.js`);
+   a lifting program in Liftoscript is converted into workout steps (`tools/liftoscript.js`);
    a PDF comes in as pictures of its pages; HTML never comes in. A new kind of input means a new
    converter, never a change to the player.
-8. **Old cartridges keep working.** A format change only adds. Ids never change, so places survive
+9. **Old cartridges keep working.** A format change only adds. Ids never change, so places survive
    every rebuild.
 
 ## Designing an experience
 
-A cartridge is content plus everything around it: the path (pace, steps, groups), each step's one
-main action (play a recording, or Done when there is none), and what surrounds the step (its aim, a
-reading, guided moves, questions afterwards, a line to carry, library pages, a shelf). The shape
-is designed before anything is recorded or written. Verger's `DESIGN.md` holds the layers, five
-patterns (daily course, reading plan, book, study, archive), the brief to answer, and a two-pass
-prompt that has an LLM propose the design and then write `verger.json`. Sacristan reads the same
-shape from each cartridge's settings, so a recorded cartridge is designed the same way.
+A cartridge is material plus everything around it: the path (pace, steps, groups), each step's
+one main action (play a recording, Start a walk-through, or Done when there is neither), what
+surrounds the step (its aim, a reading, guided moves, questions afterwards, a line to carry,
+library pages), and where it sits (its shelf, and how freely a listener moves through a recording).
+The shape is designed before anything is recorded or written.
+
+In Sacristan, **Start a new cartridge** asks what kind (a course, readings or workouts) and sets
+out the first shape; the **director's view** shows every step and every piece of it, with the
+cartridge's own settings under What it is (its shelf, and Moving through: heard straight through
+or free to move). Verger's `DESIGN.md` holds the same thinking on paper: the layers, six patterns
+(daily course, reading plan, book, study, workout, archive), the brief to answer, and a two-pass
+prompt for an LLM, for when a draft helps.
 
 ## Not goals
 
-- A recording studio or editor: no multitrack, music beds or effects racks.
+- A sound editor: no multitrack, music beds or effects racks. Sacristan edits the cartridge, not
+  the waveform.
 - A service: no accounts, sync servers, store, analytics or ads.
 - Making cartridges in Verger: the player only plays.
 - Branching stories, for now. Games will come as an addition to the format, not a new player.
+- Tracking training. A workout cartridge walks through the day; weights and progression stay
+  with the program it came from.
 
 ## Joining a cartridge, or starting a new one
 
@@ -90,7 +108,7 @@ Within a shelf, **sections** do the grouping a new cartridge would otherwise do.
 - A different book read aloud is a new cartridge (rule 3).
 - A talk about a reading plan is not part of the plan: new cartridge, or that cartridge's library.
 
-### What the suite needs for this (design only, not built)
+### What the suite still needs for this (designed, not built)
 
 - **Intake in Sacristan.** Drop recordings in `Cartridges/Sources/Inbox`. Sacristan lists each with
   its date and length, asks the three questions once per batch, and either files the batch into an
@@ -104,6 +122,28 @@ Within a shelf, **sections** do the grouping a new cartridge would otherwise do.
   "Game nights" want a shelf with no daily path, so Verger opens on the shelf when there are no
   steps. Optionally, Verger marks items added since the listener's last visit.
 - **Pages from files.** Each `.md`, `.txt` or picture in the batch becomes a page through the
-  same converter, so recordings, notes and photos sit together on the shelf.
+  same converter Sacristan already uses for a step's own pages (`@page`), so recordings, notes and
+  photos sit together on the shelf.
 - **A long page keeps its place.** Verger remembers how far down a long text step someone has read.
 - **Dates on items.** Recorded date shown on each shelf item, since family audio is found by when.
+
+## Where it stands (2026-12-14)
+
+**Live**
+- Verger: daily and free paths, a Books shelf with its own place per book, lists that open a shelf
+  (Wisdom, Parables, Stories), dragging around the ring where the cartridge allows it, resuming a
+  paused chapter, workouts (one move per screen, timed rests with a bell), shelves on the
+  Cartridges tab once a phone holds two or more kinds, and an "Also today" line for another
+  cartridge with a step open.
+- Sacristan: Start a new cartridge (a course or workouts), the director's view for courses
+  (every piece editable, checked before saving, changed parts marked to record again), Finish and
+  pack, pages from `.md`, `.txt` and pictures.
+- The front page and Sacristan's address on GitHub Pages; the Cartridges folder kept apart.
+
+**Being built**
+- The readings side of the director's view: the plan editor, shelf lists, a new reading cartridge
+  from a folder of chapters, and asking an LLM for a draft.
+
+**Designed, not built**
+- Intake for new recordings, shelf-only cartridges, a long page keeping its place, dates on shelf
+  items (above).

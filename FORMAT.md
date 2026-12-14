@@ -82,7 +82,7 @@ Zip rules:
 | `audio` | | Path of the step's recording inside the zip. It may be missing from the zip and added later on the phone; until then the step shows **Add recording**. |
 | `tracks` | | Instead of `audio`: track ids from the top-level `tracks`, played one after another as one step. |
 | `minutes` | | Shown beside Play until the real length is known. |
-| `blocks` | | Content shown on the step itself, under the aim. |
+| `blocks` | | Material shown on the step itself, under the aim. |
 | `panels` | | Extra pages for the step, listed as rows under the main action. |
 | `links` | | Extra rows pointing at a library page (`library:id`) or another step (`step:id`). |
 
@@ -115,7 +115,7 @@ Days; on a daily cartridge, one not open yet only says when it opens.
   it ends (the step already counts as done). For a step with no audio it holds
   the **Done** button. One per step.
 - `guided` walks through the panel in moves: a bar for each move, its name and
-  one line, with a button to the next. `dimLast` fades the content on the last
+  one line, with a button to the next. `dimLast` fades the panel's text on the last
   move (for a "rest" or "be quiet" move). `end` labels the final button.
 
 ### Workouts and other timed walk-throughs
@@ -236,7 +236,7 @@ All text is plain text. Verger never renders HTML from a cartridge. Inside text,
 | `questions` | `items` | Large, spaced questions for reflection. |
 | `passage` | `ref`, `verses` | A reading. `verses` is a list of `[number, text]`; `null` leaves a gap between sections; a `null` number leaves the line unnumbered. |
 | `link` | `text`, `to` | `library:id` or `step:id`. |
-| `weekday` | `sets`, `today`, `heading` | Content that changes with the day of the week. Each set has `title`, `days` (0 = Sunday … 6 = Saturday), `when` and `items`. Today's set is shown first in a card; `today` is a pattern for its title, with `{}` standing for the set's title. |
+| `weekday` | `sets`, `today`, `heading` | Material that changes with the day of the week. Each set has `title`, `days` (0 = Sunday … 6 = Saturday), `when` and `items`. Today's set is shown first in a card; `today` is a pattern for its title, with `{}` standing for the set's title. |
 | `image` | `src`, `alt` | An image from the zip. |
 | `file` | `src`, `title` | A document from the zip (PDF, text), opened on tap. |
 

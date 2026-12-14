@@ -1,9 +1,14 @@
 # Designing an experience
 
 A cartridge is any sequence someone is walked through: recordings, readings, a study, a
-practice. Audio is optional. What makes it a cartridge is its **shape**: what moves the person
-forward, what each step asks of them, and what surrounds each step. Design the shape first, then
-record or write. This page is for a person, and it is also the brief you give an LLM.
+practice. Recordings are optional. What makes it a cartridge is its **shape**: what moves the
+person forward, what each step asks of them, and what surrounds each step. Design the shape first,
+then record or write.
+
+The usual way is in Sacristan: **Start a new cartridge** asks what kind (a course or workouts; readings
+is being built) and sets out a first shape, and the **director's view** shows every step and every
+piece of it to change. This page is the thinking behind those screens, and the brief to give an LLM
+when a draft helps.
 
 ## Three layers
 
@@ -22,7 +27,7 @@ carry more than today's player shows.
 
 ## Patterns
 
-Start from the nearest one and change only what the content asks for.
+Start from the nearest one and change only what the material asks for.
 
 | Pattern | Path | Main action | Around | Fits |
 |---|---|---|---|---|
@@ -159,8 +164,9 @@ source at a time: the program, or the plain file, never both.
 
 ## Check it
 
-Run the one cartridge check: `node tools/check.js "A Course.verger.zip"`. It runs Verger's own
-load check and names anything a phone would trip on later. Then load it in Verger (**Load a
-cartridge**): Verger refuses a malformed cartridge and says why. Walk the first steps on a phone before
-sharing it. A cartridge made in a studio app gets the same shape from that app's settings,
-so design it here first and set those settings to match.
+Sacristan checks a cartridge every time it opens it and before every change it saves. For a packed
+cartridge, run `node tools/check.js "A Course.verger.zip"`: Verger's own load check, plus anything a
+phone would trip on later. Then load it in Verger (**Load a cartridge**): Verger
+refuses a malformed cartridge and says why. Walk the first steps on a phone before sharing it.
+A design drafted here goes into Sacristan through the director's view: the steps and pieces, and
+under What it is the shelf and Moving through (heard straight through, or free to move).
