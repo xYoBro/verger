@@ -378,7 +378,10 @@ async function entryBlob(file, name, e) {
 function checkManifest(m) {
   if (!m || m.verger !== 1) throw new Error("That file isn't a Verger cartridge.");
   if (!/^[a-z0-9][a-z0-9._-]*$/i.test(m.id || "")) throw new Error("That cartridge has no id.");
-  if (!Array.isArray(m.steps) || !m.steps.length) throw new Error("That cartridge has no steps.");
+  // A shelf alone (no steps, a collection with items) is a cartridge too: it opens on its shelf.
+  const shelfItems = m.collection && Array.isArray(m.collection.sections) && m.collection.sections.some((sec) => (sec.items || []).length);
+  if (m.steps == null && shelfItems) m.steps = [];
+  if (!Array.isArray(m.steps) || (!m.steps.length && !shelfItems)) throw new Error("That cartridge has no steps.");
   const ids = new Set();
   for (const s of m.steps) { if (!s.id || ids.has(s.id)) throw new Error("Two steps share an id: " + s.id); ids.add(s.id); }
   m.words = Object.assign({ step: "Step", steps: "Steps", group: "Part", library: "Library", libraryTitle: "" }, m.words || {});
@@ -462,6 +465,7 @@ async function sendPlace() {
 // Merge an incoming place into this device's: nothing done here is ever undone.
 function placeLine() {
   const n = nextIdx(), s = D.steps[n];
+  if (shelfOnly()) return "Your place is here.";
   return s ? `Your place is here. ${s.label || D.words.step + " " + (n + 1)} is next.` : "Your place is here. All done.";
 }
 function applyPlace(pl) {
@@ -582,6 +586,8 @@ const lenLabel = (s) => {
   return d ? minLabel(d) : s.minutes ? `${s.minutes} min` : "";
 };
 // The free shelf (a collection): its own places, apart from the daily path.
+// A cartridge that is a shelf alone: no steps, so no Today or Days; it opens on its shelf.
+const shelfOnly = (m = D) => !!(m && !m.steps.length && m.collection);
 const cprog = (id = D.id) => { const p = (S.prog[id] = S.prog[id] || { done: {}, pos: {} }); return (p.c = p.c || { at: {}, heard: {}, last: null }); };
 const itemOf = (id) => { for (const sec of (D.collection || { sections: [] }).sections) for (const it of sec.items || []) if (it.id === id) return it; return null; };
 const afterPanel = (s) => (s.panels || []).find((p) => p.after);
@@ -1032,19 +1038,21 @@ function vColl() {
   let cont = "";
   // Nothing played from the shelf yet: one obvious place to start (its first item), the whole shelf one tap away.
   const first = !c.last && !Object.keys(c.at).length && C.sections.flatMap((sec) => sec.items || []).find((it) => it.tracks.length && trackOf(it.tracks[0]));
-  const head = `<div class="eyebrow" style="margin-top:2vh">${esc(C.title || D.title)}</div><h1 class="big" style="margin:14px 0 18px">${esc(C.word)}</h1>`;
+  // A shelf alone opens here, so with other cartridges on the phone its name leads back to them, as Today's does.
+  const top = shelfOnly() && discs.length > 1 ? `<div style="margin-top:2vh"><a class="switch" href="#/shelf">${esc(D.title)}${ICON.chev}</a></div>` : `<div class="eyebrow" style="margin-top:2vh">${esc(C.title || D.title)}</div>`;
+  const head = `${top}<h1 class="big" style="margin:14px 0 18px">${esc(C.word)}</h1>`;
   if (first) {
-    cont = `<div class="contcard"><div class="l"><div class="eyebrow">Start here</div><b>${esc(first.title)}</b><span>${esc(trackOf(first.tracks[0]).title || "")}</span></div><button data-act="book" data-id="${esc(first.id)}" aria-label="Start ${esc(first.title)}">${ICON.play}</button></div>`;
+    cont = `<div class="contcard"><div class="l"><div class="eyebrow">Start here</div><b>${esc(first.title)}</b><span>${esc(under(first, first.tracks[0]))}</span></div><button data-act="book" data-id="${esc(first.id)}" aria-label="Start ${esc(first.title)}">${ICON.play}</button></div>`;
     if (!byDoor) {
       cont += `<div style="margin-top:22px;border-top:1px solid var(--line)"><button class="row" data-act="allitems" aria-expanded="${showAll}"><span class="l">Choose another</span><span class="r">${showAll ? "Hide" : "Show"}</span></button></div>`;
       if (!showAll) return head + cont;
     }
   }
-  else if (at && trackOf(li.tracks[at.k])) cont = `<div class="contcard"><div class="l"><div class="eyebrow">Continue</div><b>${esc(li.title)}</b><span>${esc(trackOf(li.tracks[at.k]).title)}</span></div><button data-act="book" data-id="${esc(li.id)}" aria-label="Continue ${esc(li.title)}">${ICON.play}</button></div>`;
+  else if (at && trackOf(li.tracks[at.k])) cont = `<div class="contcard"><div class="l"><div class="eyebrow">Continue</div><b>${esc(li.title)}</b><span>${esc(under(li, li.tracks[at.k]))}</span></div><button data-act="book" data-id="${esc(li.id)}" aria-label="Continue ${esc(li.title)}">${ICON.play}</button></div>`;
   const row = (it) => {
     const us = unitsOf(it), n = us.length, h = us.filter((u) => u.every((id) => c.heard[id])).length;
     const r = h === n ? "Heard" : h ? `${h} of ${n} heard` : `${n} ${n === 1 ? C.unit : C.units}`;
-    return `<a class="row" href="#/c/${encodeURIComponent(it.id)}"><span class="l">${esc(it.title)}</span><span class="r">${esc(r)}${ICON.chev}</span></a>`;
+    return `<a class="row" href="#/c/${encodeURIComponent(it.id)}"><span class="l">${esc(it.title)}${it.date ? `<small>${esc(dayName(it.date))}</small>` : ""}</span><span class="r">${esc(r)}${ICON.chev}</span></a>`;
   };
   if (!byDoor) return head + cont + C.sections.map((sec) => `${sec.title ? `<div class="sect">${esc(sec.title)}</div>` : ""}<div class="glist" style="border-top:1px solid var(--line)">${(sec.items || []).map(row).join("")}</div>`).join("");
   const door = doors.find((d) => d.id === c.door) || doors[0];
@@ -1058,6 +1066,15 @@ function vColl() {
   }).join("");
   return head + cont + sw + `<div style="border-top:1px solid var(--line)">${grps}</div>`;
 }
+// A shelf item's date (YYYY-MM-DD, or a year and month, or a year), in words: "December 10, 2026".
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function dayName(d) {
+  const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(String(d).trim());
+  if (!m || (m[2] && !MONTHS[+m[2] - 1])) return String(d);
+  return m[3] ? `${MONTHS[+m[2] - 1]} ${+m[3]}, ${m[1]}` : m[2] ? `${MONTHS[+m[2] - 1]} ${m[1]}` : m[1];
+}
+// The small line under an item on its card: the track playing, or the item's date when the track has the item's own name.
+const under = (it, tid) => { const t = trackOf(tid).title || ""; return t === it.title && it.date ? dayName(it.date) : t; };
 // A section's door: its own, or the first door when it names none (or one that isn't there).
 const doorOf = (sec, C) => ((C.doors || []).some((d) => d.id === sec.door) ? sec.door : (C.doors || [])[0]?.id);
 // An item's units (its chapters): tracks that share a "unit" count once; a track with none is a unit of its own.
@@ -1074,7 +1091,7 @@ function vItem(id) {
     return `<button class="row" data-act="book" data-id="${esc(id)}" data-k="${k}"${ok ? "" : " disabled"}><span class="l">${esc(t.title || t.id)}</span>${r}</button>`;
   }).join("");
   return `<a class="back" href="#/c" data-act="back">${ICON.back}${esc(C.word)}</a><h2 class="page-title" style="margin-top:3vh">${esc(it.title)}</h2>
-    ${it.note ? `<p class="aim">${inline(it.note)}</p>` : ""}${btn}<div style="margin-top:30px;border-top:1px solid var(--line)">${rows}</div>`;
+    ${it.date ? `<div class="eyebrow" style="margin-top:8px">${esc(dayName(it.date))}</div>` : ""}${it.note ? `<p class="aim">${inline(it.note)}</p>` : ""}${btn}<div style="margin-top:30px;border-top:1px solid var(--line)">${rows}</div>`;
 }
 function vMove() {
   const n = D.steps.filter((s) => prog().done[s.id]).length;
@@ -1119,6 +1136,12 @@ const openGrp = new Set();   // the shelf's sections opened this visit (closed a
 function vShelf() {
   // One list: the cartridge in use, then the others by when they were last used, then ones not begun, then finished ones.
   const info = (m) => {
+    if (shelfOnly(m)) {   // a shelf alone is never finished: it says where it carries on, or where it starts
+      const c = (S.prog[m.id] || {}).c || { at: {}, heard: {} }, items = m.collection.sections.flatMap((sec) => sec.items || []);
+      const last = c.last && items.find((it) => it.id === c.last), n = Object.keys(c.heard || {}).length;
+      if (last) return { n, rank: 1, line: `Continue: ${last.title}` };
+      return { n, rank: n ? 1 : 2, line: items.length ? `Begins with ${items[0].title}` : "" };
+    }
     const p = S.prog[m.id] || { done: {} }, n = m.steps.filter((s) => p.done[s.id]).length, i = m.steps.findIndex((s) => !p.done[s.id]);
     if (i < 0) return { n, rank: 3, line: "Finished" };
     const s = m.steps[i], l = `${s.label || `${(m.words && m.words.step) || "Step"} ${i + 1}`} · ${s.title}`;
@@ -1413,7 +1436,7 @@ let lastHash = "";
 function tabs(on) {
   const t = $("#tabs");
   if (!D) { t.classList.add("hidden"); return; }
-  const items = [["today", "#/", "Today"], ["steps", "#/steps", D.words.steps]];
+  const items = shelfOnly() ? [] : [["today", "#/", "Today"], ["steps", "#/steps", D.words.steps]];
   if (D.collection) items.push(["coll", "#/c", D.collection.word]);
   if (D.library.length) items.push(["lib", "#/lib", D.words.library]);
   items.push(["shelf", "#/shelf", "Cartridges"]);
@@ -1429,6 +1452,7 @@ function route(keep) {
   const i = Number(a1);
   WC = null; // set again by vWork when this view is a workout
   if (!D) html = view === "shelf" && discs.length ? vShelf() : vWelcome();
+  else if (shelfOnly() && (!view || view === "step" || view === "p" || view === "steps" || (view === "c" && !a1))) { html = vColl(); tab = "coll"; }
   else if (!view) { html = vToday(); tab = "today"; }
   else if (view === "step" && D.steps[i]) { html = vStep(i); tab = "steps"; }
   else if (view === "p" && D.steps[i]) { html = vPanel(i, a2); }
@@ -1440,6 +1464,7 @@ function route(keep) {
   else if (view === "shelf") { html = vShelf(); tab = "shelf"; }
   else if (view === "move") { html = vMove(); tab = "shelf"; }
   else if (view === "remind") { html = vRemind(); tab = "shelf"; }
+  else if (shelfOnly()) { html = vColl(); tab = "coll"; }
   else { html = vToday(); tab = "today"; }
   while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
   app.innerHTML = html;

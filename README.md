@@ -21,7 +21,8 @@ showing where you are and what this step needs.
   played from opens on one **Start here**.
 - **A shelf beside the path.** A cartridge can also lay its recordings out as an
   open shelf (a Bible's books, a book's chapters) that plays any time, even when the
-  daily path is locked, and remembers each item's place.
+  daily path is locked, and remembers each item's place. A cartridge can also be a shelf
+  alone (family recordings by year, say), with each item's date under its name.
 
 ## Use it on an iPhone
 
@@ -97,6 +98,9 @@ unplayed shelf, and the daily reminder's calendar file.
 
 `node test/doors.test.js` (plain DOM) checks a shelf behind two doors: the switch and the door it remembers,
 sections folded with their counts, chapters recorded in parts counted once, and a shelf without doors left as it was.
+
+`node test/shelfalone.test.js` (plain DOM) checks a cartridge that is a shelf alone: it passes the check, opens on its
+shelf with no Today or steps tab, shows each item's date, and says on Cartridges where it begins or carries on.
 
 `node test/replay.test.js` (plain DOM) checks hearing a finished day again: it can be dragged, it keeps the day it was
 first finished, and it doesn't hold back the day that's open today.

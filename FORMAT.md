@@ -45,7 +45,7 @@ Zip rules:
 | `seek` | | Whether the listener can drag around the ring to go back and forward, and skip to the next track. `anywhere`: on every step and on the shelf. `shelf`: only on the collection's shelf; a step is heard through. `nowhere`: not at all, not even on the shelf (for a course meant to be heard in order). Default: `shelf` when `pace` is `daily`, `anywhere` when it's `free`. Going back 15 seconds always works, and a step already finished can always be dragged when it's played again, whatever `seek` says: only the first listen is heard through. Where the ring can't be dragged, touching it shows one quiet line, once each time the player opens: "Each day plays straight through the first time. After that, and in Books, you can move around freely." (with the cartridge's own words), or on a shelf set to `nowhere`, "This plays straight through. You can always go back 15 seconds." |
 | `words` | | What this cartridge calls things. Defaults: Step, Steps, Part, Library. `libraryTitle` is the small line above the library list. |
 | `groups` | | Optional sections (stages, weeks, chapters), in order. |
-| `steps` | required | The sequence, in order. At least one. |
+| `steps` | required | The sequence, in order. At least one, unless the cartridge is a shelf alone (see Collections). |
 | `library` | | Reference pages that sit beside the sequence (prayers, glossary, how-tos). |
 | `tracks` | | Recordings that steps play in a row, or that a collection lays out. See Tracks. |
 | `collection` | | A free shelf of tracks beside the sequence (books of the Bible, chapters of a book). See Collections. |
@@ -211,7 +211,15 @@ don't count. An item's page has
 heard ones are ticked. Playing an item goes on through its tracks with a Next button
 (and next and previous on the lock screen). Each item keeps its own place, apart from
 the daily path, and a track counts as heard wherever it was heard. `note` shows on
-the item's page (for example, which chapter isn't recorded).
+the item's page (for example, which chapter isn't recorded). `date` (`2026-12-10`, `2026-12` or
+`2026`) shows in words under the item's title, on the shelf and on its page ("December 10, 2026"); on the
+Start here and Continue card it takes the place of a track title that only repeats the item's.
+
+**A shelf alone.** A cartridge can be a collection with no steps at all (family recordings in sections by
+year, a set of talks): leave `steps` out, or empty, and give the collection at least one item. It opens on
+its shelf, with no Today and no steps tab, only the shelf, the library if it has one, and Cartridges. On
+the Cartridges list it says where it carries on ("Continue: First snow") or where it begins, and it is
+never listed as finished.
 
 A big shelf can stand behind **doors**: two or more ways into it, such as chosen readings and
 every book in order. Name them in `doors`, and give each section the `door` it stands behind:

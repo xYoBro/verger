@@ -112,12 +112,21 @@ const workout = {
   ],
 };
 
+// A shelf alone: recordings named by date and title, in sections by year, with no steps (opens on its shelf).
+const shelfAlone = {
+  verger: 1, id: "fixture-home", title: "Home Life", version: "1", pace: "free", seek: "anywhere", shelf: "Family",
+  tracks: [T("h-0001", "First snow", 6), T("h-0002", "Grace before dinner", 5), T("h-0003", "The story of the lost dog", 4)],
+  collection: { word: "Recordings", title: "", unit: "recording", units: "recordings", sections: [
+    { title: "2026", items: [{ id: "i-h-0001", title: "First snow", date: "2026-12-10", tracks: ["h-0001"] }, { id: "i-h-0002", title: "Grace before dinner", date: "2026-11-26", tracks: ["h-0002"], note: "Thanksgiving, at the long table." }] },
+    { title: "2025", items: [{ id: "i-h-0003", title: "The story of the lost dog", date: "2025-08-02", tracks: ["h-0003"] }] }] },
+};
+
 function build(m, seconds) {
   const files = { "verger.json": JSON.stringify(m) };
-  for (const s of m.steps) if (s.audio) files[s.audio] = wav(seconds[s.id] || 8);
+  for (const s of m.steps || []) if (s.audio) files[s.audio] = wav(seconds[s.id] || 8);
   for (const t of m.tracks || []) files[t.src] = wav(t.seconds);
   return zip(files);
 }
 // The same cartridge under another id and title, on a shelf: for the Cartridges page once there are many.
 const shelved = (m, id, title, shelf) => build(Object.assign(JSON.parse(JSON.stringify(m)), { id, title, shelf }), {});
-module.exports = { wav, zip, course, plan, doored, workout, shelved, dooredZip: () => build(doored, {}), courseZip: () => build(course, {}), planZip: () => build(plan, {}), workoutZip: () => build(workout, {}) };
+module.exports = { wav, zip, course, plan, doored, workout, shelfAlone, shelved, shelfAloneZip: () => build(shelfAlone, {}), dooredZip: () => build(doored, {}), courseZip: () => build(course, {}), planZip: () => build(plan, {}), workoutZip: () => build(workout, {}) };

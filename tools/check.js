@@ -55,6 +55,8 @@ function check(manifest, files) {
     if (panels.some((p) => p.start) && (s.audio || s.tracks)) warnings.push(`${s.id}: it has a recording, so Play is its action and the start panel is only a row.`);
   }
   for (const t of m.tracks) if (!has(t.src)) warnings.push(`track ${t.id}: ${t.src} isn't in the zip yet.`);
+  if (m.collection) for (const sec of m.collection.sections) for (const it of sec.items || [])   // a date shows under the item: 2026-12-10, 2026-12 or 2026
+    if (it.date !== undefined && !/^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(String(it.date))) warnings.push(`collection item ${it.id}: its date "${it.date}" shows as written; write it like 2026-12-10.`);
   for (const p of m.library) blocks(p.blocks, `library › ${p.title || p.id}`);
   return { errors, warnings };
 }

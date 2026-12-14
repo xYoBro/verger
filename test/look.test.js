@@ -145,6 +145,17 @@ const seen = {}, failed = [];
   await page.click('.grp[data-k="0"]'); await page.waitForSelector(".grpitems"); await shot("40-shelf-doors-open");
   await page.click('.doors [data-id="books"]'); await page.waitForTimeout(80); await page.click('.grp[data-k="3"]'); await page.waitForSelector(".grpitems"); await shot("41-shelf-every-book");
 
+  // ---------- a shelf alone (no steps): it opens on its shelf, items show their dates, Cartridges says where it carries on ----------
+  const homeZip = path.join(tmp, "Home Life.verger.zip"); fs.writeFileSync(homeZip, F.shelfAloneZip());
+  await page.setInputFiles("#pickDisc", homeZip);
+  await page.waitForFunction(() => (document.querySelector(".switch")?.textContent || "").includes("Home Life"));
+  await shot("42-shelf-alone");
+  await page.click('[data-act="allitems"]'); await page.waitForTimeout(80); await shot("43-shelf-alone-all");
+  await go("#/c/i-h-0002"); await shot("44-shelf-alone-item");
+  await page.click('button.btn[data-act="book"]'); await holdPlayer(); await page.click('[data-act="close"]');
+  await tab("Recordings"); await shot("45-shelf-alone-started");
+  await tab("Cartridges"); await shot("46-cartridges-with-shelf-alone");
+
   await browser.close();
   if (errors.length) failed.push("page errors: " + errors.join(" | "));
   if (APPROVE) { fs.writeFileSync(path.join(DIR, "words.json"), JSON.stringify(seen, null, 1) + "\n"); console.log(`Approved ${Object.keys(seen).length} screens.`); return; }
