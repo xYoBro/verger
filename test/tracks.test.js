@@ -18,6 +18,8 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   const w = dom.window;
   w.indexedDB = indexedDB; w.IDBKeyRange = IDBKeyRange; w.URL.createObjectURL = (b) => "blob:" + Math.random(); w.URL.revokeObjectURL = () => {};
   w.matchMedia = () => ({ matches: false, addEventListener() {} });
+  // jsdom has no Blob.text(); every browser Verger runs in does
+  if (!w.Blob.prototype.text) w.Blob.prototype.text = function () { return new Promise((ok) => { const r = new w.FileReader(); r.onload = () => ok(r.result); r.readAsText(this); }); };
   const A = w.HTMLMediaElement.prototype; let loads = [];
   A.load = function () { loads.push(this.src); this._t = 0; }; A.pause = function () { this._p = true; this.dispatchEvent(new w.Event("pause")); }; A.play = function () { this._p = false; return Promise.resolve(); };
   Object.defineProperty(A, "paused", { get() { return this._p !== false; } });

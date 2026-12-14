@@ -14,7 +14,8 @@ one of them on purpose.
 | **Cartridge** | Any sequenced experience, in one zip: `verger.json`, plus recordings, images or documents if it has them. Audio is optional. A course, a book, a scripture read along a plan, a study, family recordings, later a game. Format: Verger's `FORMAT.md`. | The listener, through Verger |
 | **Verger** | The player. Takes any well-formed cartridge and ushers the listener: what today's step is, what it asks, where they are. A Walkman and its tapes: the player knows nothing about any one cartridge. | The listener |
 | **Sacristan** | The studio. The reader records in short parts, Finish cleans and joins them, Pack writes the cartridge. One voice, one mic, one button to finish. | The reader only |
-| **Sacristy** | The folder that holds it all: Start Here, Cartridges, Sources (each cartridge's scripts, plans and recordings), Players (Verger offline), Studio (Sacristan), MP3s for any player. It is the archive. | The reader |
+| **Sacristy** | The app repository: Sacristan, with Verger inside it as a submodule, and the guide to how it all fits. Published as web pages; nothing personal in it. | Anyone |
+| **Cartridges** (the folder) | The reader's own data, kept apart from the apps: each packed cartridge at the top, one READ ME, and Sources (each cartridge's scripts, plans, recordings and plain MP3s). It is the archive, and the only thing to back up besides the repository. | The reader |
 
 ### Boundaries
 
@@ -26,8 +27,8 @@ one of them on purpose.
   is neutral; anything particular lives in the cartridge.
 - **Cartridges** carry everything personal: the voice, the names, the faith, the dedication. They
   stay private and never go in a public repository.
-- **Sacristy** is the reader's own folder. Its Start Here and READ ME FIRST may speak to the reader
-  personally.
+- **The Cartridges folder** is the reader's own. Its READ ME FIRST may speak to the reader
+  personally. No app lives in it, so an app update never touches it.
 
 ## Principles
 
@@ -37,13 +38,13 @@ one of them on purpose.
    it tomorrow without seeing anything of ours?
 3. **Offline and private.** Nothing is uploaded. Each device keeps its own place, and a place moves
    between devices as a small file.
-4. **Built for twenty years.** Open formats only (zip, JSON, MP3). The player is one HTML file kept
-   beside the cartridges. Every cartridge also exists as plain numbered MP3s that play anywhere.
+4. **Built for twenty years.** Open formats only (zip, JSON, MP3). The player is one HTML file, served
+   from its own address and kept in every copy of the repository. Every cartridge also exists as plain numbered MP3s that play anywhere.
    Backups follow 3-2-1.
 5. **Quality you don't notice.** Level, gentle de-essing, joins inside silences over the room's own
    tone, so a day never sounds stitched. Never cut into the voice to remove noise.
-6. **Dummy-proof and documented.** One place to start. Nothing to hunt for. Start Here is updated
-   whenever the system changes, so anyone (the reader after a break included) can pick it back up.
+6. **Dummy-proof and documented.** One place to start. Nothing to hunt for. The guide in the Sacristy
+   repository is updated whenever the system changes, so anyone (the reader after a break included) can pick it back up.
 7. **One format in the player; converters at the door.** Verger reads only `verger.json`. Text
    (`.md`, `.txt`) and pictures are converted into its blocks before packing (`tools/pages.js`);
    a PDF comes in as pictures of its pages; HTML never comes in. A new kind of input means a new
@@ -91,7 +92,7 @@ Within a shelf, **sections** do the grouping a new cartridge would otherwise do.
 
 ### What the suite needs for this (design only, not built)
 
-- **Intake in Sacristan.** Drop recordings in `Sacristy/Sources/Inbox`. Sacristan lists each with
+- **Intake in Sacristan.** Drop recordings in `Cartridges/Sources/Inbox`. Sacristan lists each with
   its date and length, asks the three questions once per batch, and either files the batch into an
   existing cartridge (into its `Source` and the right section) or starts a new cartridge folder from
   a template (shelf, sequence or daily).
