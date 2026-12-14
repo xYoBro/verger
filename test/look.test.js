@@ -117,7 +117,8 @@ const seen = {}, failed = [];
     ["fixture-done", "A Finished Week", "Training", F.workout]];
   for (const [id, title, shelf, m] of more) {
     const z = path.join(tmp, title + ".verger.zip"); fs.writeFileSync(z, F.shelved(m, id, title, shelf));
-    await page.setInputFiles("#pickDisc", z); await page.waitForSelector("h1.big");
+    await page.setInputFiles("#pickDisc", z); // wait for this cartridge to be the one in use, not just any Today
+    await page.waitForFunction((t) => (document.querySelector(".switch")?.textContent || "").includes(t), title);
   }
   await page.evaluate(() => { const k = "verger.v1", st = JSON.parse(localStorage.getItem(k)); st.prog["fixture-done"] = { done: { "w-01": "2026-12-01", "w-02": "2026-12-03" } }; st.current = "fixture-plan"; localStorage.setItem(k, JSON.stringify(st)); });
   await page.reload(); await page.waitForSelector("h1.big");
