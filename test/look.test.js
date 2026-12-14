@@ -104,6 +104,18 @@ const seen = {}, failed = [];
   await tab("Days"); await page.waitForSelector(".stages"); await shot("26-plan-days");
   await tab("Cartridges"); await shot("27-cartridges");
 
+  // ---------- many cartridges, on shelves (verger.json "shelf") ----------
+  const more = [["fixture-course-2", "Another Course", "Faith", F.course], ["fixture-workout", "A Week of Lifting", "Training", F.workout],
+    ["fixture-done", "A Finished Week", "Training", F.workout]];
+  for (const [id, title, shelf, m] of more) {
+    const z = path.join(tmp, title + ".verger.zip"); fs.writeFileSync(z, F.shelved(m, id, title, shelf));
+    await page.setInputFiles("#pickDisc", z); await page.waitForSelector("h1.big");
+  }
+  await page.evaluate(() => { const k = "verger.v1", st = JSON.parse(localStorage.getItem(k)); st.prog["fixture-done"] = { done: { "w-01": "2026-12-01", "w-02": "2026-12-03" } }; st.current = "fixture-plan"; localStorage.setItem(k, JSON.stringify(st)); });
+  await page.reload(); await page.waitForSelector("h1.big");
+  await go("#/shelf"); await page.waitForSelector('[data-act="finished"]'); await shot("28-cartridges-shelves");
+  await page.click('[data-act="finished"]'); await page.waitForTimeout(80); await shot("29-cartridges-finished");
+
   await browser.close();
   if (errors.length) failed.push("page errors: " + errors.join(" | "));
   if (APPROVE) { fs.writeFileSync(path.join(DIR, "words.json"), JSON.stringify(seen, null, 1) + "\n"); console.log(`Approved ${Object.keys(seen).length} screens.`); return; }

@@ -48,6 +48,7 @@ Zip rules:
 | `tracks` | | Recordings that steps play in a row, or that a collection lays out. See Tracks. |
 | `collection` | | A free shelf of tracks beside the sequence (books of the Bible, chapters of a book). See Collections. |
 | `end` | | What Today shows once every step is done. |
+| `shelf` | | A word for the kind of cartridge, like `Faith`, `Training` or `Family`. Once a phone holds cartridges on two or more shelves, Cartridges shows the ones begun on top, the rest under their shelf's name (`Other` for none), and finished ones folded into one row. With one shelf or none, it stays one list. |
 
 ## Steps
 

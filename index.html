@@ -347,6 +347,7 @@ function checkManifest(m) {
   for (const s of m.steps) { if (!s.id || ids.has(s.id)) throw new Error("Two steps share an id: " + s.id); ids.add(s.id); }
   m.words = Object.assign({ step: "Step", steps: "Steps", group: "Part", library: "Library", libraryTitle: "" }, m.words || {});
   m.groups = m.groups || []; m.library = m.library || []; m.pace = m.pace || "free";
+  if (typeof m.shelf !== "string" || !m.shelf.trim()) delete m.shelf; else m.shelf = m.shelf.trim();   // the shelf it sits on among many
   // Tracks: recordings that a step plays in a row, and that a collection lays out on a free shelf.
   m.tracks = m.tracks || [];
   const tids = new Set();
@@ -978,7 +979,7 @@ function vMove() {
     <li>Pick the cartridge and your place file together.</li></ol></div>
     <button class="textlink" data-act="disc">Open a place file here</button>`;
 }
-let editing = false;
+let editing = false, showDone = false;
 function vShelf() {
   // One list: the cartridge in use, then the others by when they were last used, then ones not begun, then finished ones.
   const info = (m) => {
@@ -990,9 +991,25 @@ function vShelf() {
   };
   const list = discs.map((m) => ({ m, ...info(m), cur: D && m.id === D.id }))
     .sort((x, y) => (y.cur - x.cur) || (x.rank - y.rank) || (x.rank === 1 ? ((S.used || {})[y.m.id] || 0) - ((S.used || {})[x.m.id] || 0) : x.m.title.localeCompare(y.m.title)));
-  const rows = list.map(({ m, line, cur }) => editing
+  const row = ({ m, line, cur }) => editing
     ? `<div class="row"><span class="l">${esc(m.title)}<small>${esc(line)}</small></span><button class="rm" data-act="remove" data-id="${esc(m.id)}">Remove</button></div>`
-    : `<a class="row" href="#/" data-act="use" data-id="${esc(m.id)}"><span class="l">${esc(m.title)}<small>${esc(line)}</small></span><span class="r${cur ? " now" : ""}">${cur ? "Playing" : ICON.chev}</span></a>`).join("");
+    : `<a class="row" href="#/" data-act="use" data-id="${esc(m.id)}"><span class="l">${esc(m.title)}<small>${esc(line)}</small></span><span class="r${cur ? " now" : ""}">${cur ? "Playing" : ICON.chev}</span></a>`;
+  // Shelves, once the cartridges name two or more (verger.json "shelf"): the ones begun stay on top as above, the
+  // others sit under their shelf's name, and finished ones fold into one row. With one shelf or none, one plain list.
+  const shelfOf = (m) => m.shelf || "Other", names = [...new Set(discs.filter((m) => m.shelf).map((m) => m.shelf))];
+  let rows;
+  if (names.length < 2) rows = list.map(row).join("");
+  else {
+    const top = list.filter((x) => x.cur || x.rank === 1), done = list.filter((x) => !x.cur && x.rank === 3);
+    const order = names.sort((a, b) => a.localeCompare(b)).concat(discs.some((m) => !m.shelf) ? ["Other"] : []);
+    rows = top.map(row).join("") + order.map((n) => {
+      const here = list.filter((x) => !x.cur && x.rank === 2 && shelfOf(x.m) === n);
+      return here.length ? `<div class="sect">${esc(n)}</div><div style="border-top:1px solid var(--line)">${here.map(row).join("")}</div>` : "";
+    }).join("");
+    if (done.length) rows += `<div style="margin-top:34px;border-top:1px solid var(--line)">`
+      + `<button class="row" data-act="finished" aria-expanded="${showDone || editing}"><span class="l">Finished<small>${done.length} cartridge${done.length > 1 ? "s" : ""}</small></span><span class="r">${showDone || editing ? "Hide" : "Show"}</span></button>`
+      + (showDone || editing ? done.map(row).join("") : "") + "</div>";
+  }
   let rec = "";
   if (D && !editing) {
     const want = new Set(D.steps.flatMap(srcsOf).concat(D.tracks.map((t) => t.src))), got = [...want].filter((x) => have.has(x)).length;
@@ -1169,6 +1186,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "sample") trySample();
   else if (a === "sendplace") sendPlace();
   else if (a === "edit") { editing = !editing; route(true); }
+  else if (a === "finished") { showDone = !showDone; route(true); }
   else if (a === "stage") { const box = app.querySelector(".stages"); box.scrollTo({ left: Number(b.dataset.to) * box.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   else if (a === "done") { if (waitDays(i) > 0) return; markDone(D.steps[i]); location.hash = "#/"; }
   else if (a === "gnext") { guidedStep++; route(true); }

@@ -106,4 +106,6 @@ function build(m, seconds) {
   for (const t of m.tracks || []) files[t.src] = wav(t.seconds);
   return zip(files);
 }
-module.exports = { wav, zip, course, plan, workout, courseZip: () => build(course, {}), planZip: () => build(plan, {}), workoutZip: () => build(workout, {}) };
+// The same cartridge under another id and title, on a shelf: for the Cartridges page once there are many.
+const shelved = (m, id, title, shelf) => build(Object.assign(JSON.parse(JSON.stringify(m)), { id, title, shelf }), {});
+module.exports = { wav, zip, course, plan, workout, shelved, courseZip: () => build(course, {}), planZip: () => build(plan, {}), workoutZip: () => build(workout, {}) };
