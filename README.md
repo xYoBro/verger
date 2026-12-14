@@ -13,6 +13,9 @@ showing where you are and what this step needs.
 - **Works offline** once opened, and plays audio with the screen locked.
 - **Each phone keeps its own place**, so several people can work through the
   same cartridge at their own pace.
+- **A shelf beside the path.** A cartridge can also lay its recordings out as an
+  open shelf (a Bible's books, a book's chapters) that plays any time, even when the
+  daily path is locked, and remembers each item's place.
 
 ## Use it on an iPhone
 
@@ -62,7 +65,9 @@ Any static file server works:
     python3 -m http.server 8000
 
 Then open http://localhost:8000. Tests use Playwright with Chrome:
-`node test/phone.test.js` (see the top of that file for its arguments).
+`node test/phone.test.js` (see the top of that file for its arguments). The quick ones run in a plain DOM:
+`npm i jsdom fake-indexeddb`, then `node test/shelf.test.js index.html` and
+`node test/tracks.test.js index.html`.
 
 ## License
 

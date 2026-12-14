@@ -203,6 +203,15 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .switch{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-10px 0 6px;color:var(--ink3);font-size:15px}
 .switch svg{width:14px;height:14px}
 .row .r.now{color:var(--accent)}
+/* Several recordings in a row, and a free shelf of them */
+#player .nowt{color:#9C948A;font-size:15px;margin:10px 0 0;font-variant-numeric:tabular-nums}
+.contcard{display:flex;align-items:center;gap:16px;margin:22px 0 6px;padding:16px 18px;border-radius:14px;background:var(--soft)}
+.contcard .l{flex:1;min-width:0}
+.contcard .l b{display:block;font:400 22px/1.25 var(--serif);margin-top:6px}
+.contcard .l span{display:block;color:var(--ink3);font-size:15px;margin-top:2px}
+.contcard .eyebrow{color:var(--accent)}
+.contcard button{width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none}
+.contcard button svg{width:22px;height:22px;margin-left:3px}
 .textlink{display:block;text-align:center;color:var(--ink3);font-size:15px;min-height:44px;line-height:44px;margin-top:10px;width:100%}
 /* Tabs */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:var(--bot)}
@@ -252,6 +261,8 @@ const ICON = {
   today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>',
   steps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6.6 12h3.8M13.6 12h3.8"/><circle cx="4.5" cy="12" r="2.1" fill="currentColor"/><circle cx="12" cy="12" r="2.1"/><circle cx="19.5" cy="12" r="2.1"/></svg>',
   lib: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3.5 5.5c2.6-1.2 5.6-1.2 8.5.6 2.9-1.8 5.9-1.8 8.5-.6v13c-2.6-1.2-5.6-1.2-8.5.6-2.9-1.8-5.9-1.8-8.5-.6zM12 6.1v13"/></svg>',
+  coll: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="4.5" width="4" height="15" rx="1"/><rect x="10" y="4.5" width="4" height="15" rx="1"/><path d="M16.2 5.6l3.6-1 3 14.4-3.6 1z" transform="translate(-1.6 0)"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.5v13l10-6.5z"/><rect x="16.5" y="5.5" width="2.5" height="13" rx="1"/></svg>',
   shelf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2.4"/></svg>',
 };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -278,7 +289,7 @@ const prog = () => (S.prog[D.id] = S.prog[D.id] || { done: {}, pos: {} });
 
 async function loadState() {
   const all = (await tx("discs", "readonly", (s) => s.getAll())) || [];
-  discs = all.map((x) => x.manifest);
+  discs = all.map((x) => Object.assign(x.manifest, { tracks: x.manifest.tracks || [] })); // stored before tracks existed
   D = discs.find((m) => m.id === S.current) || discs[0] || null;
   if (D && S.current !== D.id) { S.current = D.id; save(); }
   if (D) {
@@ -326,6 +337,20 @@ function checkManifest(m) {
   for (const s of m.steps) { if (!s.id || ids.has(s.id)) throw new Error("Two steps share an id: " + s.id); ids.add(s.id); }
   m.words = Object.assign({ step: "Step", steps: "Steps", group: "Part", library: "Library", libraryTitle: "" }, m.words || {});
   m.groups = m.groups || []; m.library = m.library || []; m.pace = m.pace || "free";
+  // Tracks: recordings that a step plays in a row, and that a collection lays out on a free shelf.
+  m.tracks = m.tracks || [];
+  const tids = new Set();
+  for (const t of m.tracks) { if (!t.id || !t.src || tids.has(t.id)) throw new Error("A track needs its own id and a file: " + (t.id || "?")); tids.add(t.id); }
+  const known = (list, who) => { for (const id of list || []) if (!tids.has(id)) throw new Error(`${who} plays a track that isn't there: ${id}`); };
+  for (const s of m.steps) known(s.tracks, s.id);
+  if (m.collection) {
+    m.collection = Object.assign({ word: "Collection", title: "", unit: "track", units: "tracks", sections: [] }, m.collection);
+    const iids = new Set();
+    for (const sec of m.collection.sections) for (const it of sec.items || []) {
+      if (!it.id || iids.has(it.id) || !Array.isArray(it.tracks) || !it.tracks.length) throw new Error("A collection item needs its own id and tracks: " + (it.id || "?"));
+      iids.add(it.id); known(it.tracks, it.id);
+    }
+  }
   return m;
 }
 async function loadDisc(file, quiet) {
@@ -364,6 +389,7 @@ async function loadDisc(file, quiet) {
 /* ---------- your place, carried to another device as one small file ---------- */
 function placeFile() {
   const pr = prog(), body = { "verger-place": 1, disc: D.id, title: D.title, saved: new Date().toISOString(), done: pr.done, pos: pr.pos };
+  if (pr.c) body.c = pr.c;
   const name = `${D.title.replace(/[\\/:*?"<>|]+/g, " ").trim()} - my place.json`;
   return new File([JSON.stringify(body)], name, { type: "application/json" });
 }
@@ -385,6 +411,13 @@ function applyPlace(pl) {
   const pr = (S.prog[pl.disc] = S.prog[pl.disc] || { done: {}, pos: {} });
   for (const [id, d] of Object.entries(pl.done || {})) if (!pr.done[id]) pr.done[id] = d;
   for (const [id, t] of Object.entries(pl.pos || {})) if (!pr.done[id] && !(pr.pos[id] > t)) pr.pos[id] = t;
+  if (pl.c) { // the free shelf: everything heard stays heard; each item keeps whichever place is newer
+    const c = (pr.c = pr.c || { at: {}, heard: {}, last: null }), inc = pl.c;
+    for (const [id, d] of Object.entries(inc.heard || {})) if (!c.heard[id]) c.heard[id] = d;
+    for (const [id, a] of Object.entries(inc.at || {})) if (a && (!c.at[id] || (a.at || 0) > (c.at[id].at || 0))) c.at[id] = a;
+    const when = (x) => (x && c.at[x] && c.at[x].at) || 0;
+    if (inc.last && when(inc.last) >= when(c.last)) c.last = inc.last;
+  }
   if (S.pending) delete S.pending[pl.disc];
   S.current = pl.disc; save();
   return pl;
@@ -418,15 +451,16 @@ async function openFiles(files) {
 // Loose media: a file whose name holds a step's id fills that step's audio.
 async function addMedia(files) {
   if (!D) return;
-  const byLen = D.steps.filter((s) => s.audio).sort((a, b) => b.id.length - a.id.length);
+  const byLen = D.steps.filter((s) => s.audio).map((s) => ({ id: s.id, src: s.audio, key: D.id + "/" + s.id }))
+    .concat(D.tracks.map((t) => ({ id: t.id, src: t.src, key: D.id + "/~" + t.id }))).sort((a, b) => b.id.length - a.id.length);
   let n = 0;
   for (const f of files) {
     const name = f.name.toLowerCase();
     const s = byLen.find((x) => name.includes(x.id.toLowerCase()));
     if (!s) continue;
     const copy = new Blob([await f.arrayBuffer()], { type: f.type || typeOf(f.name) });
-    await tx("media", "readwrite", (st) => st.put(copy, D.id + "/" + s.audio));
-    delete S.durs[D.id + "/" + s.id]; n++;
+    await tx("media", "readwrite", (st) => st.put(copy, D.id + "/" + s.src));
+    delete S.durs[s.key]; n++;
   }
   save();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
@@ -471,8 +505,22 @@ const waitLine = (i) => { const n = waitDays(i), l = D.steps[i].label || `${D.wo
 const markDone = (s) => { prog().done[s.id] = today(); delete prog().pos[s.id]; touch(D.id); save(); };
 const groupOf = (s) => D.groups.findIndex((g) => g.id === s.group);
 const groupLabel = (s) => { const i = groupOf(s); return i < 0 ? D.title : `${D.words.group} ${i + 1} · ${D.groups[i].title}`; };
-const hasAudio = (s) => s.audio && have.has(s.audio);
-const lenLabel = (s) => { const d = S.durs[D.id + "/" + s.id]; return d ? `${Math.max(1, Math.round(d / 60))} min` : s.minutes ? `${s.minutes} min` : ""; };
+// A step plays one recording (audio) or several in a row (tracks).
+let TR = null, TRof = null;
+const trackOf = (id) => { if (TRof !== D) { TR = new Map(D.tracks.map((t) => [t.id, t])); TRof = D; } return TR.get(id); };
+const trackSecs = (t) => t.seconds || S.durs[D.id + "/~" + t.id] || 0;
+const srcsOf = (s) => (s.tracks ? s.tracks.map((id) => trackOf(id).src) : s.audio ? [s.audio] : []);
+const wantsAudio = (s) => srcsOf(s).length > 0;
+const hasAudio = (s) => { const l = srcsOf(s); return l.length > 0 && l.every((x) => have.has(x)); };
+const minLabel = (d) => `${Math.max(1, Math.round(d / 60))} min`;
+const lenLabel = (s) => {
+  let d = S.durs[D.id + "/" + s.id];
+  if (s.tracks) { const l = s.tracks.map((id) => trackSecs(trackOf(id))); d = l.every((x) => x) ? l.reduce((a, b) => a + b, 0) : 0; }
+  return d ? minLabel(d) : s.minutes ? `${s.minutes} min` : "";
+};
+// The free shelf (a collection): its own places, apart from the daily path.
+const cprog = (id = D.id) => { const p = (S.prog[id] = S.prog[id] || { done: {}, pos: {} }); return (p.c = p.c || { at: {}, heard: {}, last: null }); };
+const itemOf = (id) => { for (const sec of (D.collection || { sections: [] }).sections) for (const it of sec.items || []) if (it.id === id) return it; return null; };
 const afterPanel = (s) => (s.panels || []).find((p) => p.after);
 const target = (to) => { // "library:id" or "step:id"
   const [k, v] = String(to || "").split(":");
@@ -532,7 +580,7 @@ function stepCard(i, opts = {}) {
   const wait = waitDays(i) > 0;
   if (wait) action = `<div class="wait"><p>${esc(waitLine(i))}</p></div>`;
   else if (hasAudio(s)) action = `<button class="go" data-act="play" data-i="${i}" aria-label="Play ${esc(s.label)}">${ICON.play}</button><span class="len">${esc(lenLabel(s))}${p.pos[s.id] ? " · resume" : ""}</span>`;
-  else if (s.audio) action = `<button class="pill" data-act="media">Add recording</button>`;
+  else if (wantsAudio(s)) action = `<button class="pill" data-act="media">${s.tracks && s.tracks.length > 1 ? "Add recordings" : "Add recording"}</button>`;
   else if (p.done[s.id]) action = "";
   else action = afterPanel(s) ? `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(afterPanel(s).id)}">Done</a>` : `<button class="pill" data-act="done" data-i="${i}">Done</button>`;
   const rows = wait ? [] : (s.panels || []).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
@@ -763,6 +811,31 @@ function vPage(id) {
     ${pg.cue ? `<div class="tools"><button class="chip${cue ? " on" : ""}" data-act="cue">First letters</button></div>` : ""}
     <div class="blocks">${blocks(pg.blocks)}</div>`;
 }
+function vColl() {
+  const C = D.collection, c = cprog(), li = c.last && itemOf(c.last), at = li && c.at[c.last];
+  let cont = "";
+  if (at && trackOf(li.tracks[at.k])) cont = `<div class="contcard"><div class="l"><div class="eyebrow">Continue</div><b>${esc(li.title)}</b><span>${esc(trackOf(li.tracks[at.k]).title)}</span></div><button data-act="book" data-id="${esc(li.id)}" aria-label="Continue ${esc(li.title)}">${ICON.play}</button></div>`;
+  const secs = C.sections.map((sec) => `${sec.title ? `<div class="sect">${esc(sec.title)}</div>` : ""}<div class="glist" style="border-top:1px solid var(--line)">${(sec.items || []).map((it) => {
+    const n = it.tracks.length, h = it.tracks.filter((id) => c.heard[id]).length;
+    const r = h === n ? "Heard" : h ? `${h} of ${n} heard` : `${n} ${n === 1 ? C.unit : C.units}`;
+    return `<a class="row" href="#/c/${encodeURIComponent(it.id)}"><span class="l">${esc(it.title)}</span><span class="r">${esc(r)}${ICON.chev}</span></a>`;
+  }).join("")}</div>`).join("");
+  return `<div class="eyebrow" style="margin-top:2vh">${esc(C.title || D.title)}</div><h1 class="big" style="margin:14px 0 18px">${esc(C.word)}</h1>${cont}${secs}`;
+}
+function vItem(id) {
+  const C = D.collection, it = itemOf(id);
+  if (!it) return vColl();
+  const c = cprog(), at = c.at[id], ok = it.tracks.every((t) => have.has(trackOf(t).src));
+  const btn = !ok ? `<button class="btn quiet" data-act="media">Add recordings</button>`
+    : `<button class="btn" data-act="book" data-id="${esc(id)}">${at ? `Resume · ${esc(trackOf(it.tracks[at.k]).title)}` : "Play"}</button>`;
+  const rows = it.tracks.map((tid, k) => {
+    const t = trackOf(tid), here = at && at.k === k, secs = trackSecs(t);
+    const r = here ? `<span class="r now">Paused here</span>` : c.heard[tid] ? `<span class="r">${ICON.check.replace("<svg", '<svg class="mark" aria-label="heard"')}</span>` : `<span class="r">${secs ? minLabel(secs) : ""}</span>`;
+    return `<button class="row" data-act="book" data-id="${esc(id)}" data-k="${k}"${ok ? "" : " disabled"}><span class="l">${esc(t.title || t.id)}</span>${r}</button>`;
+  }).join("");
+  return `<a class="back" href="#/c" data-act="back">${ICON.back}${esc(C.word)}</a><h2 class="page-title" style="margin-top:3vh">${esc(it.title)}</h2>
+    ${it.note ? `<p class="aim">${inline(it.note)}</p>` : ""}${btn}<div style="margin-top:30px;border-top:1px solid var(--line)">${rows}</div>`;
+}
 function vMove() {
   const n = D.steps.filter((s) => prog().done[s.id]).length;
   return `<a class="back" href="#/shelf">${ICON.back}Cartridges</a>
@@ -791,8 +864,8 @@ function vShelf() {
     : `<a class="row" href="#/" data-act="use" data-id="${esc(m.id)}"><span class="l">${esc(m.title)}<small>${esc(line)}</small></span><span class="r${cur ? " now" : ""}">${cur ? "Playing" : ICON.chev}</span></a>`).join("");
   let rec = "";
   if (D && !editing) {
-    const withAudio = D.steps.filter((s) => s.audio), got = withAudio.filter(hasAudio).length;
-    if (got < withAudio.length) rec = `<button class="row" data-act="media"><span class="l">Recordings for ${esc(D.title)}<small>${got} of ${withAudio.length} on this device</small></span><span class="r">Add${ICON.chev}</span></button>`;
+    const want = new Set(D.steps.flatMap(srcsOf).concat(D.tracks.map((t) => t.src))), got = [...want].filter((x) => have.has(x)).length;
+    if (got < want.size) rec = `<button class="row" data-act="media"><span class="l">Recordings for ${esc(D.title)}<small>${got} of ${want.size} on this device</small></span><span class="r">Add${ICON.chev}</span></button>`;
   }
   return `<div class="titlerow"><h2 class="page-title" style="margin:0">Cartridges</h2>${discs.length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
     <div style="margin-top:18px">${rows}${rec}</div>
@@ -801,55 +874,150 @@ function vShelf() {
 }
 
 /* ---------- player ---------- */
-let curId = null, curURL = null;
-async function openPlayer(i) {
-  if (waitDays(i) > 0) { toast(waitLine(i)); return; }
-  const s = D.steps[i], key = D.id + "/" + s.id;
-  if (curId !== key) {
+// One queue plays everything: a step's one recording, a step's tracks in a row, or a book on the free shelf.
+// playing = { disc, mode: "step" | "book", i, item, list: [{ key, id, src, title, seconds }], k, ctx }
+let curId = null, curURL = null, curCtx = null, playing = null, lastSave = 0, nextURL = null;
+const before = (q) => q.list.slice(0, q.k).reduce((a, t) => a + (t.seconds || 0), 0);
+const total = (q) => (q.list.every((t) => t.seconds) ? q.list.reduce((a, t) => a + t.seconds, 0) : 0);
+function locate(list, at) { let k = 0; while (k < list.length - 1 && list[k].seconds && at >= list[k].seconds) { at -= list[k].seconds; k++; } return [k, at]; }
+const asItem = (id) => { const t = trackOf(id); return { key: D.id + "/~" + t.id, id: t.id, src: t.src, title: t.title || t.id, seconds: trackSecs(t) }; };
+async function blobOf(src) {
+  const b = await tx("media", "readonly", (st) => st.get(D.id + "/" + src));
+  if (!b) { toast("That recording is missing"); return null; }
+  const head = new Uint8Array(await b.slice(0, 4).arrayBuffer());
+  if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 3 && head[3] === 4) { toast("Load this cartridge again in Cartridges to fix its recordings"); return null; }
+  return b;
+}
+// The next track's file is read ahead, so the change from one to the next needs no wait (and works with the screen off).
+async function readAhead() {
+  const q = playing; if (nextURL) { URL.revokeObjectURL(nextURL.url); nextURL = null; }
+  if (!q || q.k >= q.list.length - 1) return;
+  const t = q.list[q.k + 1], b = await tx("media", "readonly", (st) => st.get(D.id + "/" + t.src)).catch(() => null);
+  if (b && playing === q && q.k + 1 < q.list.length && q.list[q.k + 1] === t) nextURL = { key: t.key, url: URL.createObjectURL(b) };
+}
+async function loadTrack(k, at) {
+  const q = playing, t = q.list[k];
+  if (curId !== t.key || curCtx !== q.ctx) {
+    let u = null;
+    if (nextURL && nextURL.key === t.key) { u = nextURL.url; nextURL = null; }
+    else { const b = await blobOf(t.src); if (!b) return false; u = URL.createObjectURL(b); }
     if (curURL) URL.revokeObjectURL(curURL);
-    const b = await tx("media", "readonly", (st) => st.get(D.id + "/" + s.audio));
-    if (!b) { toast("That recording is missing"); return; }
-    const head = new Uint8Array(await b.slice(0, 4).arrayBuffer());
-    if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 3 && head[3] === 4) { toast("Load this cartridge again in Cartridges to fix its recordings"); return; }
-    audio.pause(); curURL = URL.createObjectURL(b); curId = key; audio.src = curURL; audio.load();
-    const at = prog().pos[s.id] || 0;
+    audio.pause(); curURL = u; curId = t.key; curCtx = q.ctx; audio.src = u; audio.load();
     if (at) audio.addEventListener("loadedmetadata", () => { if (at < audio.duration - 5) audio.currentTime = at; }, { once: true });
   }
-  playing = { disc: D.id, i }; touch(D.id); save();
-  if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: `${s.label} · ${s.title}`, artist: D.title, album: groupLabel(s), artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
-    navigator.mediaSession.setActionHandler("play", () => audio.play());
-    navigator.mediaSession.setActionHandler("pause", () => audio.pause());
-    navigator.mediaSession.setActionHandler("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
+  q.k = k; session(); head(); readAhead();
+  return true;
+}
+function session() {
+  if (!("mediaSession" in navigator) || !playing) return;
+  const q = playing, t = q.list[q.k], s = q.mode === "step" ? D.steps[q.i] : null, it = q.mode === "book" ? itemOf(q.item) : null;
+  const title = s ? (q.list.length > 1 ? `${s.label} · ${t.title}` : `${s.label} · ${s.title}`) : t.title;
+  navigator.mediaSession.metadata = new MediaMetadata({ title, artist: D.title, album: s ? groupLabel(s) : it.title, artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
+  navigator.mediaSession.setActionHandler("play", () => audio.play());
+  navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+  navigator.mediaSession.setActionHandler("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
+  // Skipping belongs to the free shelf only: on the daily path a step is heard through.
+  for (const [a, d] of [["nexttrack", 1], ["previoustrack", -1]]) {
+    try { navigator.mediaSession.setActionHandler(a, q.mode === "book" ? () => skip(d) : null); } catch (e) {}
   }
+}
+function head() { // the words over the ring, for the track now playing
+  const q = playing; if (!q || P.classList.contains("hidden")) return;
+  const t = q.list[q.k], n = $(".nowt", P), h = $("h2", P);
+  if (q.mode === "book") { if (h) h.textContent = t.title; if (n) n.textContent = `${q.k + 1} of ${q.list.length}`; }
+  else if (n && q.list.length > 1) n.textContent = `${t.title} · ${q.k + 1} of ${q.list.length}`;
+}
+function draw() {
+  const q = playing, s = q.mode === "step" ? D.steps[q.i] : null, it = q.mode === "book" ? itemOf(q.item) : null;
+  const top = s ? `<div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2>${q.list.length > 1 ? '<p class="nowt"></p>' : ""}${trail(q.i, true)}`
+    : `<div class="eyebrow">${esc(it.title)}</div><h2></h2><p class="nowt"></p>`;
+  const right = it ? `<button data-act="skip" aria-label="Next">${ICON.next}</button>` : '<span style="width:44px"></span>';
   P.innerHTML = `<button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
-    <div class="t"><div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2>${trail(i, true)}</div>
+    <div class="t">${top}</div>
     <div class="ring"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/></svg>
       <button class="pp" data-act="toggle" aria-label="Pause">${ICON.pause}</button></div>
-    <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(lenLabel(s))}</span><span style="width:44px"></span></div>`;
+    <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(s ? lenLabel(s) : "")}</span>${right}</div>`;
   P.classList.remove("hidden"); $("#tabs").classList.add("hidden"); $("#toast").classList.remove("show");
+  head();
+}
+async function openPlayer(i) {
+  if (waitDays(i) > 0) { toast(waitLine(i)); return; }
+  const s = D.steps[i];
+  const list = s.tracks ? s.tracks.map(asItem) : [{ key: D.id + "/" + s.id, src: s.audio, title: s.title, seconds: 0 }];
+  const was = playing, [k, at] = locate(list, prog().pos[s.id] || 0);
+  playing = { disc: D.id, mode: "step", i, list, k, ctx: "s/" + s.id };
+  if (!(await loadTrack(k, at))) { playing = was; return; }
+  touch(D.id); save(); draw();
   try { await audio.play(); } catch (e) { paint(); }
 }
-let playing = null, lastSave = 0;
+async function openBook(id, from) {
+  const it = itemOf(id); if (!it) return;
+  const c = cprog(), list = it.tracks.map(asItem), was = playing;
+  let k = 0, at = 0;
+  if (from != null) k = Math.max(0, Math.min(from, list.length - 1));
+  else if (c.at[id] && c.at[id].k < list.length) { k = c.at[id].k; at = c.at[id].t || 0; }
+  playing = { disc: D.id, mode: "book", item: id, list, k, ctx: "b/" + id + "/" + k + "/" + Date.now() };
+  if (!(await loadTrack(k, at))) { playing = was; return; }
+  c.last = id; touch(D.id); keepPos(); draw();
+  try { await audio.play(); } catch (e) { paint(); }
+}
+async function skip(d) {
+  const q = playing; if (!q || q.mode !== "book") return;
+  const k = q.k + d;
+  if (k < 0) { audio.currentTime = 0; return; }
+  if (k >= q.list.length) { finishBook(q); return; }
+  if (d > 0) heard(q.list[q.k]);
+  if (await loadTrack(k, 0)) { keepPos(); audio.play().catch(paint); }
+}
+const heard = (t) => { if (t && t.id) { const c = cprog(playing.disc); if (!c.heard[t.id]) c.heard[t.id] = today(); } };
+function finishBook(q) {
+  heard(q.list[q.k]);
+  const c = cprog(q.disc), it = itemOf(q.item);
+  delete c.at[q.item]; touch(q.disc); save();
+  playing = null; audio.pause();
+  P.classList.add("hidden"); $("#tabs").classList.remove("hidden");
+  toast(`${it.title}, all heard`);
+  if (location.hash === `#/c/${encodeURIComponent(q.item)}`) route(); else location.hash = `#/c/${encodeURIComponent(q.item)}`;
+}
 function paint() {
   if (P.classList.contains("hidden")) return;
-  const dur = audio.duration || 0, t = audio.currentTime || 0;
-  const bar = $(".bar", P); if (bar && dur) bar.style.strokeDashoffset = String(295.3 * (1 - t / dur));
-  const left = $(".left", P); if (left && dur) left.textContent = `${mmss(dur - t)} left`;
+  const q = playing, dur = audio.duration || 0, t = audio.currentTime || 0;
+  let at = t, all = dur;
+  if (q && q.mode === "step" && q.list.length > 1 && total(q)) { at = before(q) + t; all = total(q); }
+  const bar = $(".bar", P); if (bar && all) bar.style.strokeDashoffset = String(295.3 * (1 - Math.min(1, at / all)));
+  const left = $(".left", P); if (left && all) left.textContent = `${mmss(all - at)} left`;
   const pp = $(".pp", P); if (pp) { pp.innerHTML = audio.paused ? ICON.play : ICON.pause; pp.setAttribute("aria-label", audio.paused ? "Play" : "Pause"); }
 }
-const keepPos = () => { if (!playing || !S.prog[playing.disc]) return; const s = discs.find((m) => m.id === playing.disc).steps[playing.i]; S.prog[playing.disc].pos[s.id] = audio.currentTime; save(); };
+const keepPos = () => {
+  const q = playing; if (!q || !S.prog[q.disc]) return;
+  if (q.mode === "book") { const c = cprog(q.disc); c.at[q.item] = { k: q.k, t: audio.currentTime || 0, at: Date.now() }; c.last = q.item; }
+  else { const s = discs.find((m) => m.id === q.disc).steps[q.i]; S.prog[q.disc].pos[s.id] = before(q) + (audio.currentTime || 0); }
+  save();
+};
 function closePlayer() { audio.pause(); P.classList.add("hidden"); $("#tabs").classList.remove("hidden"); route(); }
 audio.addEventListener("timeupdate", () => { paint(); if (Date.now() - lastSave > 4000) { lastSave = Date.now(); keepPos(); } });
 audio.addEventListener("play", paint);
 audio.addEventListener("pause", () => { paint(); if (!audio.ended) keepPos(); });
-audio.addEventListener("loadedmetadata", () => { if (curId && isFinite(audio.duration)) { S.durs[curId] = audio.duration; save(); } paint(); });
-audio.addEventListener("ended", () => {
-  if (!playing || playing.disc !== (D && D.id)) return;
-  const s = D.steps[playing.i]; markDone(s);
+audio.addEventListener("loadedmetadata", () => {
+  if (curId && isFinite(audio.duration)) {
+    S.durs[curId] = audio.duration; save();
+    const q = playing, t = q && q.list[q.k]; if (t && t.key === curId && !t.seconds && q.list.length > 1) t.seconds = audio.duration;
+  }
+  paint();
+});
+audio.addEventListener("ended", async () => {
+  const q = playing;
+  if (!q || q.disc !== (D && D.id)) return;
+  if (q.list[q.k].id) heard(q.list[q.k]);
+  if (q.k < q.list.length - 1) { // the next recording follows straight on
+    if (await loadTrack(q.k + 1, 0)) { keepPos(); audio.play().catch(paint); }
+    return;
+  }
+  if (q.mode === "book") { finishBook(q); return; }
+  const s = D.steps[q.i]; markDone(s);
   P.classList.add("hidden"); $("#tabs").classList.remove("hidden");
   const ap = afterPanel(s);
-  if (ap) location.hash = `#/p/${playing.i}/${encodeURIComponent(ap.id)}`;
+  if (ap) location.hash = `#/p/${q.i}/${encodeURIComponent(ap.id)}`;
   else { location.hash = "#/"; route(); }
 });
 
@@ -861,6 +1029,8 @@ document.addEventListener("click", async (e) => {
   if (a === "play") openPlayer(i);
   else if (a === "toggle") audio.paused ? audio.play() : audio.pause();
   else if (a === "back15") audio.currentTime = Math.max(0, audio.currentTime - 15);
+  else if (a === "book") openBook(b.dataset.id, b.dataset.k != null ? Number(b.dataset.k) : null);
+  else if (a === "skip") skip(1);
   else if (a === "close") closePlayer();
   else if (a === "disc") $("#pickDisc").click();
   else if (a === "media") $("#pickMedia").click();
@@ -887,6 +1057,7 @@ function tabs(on) {
   const t = $("#tabs");
   if (!D) { t.classList.add("hidden"); return; }
   const items = [["today", "#/", "Today"], ["steps", "#/steps", D.words.steps]];
+  if (D.collection) items.push(["coll", "#/c", D.collection.word]);
   if (D.library.length) items.push(["lib", "#/lib", D.words.library]);
   items.push(["shelf", "#/shelf", "Cartridges"]);
   t.firstElementChild.innerHTML = items.map(([k, h, l]) => `<a href="${h}" class="${k === on ? "on" : ""}"${k === on ? ' aria-current="page"' : ""}>${ICON[k]}<span>${esc(l)}</span></a>`).join("");
@@ -906,6 +1077,8 @@ function route(keep) {
   else if (view === "steps") { html = vSteps(); tab = "steps"; }
   else if (view === "lib" && a1) { html = vPage(a1); tab = "lib"; }
   else if (view === "lib") { html = vLibrary(); tab = "lib"; }
+  else if (view === "c" && D.collection && a1) { html = vItem(a1); tab = "coll"; }
+  else if (view === "c" && D.collection) { html = vColl(); tab = "coll"; }
   else if (view === "shelf") { html = vShelf(); tab = "shelf"; }
   else if (view === "move") { html = vMove(); tab = "shelf"; }
   else { html = vToday(); tab = "today"; }

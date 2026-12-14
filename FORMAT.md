@@ -45,6 +45,8 @@ Zip rules:
 | `groups` | | Optional sections (stages, weeks, chapters), in order. |
 | `steps` | required | The sequence, in order. At least one. |
 | `library` | | Reference pages that sit beside the sequence (prayers, glossary, how-tos). |
+| `tracks` | | Recordings that steps play in a row, or that a collection lays out. See Tracks. |
+| `collection` | | A free shelf of tracks beside the sequence (books of the Bible, chapters of a book). See Collections. |
 | `end` | | What Today shows once every step is done. |
 
 ## Steps
@@ -75,6 +77,7 @@ Zip rules:
 | `aim` | | One or two sentences: what this step is for. |
 | `carry` | | On a daily cartridge, the line to sit with until tomorrow once this step is done. If absent, the last question of the step's `after` panel. |
 | `audio` | | Path of the step's recording inside the zip. It may be missing from the zip and added later on the phone; until then the step shows **Add recording**. |
+| `tracks` | | Instead of `audio`: track ids from the top-level `tracks`, played one after another as one step. |
 | `minutes` | | Shown beside Play until the real length is known. |
 | `blocks` | | Content shown on the step itself, under the aim. |
 | `panels` | | Extra pages for the step, listed as rows under the main action. |
@@ -111,6 +114,46 @@ Days; on a daily cartridge, one not open yet only says when it opens.
 - `guided` walks through the panel in moves: a bar for each move, its name and
   one line, with a button to the next. `dimLast` fades the content on the last
   move (for a "rest" or "be quiet" move). `end` labels the final button.
+
+## Tracks
+
+When one recording serves more than one place (a chapter heard on a day of the
+year and again on the shelf of its book), list it once in `tracks` and point to it
+by id:
+
+```json
+"tracks": [ { "id": "BIB-01-001", "src": "audio/BIB-01-001.mp3", "title": "Genesis 1", "seconds": 412.3 } ]
+```
+
+| Field | | |
+|---|---|---|
+| `id` | required | Unique among tracks. Loose audio files are matched to tracks by id, like steps. |
+| `src` | required | Path of the recording inside the zip. |
+| `title` | | Shown in the player while it plays ("Genesis 2 · 2 of 3"). Defaults to the id. |
+| `seconds` | | Its length. Give it: a step's place across several tracks is one number of seconds, and Verger uses these to find the track and the point to resume at. |
+
+A step with `tracks` plays them in order with no gap and no tap between them, also
+with the screen off, and counts as done when the last one ends. The ring and the time
+left cover the whole step. There is no skipping on the daily path.
+
+## Collections
+
+A collection is a shelf that sits beside the sequence and is never locked: any item,
+any time, even on a `daily` cartridge. It gets its own tab, named by `word`.
+
+```json
+"collection": { "word": "Books", "title": "Every book, any time", "unit": "chapter", "units": "chapters",
+  "sections": [ { "title": "The Pentateuch", "items": [
+    { "id": "BIB-B01", "title": "Genesis", "tracks": ["BIB-01-001", "BIB-01-002"], "note": "" } ] } ] }
+```
+
+The tab lists the sections and their items, each with how much of it has been heard.
+It opens with **Continue** and the item and track last playing. An item's page has
+**Play** (or **Resume** where it was left) and its tracks, each playable from there;
+heard ones are ticked. Playing an item goes on through its tracks with a Next button
+(and next and previous on the lock screen). Each item keeps its own place, apart from
+the daily path, and a track counts as heard wherever it was heard. `note` shows on
+the item's page (for example, which chapter isn't recorded).
 
 ## Library pages
 
@@ -151,7 +194,8 @@ opens.
 Recordings often come after the text. A step can name its `audio` path before
 the file exists. On the phone, **Cartridges → Recordings** takes any number of audio
 files and files each under the step whose `id` appears in its name (the longest
-matching id wins), so `day-07_v2.mp3` fills step `day-07`.
+matching id wins), so `day-07_v2.mp3` fills step `day-07`. Track ids are matched the
+same way.
 
 ## What stays on the phone
 
@@ -171,13 +215,17 @@ id; it keeps that name from before cartridges were called cartridges.)
 ```json
 { "verger-place": 1, "disc": "<cartridge id>", "title": "<cartridge title>",
   "saved": "<ISO time>", "done": { "<step id>": "<YYYY-MM-DD>" },
-  "pos": { "<step id>": <seconds> } }
+  "pos": { "<step id>": <seconds> },
+  "c": { "heard": { "<track id>": "<YYYY-MM-DD>" }, "at": { "<item id>": { "k": <track index>, "t": <seconds>, "at": <ms time> } }, "last": "<item id>" } }
 ```
+
+`c` is there only for a cartridge with a collection.
 
 **Load a cartridge** takes cartridges and place files together or one at a time, in
 either order. A place for a cartridge that isn't on the device yet waits for it.
 Places merge: a step done on either device stays done, and a resume position is
-kept only for steps not yet done.
+kept only for steps not yet done. On a collection, heard tracks join and each item
+keeps whichever place is newer.
 
 ## Where you are
 
@@ -195,8 +243,8 @@ The shape is chosen so no label touches the line or the edge of the screen.
 
 ## Where things live
 
-Four tabs: **Today** (the next step), the steps (named by the cartridge, e.g. Days),
-the library if the cartridge has one, and **Cartridges**. Cartridges is one list of every cartridge
+Up to five tabs: **Today** (the next step), the steps (named by the cartridge, e.g. Days),
+the collection if the cartridge has one (e.g. Books), the library if it has one, and **Cartridges**. Cartridges is one list of every cartridge
 on this device: the one in use first, then the others by when they were last
 used, then ones not begun, then finished ones. Each row says what comes next.
 Tap a row to switch to that cartridge. Below the list: recordings still missing from
