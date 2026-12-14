@@ -78,6 +78,38 @@ Rules:
 - Keep text short: an aim is one or two sentences, a question is one line.
 ```
 
+## Formats: what a page can be made from
+
+Verger plays one format, `verger.json`. Everything else is converted before it reaches the player,
+so the player never learns a new file type and every old cartridge keeps working. Adding a format
+means adding a converter, never changing Verger.
+
+| Bring | It becomes | |
+|---|---|---|
+| `.md` | Blocks: the subset below | The way to write pages |
+| `.txt` | Paragraphs, line breaks kept | Poems, notes, transcripts |
+| `.jpg` `.png` `.webp` `.gif` | An image | Photos, maps, scanned pages |
+| PDF | Not taken: export its pages as pictures | No PDF reader inside Verger, so nothing to keep updated |
+| HTML | Never taken: save it as Markdown | A cartridge's page could run code beside other cartridges' places |
+
+The Markdown subset, one piece to one block:
+
+| Write | Becomes |
+|---|---|
+| `# Title` (the first one) | The page's title |
+| `## Heading` | A heading |
+| A paragraph (two spaces at a line's end break the line) | A paragraph |
+| `- item` or `1. item` | A list |
+| `> text` | Text set apart, to say or learn (a prayer, a verse) |
+| `? question` | Questions for reflection |
+| `![words](picture.png)` alone on a line | The picture, from inside the cartridge |
+| `[words](step:id)` or `[words](library:id)` alone on a line | A link to a step or a library page |
+| `**bold**`, `*italic*` | Kept |
+| Code, tables, web links, HTML tags | Their words only, with a warning |
+
+`tools/pages.js` does the converting (in a browser or with `node tools/pages.js page.md`), and
+names the file's title from its name: `02 The map.md` is "The map". A file's number sets its order.
+
 ## Check it
 
 Zip `verger.json` with any media at the zip's root and load it in Verger (**Load a cartridge**).

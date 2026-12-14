@@ -44,7 +44,11 @@ one of them on purpose.
    tone, so a day never sounds stitched. Never cut into the voice to remove noise.
 6. **Dummy-proof and documented.** One place to start. Nothing to hunt for. Start Here is updated
    whenever the system changes, so anyone (the reader after a break included) can pick it back up.
-7. **Old cartridges keep working.** A format change only adds. Ids never change, so places survive
+7. **One format in the player; converters at the door.** Verger reads only `verger.json`. Text
+   (`.md`, `.txt`) and pictures are converted into its blocks before packing (`tools/pages.js`);
+   a PDF comes in as pictures of its pages; HTML never comes in. A new kind of input means a new
+   converter, never a change to the player.
+8. **Old cartridges keep working.** A format change only adds. Ids never change, so places survive
    every rebuild.
 
 ## Designing an experience
@@ -98,4 +102,7 @@ Within a shelf, **sections** do the grouping a new cartridge would otherwise do.
 - **Shelf-only cartridges in Verger.** Today a cartridge needs at least one step. "Home life" and
   "Game nights" want a shelf with no daily path, so Verger opens on the shelf when there are no
   steps. Optionally, Verger marks items added since the listener's last visit.
+- **Pages from files.** Each `.md`, `.txt` or picture in the batch becomes a page through the
+  same converter, so recordings, notes and photos sit together on the shelf.
+- **A long page keeps its place.** Verger remembers how far down a long text step someone has read.
 - **Dates on items.** Recorded date shown on each shelf item, since family audio is found by when.

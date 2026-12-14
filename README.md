@@ -70,7 +70,7 @@ Any static file server works:
 Then open http://localhost:8000. Tests use Playwright with Chrome:
 `node test/phone.test.js` (see the top of that file for its arguments). The quick ones run in a plain DOM:
 `npm i jsdom fake-indexeddb`, then `node test/shelf.test.js index.html` and
-`node test/tracks.test.js index.html`.
+`node test/tracks.test.js index.html`. The page converter's test needs nothing: `node test/pages.test.js`.
 
 ## License
 
