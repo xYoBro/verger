@@ -69,9 +69,9 @@ Zip rules:
 |---|---|---|
 | `id` | required | Unique within the disc. Progress is kept by id, so keep ids stable between versions. Loose audio files are matched to steps by id (see below). |
 | `label` | | "Day 3". Defaults to `words.step` and the position. |
-| `short` | | A few characters for the dots on the path. When every step in a group has one and the group has 10 steps or fewer, the group is drawn as a row of numbered dots; otherwise as a list under its point on the path. |
+| `short` | | A few characters shown in the step's dot on the path. Defaults to its position in the disc. |
 | `title` | required | The step's name. |
-| `group` | | A group `id`. Steps without one are listed first, before the groups. |
+| `group` | | A group `id`. Steps without one join the group after them (the last group, if none follows). |
 | `aim` | | One or two sentences: what this step is for. |
 | `carry` | | On a daily disc, the line to sit with until tomorrow once this step is done. If absent, the last question of the step's `after` panel. |
 | `audio` | | Path of the step's recording inside the zip. It may be missing from the zip and added later on the phone; until then the step shows **Add recording**. |
@@ -157,11 +157,12 @@ matching id wins), so `day-07_v2.mp3` fills step `day-07`.
 
 Discs and media are kept in the browser's IndexedDB; progress, positions and
 lengths in localStorage, per disc id. Nothing is sent anywhere. Removing a disc
-in Discs (Edit, then Remove) deletes its media and its progress on that phone.
+in Discs (Edit, then Remove) deletes the disc and its media on that phone; its
+place stays, so loading the disc again picks up where it left off.
 
 ## Moving your place
 
-**Discs**, then **Move to another device**, then **Send my place** makes one small
+**Discs**, then **Move my place to another device**, then **Send my place** makes one small
 file, `<disc title> - my place.json`, and hands it to the system share sheet
 (AirDrop, Messages, Save to Files) or downloads it where sharing files isn't
 offered. It holds only progress, never the disc:
@@ -194,6 +195,10 @@ The shape is chosen so no label touches the line or the edge of the screen.
 ## Where things live
 
 Four tabs: **Today** (the next step), the steps (named by the disc, e.g. Days),
-the library if the disc has one, and **Discs**. Discs is the one home for
-everything about the discs on this device: the one playing, its recordings,
-moving your place, the other discs, loading a new one, and Edit to remove.
+the library if the disc has one, and **Discs**. Discs is one list of every disc
+on this device: the one in use first, then the others by when they were last
+used, then ones not begun, then finished ones. Each row says what comes next.
+Tap a row to switch to that disc. Below the list: recordings still missing from
+the disc in use, **Load a disc**, and moving your place. Edit removes a disc.
+When more than one disc is on the device, Today shows the disc's title as a
+link to Discs.

@@ -22,17 +22,33 @@ showing where you are and what this step needs.
 3. Open it from the Home Screen and tap **Load a disc**. Pick the zip from Files
    (iCloud Drive works well).
 
-To add a recording later, tap **Discs**, then **Recordings**, and pick the
-audio files. A file is matched to its step when its name contains the step's id
+To add a recording later, tap **Discs**, then the **Recordings** row (it shows
+while any are missing), and pick the audio files. A file is matched to its step when its name contains the step's id
 (for example `day-07_final.mp3` fills step `day-07`).
 
 Loading a newer version of the same disc (same `id`) keeps your place and any
 recordings you added.
 
-To carry on another device: **Discs**, then **Move to another device**, then
+To carry on another device: **Discs**, then **Move my place to another device**, then
 **Send my place** (AirDrop works well). On the new device tap **Load a disc** and
 pick the disc and the place file together. Recordings you added stay on each
 device, so add them again there. No server is involved.
+
+## Keeping it for years
+
+Verger is built to outlast its maker. Nothing it needs lives on a server.
+
+- **The player is one HTML file.** Keep a copy of this repository (or its zip)
+  beside your discs. If the web address ever goes away, open `index.html` from
+  that copy in a browser, or put it on any static host. An installed Home Screen
+  app keeps opening the copy it already has.
+- **A disc is a plain zip:** `verger.json` (text, described in
+  [FORMAT.md](FORMAT.md)) and ordinary MP3s and images. Anyone can open it,
+  read it or rebuild it without Verger.
+- **Keep the discs where they're backed up** (iCloud Drive, a drive in a
+  drawer). The phone's copy is a convenience, not the archive.
+- **A place is a small file.** **Send my place** now and then keeps a backup of
+  how far someone has come.
 
 ## Make a disc
 

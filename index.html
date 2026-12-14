@@ -200,6 +200,9 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .tagline{color:var(--ink3);font-size:17px;margin:12px 0 0}
 .welcome{padding-top:26vh}
 .welcome .btn{margin-top:56px}
+.switch{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-10px 0 6px;color:var(--ink3);font-size:15px}
+.switch svg{width:14px;height:14px}
+.row .r.now{color:var(--accent)}
 .textlink{display:block;text-align:center;color:var(--ink3);font-size:15px;min-height:44px;line-height:44px;margin-top:10px;width:100%}
 /* Tabs */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:var(--bot)}
@@ -257,8 +260,9 @@ const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").re
 
 /* ---------- storage: everything stays on this device ---------- */
 const KEY = "verger.v1";
-const S = Object.assign({ current: null, prog: {}, durs: {}, noInstall: false }, JSON.parse(localStorage.getItem(KEY) || "{}"));
+const S = Object.assign({ current: null, prog: {}, durs: {}, used: {}, noInstall: false }, JSON.parse(localStorage.getItem(KEY) || "{}"));
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const touch = (id) => { S.used = S.used || {}; S.used[id] = Date.now(); };
 let dbp;
 const db = () => dbp || (dbp = new Promise((res, rej) => {
   const r = indexedDB.open("verger", 1);
@@ -326,26 +330,35 @@ function checkManifest(m) {
 }
 async function loadDisc(file, quiet) {
   busy("Loading…");
+  let m = null, had = false;
   try {
     const ents = await readZip(file);
     if (!ents["verger.json"]) throw new Error("That file isn't a Verger disc.");
-    const m = checkManifest(JSON.parse(await (await entryBlob(file, "verger.json", ents["verger.json"])).text()));
+    m = checkManifest(JSON.parse(await (await entryBlob(file, "verger.json", ents["verger.json"])).text()));
+    had = discs.some((x) => x.id === m.id);
     const names = Object.keys(ents).filter((n) => n !== "verger.json" && !n.startsWith("__MACOSX/"));
     for (const [i, name] of names.entries()) {
-      busy(`Loading ${i + 1} of ${names.length}…`);
+      busy(`Loading ${i + 1} of ${names.length}…\nKeep Verger open until it's done.`);
       const blob = await entryBlob(file, name, ents[name]);
       await tx("media", "readwrite", (s) => s.put(blob, m.id + "/" + name));
     }
     await tx("discs", "readwrite", (s) => s.put({ manifest: m, file: file.name, loaded: Date.now() }, m.id));
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-    S.current = m.id; save();
+    S.current = m.id; touch(m.id); save();
     const moved = S.pending && S.pending[m.id] ? applyPlace(S.pending[m.id]) : null;
     await loadState();
     busy();
     if (!quiet) { toast(moved ? placeLine() : `${m.title} loaded`); location.hash = "#/"; route(); }
     if (moved) m.moved = true;
     return m;
-  } catch (err) { busy(); toast(err.message || "Couldn't load that disc"); return null; }
+  } catch (err) {
+    // a disc that didn't finish loading leaves nothing behind
+    if (m && !had) await tx("media", "readwrite", (s) => s.delete(IDBKeyRange.bound(m.id + "/", m.id + "/\uffff"))).catch(() => {});
+    busy();
+    const full = err && (err.name === "QuotaExceededError" || /quota|space/i.test(err.message || ""));
+    toast(full ? "This phone is out of room for that disc. Remove one you've finished, then try again." : (err && err.message) || "Couldn't load that disc");
+    return null;
+  }
 }
 
 /* ---------- your place, carried to another device as one small file ---------- */
@@ -424,7 +437,7 @@ async function addMedia(files) {
 async function removeDisc(id) {
   await tx("media", "readwrite", (s) => s.delete(IDBKeyRange.bound(id + "/", id + "/￿")));
   await tx("discs", "readwrite", (s) => s.delete(id));
-  delete S.prog[id]; if (S.current === id) S.current = null; save();
+  if (S.current === id) S.current = null; save(); // the place stays: load it again and it picks up where you were
   await loadState(); route();
 }
 $("#pickDisc").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) openFiles(fs); });
@@ -455,7 +468,7 @@ const waitDays = (i) => {
 // What to carry from a finished day: the disc's own line for it, or the last question it closed with.
 const carryOf = (s) => { if (s.carry) return s.carry; const q = ((afterPanel(s) || {}).blocks || []).filter((b) => b.t === "questions").pop(); return q && q.items && q.items.length ? q.items[q.items.length - 1] : ""; };
 const waitLine = (i) => { const n = waitDays(i), l = D.steps[i].label || `${D.words.step} ${i + 1}`; return n === 1 ? `${l} opens tomorrow.` : `${l} opens in ${n} days.`; };
-const markDone = (s) => { prog().done[s.id] = today(); delete prog().pos[s.id]; save(); };
+const markDone = (s) => { prog().done[s.id] = today(); delete prog().pos[s.id]; touch(D.id); save(); };
 const groupOf = (s) => D.groups.findIndex((g) => g.id === s.group);
 const groupLabel = (s) => { const i = groupOf(s); return i < 0 ? D.title : `${D.words.group} ${i + 1} · ${D.groups[i].title}`; };
 const hasAudio = (s) => s.audio && have.has(s.audio);
@@ -565,20 +578,21 @@ function pendingNote() {
 function vWelcome() {
   return `<div class="welcome"><h1 class="wordmark">Verger</h1><p class="tagline">One step at a time.</p>
     <button class="btn" data-act="disc">Load a disc</button>
-    <button class="textlink" data-act="sample">Try a sample</button></div>
+    ${location.protocol.startsWith("http") ? '<button class="textlink" data-act="sample">Try a sample</button>' : ""}</div>
     ${pendingNote()}`;
 }
 function vToday() {
   const n = nextIdx(), dt = doneToday();
+  const sw = discs.length > 1 ? `<a class="switch" href="#/shelf">${esc(D.title)}${ICON.chev}</a>` : "";
   if (n < 0) {
     const e = D.end || {};
-    return `<div class="hero"><div class="eyebrow">${esc(D.title)}</div><h1 class="big" style="margin-top:14px">${esc(e.title || "All done.")}</h1>
+    return `<div class="hero">${sw || `<div class="eyebrow">${esc(D.title)}</div>`}<h1 class="big" style="margin-top:14px">${esc(e.title || "All done.")}</h1>
       <p class="aim">${inline(e.text || `Every ${D.words.step.toLowerCase()} is still here.`)}</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a></div>`;
   }
   const last = dt[dt.length - 1];
   const top = last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>${D.pace === "daily" && carryOf(last) ? `<div class="carry"><div class="eyebrow">Sit with this until tomorrow</div><p>${inline(carryOf(last))}</p></div>` : ""}` : "";
   const eyebrow = last ? (D.pace === "daily" ? "Tomorrow" : "Next") : null;
-  return `<div class="hero">${top}${stepCard(n, { eyebrow })}</div>`;
+  return `<div class="hero">${sw}${top}${stepCard(n, { eyebrow })}</div>`;
 }
 function vStep(i) { return `<a class="back" href="#/steps">${ICON.back}${esc(D.words.steps)}</a><div style="padding-top:4vh">${stepCard(i)}</div>`; }
 function vPanel(i, pid) {
@@ -762,23 +776,28 @@ function vMove() {
 }
 let editing = false;
 function vShelf() {
-  const count = (m) => { const p = S.prog[m.id] || { done: {} }; return `${m.steps.filter((s) => p.done[s.id]).length} of ${m.steps.length} done`; };
-  const rm = (m) => editing ? `<button class="rm" data-act="remove" data-id="${esc(m.id)}">Remove</button>` : "";
-  let cur = "";
-  if (D) {
-    const withAudio = D.steps.filter((s) => s.audio), rec = withAudio.filter(hasAudio).length;
-    cur = `<div class="sect">Playing</div>
-      <div class="row"><span class="l">${esc(D.title)}<small>${count(D)}</small></span>${rm(D)}</div>
-      ${withAudio.length ? `<button class="row" data-act="media"><span class="l">Recordings<small>${rec} of ${withAudio.length} on this device</small></span><span class="r">Add${ICON.chev}</span></button>` : ""}
-      <a class="row" href="#/move"><span class="l">Move to another device<small>Or keep a copy in iCloud Drive</small></span><span class="r">${ICON.chev}</span></a>`;
+  // One list: the disc in use, then the others by when they were last used, then ones not begun, then finished ones.
+  const info = (m) => {
+    const p = S.prog[m.id] || { done: {} }, n = m.steps.filter((s) => p.done[s.id]).length, i = m.steps.findIndex((s) => !p.done[s.id]);
+    if (i < 0) return { n, rank: 3, line: "Finished" };
+    const s = m.steps[i], l = `${s.label || `${(m.words && m.words.step) || "Step"} ${i + 1}`} · ${s.title}`;
+    const soon = m.pace === "daily" && Object.values(p.done).includes(today()) ? ", opens tomorrow" : "";
+    return { n, rank: n ? 1 : 2, line: n ? `Next: ${l}${soon}` : `Begins with ${l}` };
+  };
+  const list = discs.map((m) => ({ m, ...info(m), cur: D && m.id === D.id }))
+    .sort((x, y) => (y.cur - x.cur) || (x.rank - y.rank) || (x.rank === 1 ? ((S.used || {})[y.m.id] || 0) - ((S.used || {})[x.m.id] || 0) : x.m.title.localeCompare(y.m.title)));
+  const rows = list.map(({ m, line, cur }) => editing
+    ? `<div class="row"><span class="l">${esc(m.title)}<small>${esc(line)}</small></span><button class="rm" data-act="remove" data-id="${esc(m.id)}">Remove</button></div>`
+    : `<a class="row" href="#/" data-act="use" data-id="${esc(m.id)}"><span class="l">${esc(m.title)}<small>${esc(line)}</small></span><span class="r${cur ? " now" : ""}">${cur ? "Playing" : ICON.chev}</span></a>`).join("");
+  let rec = "";
+  if (D && !editing) {
+    const withAudio = D.steps.filter((s) => s.audio), got = withAudio.filter(hasAudio).length;
+    if (got < withAudio.length) rec = `<button class="row" data-act="media"><span class="l">Recordings for ${esc(D.title)}<small>${got} of ${withAudio.length} on this device</small></span><span class="r">Add${ICON.chev}</span></button>`;
   }
-  const others = discs.filter((m) => !D || m.id !== D.id);
-  const list = others.length ? `<div class="sect">Also on this device</div>${others.map((m) =>
-    `<div class="row"><a class="l" style="flex:1" href="#/" data-act="use" data-id="${esc(m.id)}">${esc(m.title)}<small>${count(m)}</small></a>${editing ? rm(m) : `<span class="r">Play${ICON.chev}</span>`}</div>`).join("")}` : "";
   return `<div class="titlerow"><h2 class="page-title" style="margin:0">Discs</h2>${discs.length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
-    ${cur}${list}
+    <div style="margin-top:18px">${rows}${rec}</div>
     <button class="btn quiet" data-act="disc" style="margin-top:34px">Load a disc</button>
-    <p class="under">Also opens a place file from another device.</p>`;
+    ${D ? '<a class="textlink" href="#/move">Move my place to another device</a>' : ""}`;
 }
 
 /* ---------- player ---------- */
@@ -796,7 +815,7 @@ async function openPlayer(i) {
     const at = prog().pos[s.id] || 0;
     if (at) audio.addEventListener("loadedmetadata", () => { if (at < audio.duration - 5) audio.currentTime = at; }, { once: true });
   }
-  playing = { disc: D.id, i };
+  playing = { disc: D.id, i }; touch(D.id); save();
   if ("mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: `${s.label} · ${s.title}`, artist: D.title, album: groupLabel(s), artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
     navigator.mediaSession.setActionHandler("play", () => audio.play());
@@ -854,7 +873,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "gend" || a === "back") { e.preventDefault(); if (navDepth > 0) history.back(); else location.hash = a === "gend" ? `#/step/${i}` : b.getAttribute("href"); }
   else if (a === "cue") { cue = !cue; route(true); }
   else if (a === "open") { const u = b.dataset.url; if (u) window.open(u, "_blank"); }
-  else if (a === "use") { e.preventDefault(); S.current = b.dataset.id; save(); await loadState(); if (location.hash === "#/") route(); else location.hash = "#/"; }
+  else if (a === "use") { e.preventDefault(); S.current = b.dataset.id; touch(b.dataset.id); save(); await loadState(); if (location.hash === "#/") route(); else location.hash = "#/"; }
   else if (a === "remove") {
     if (removeArm !== b.dataset.id) { removeArm = b.dataset.id; b.textContent = "Remove?"; setTimeout(() => { if (removeArm === b.dataset.id) { removeArm = null; b.textContent = "Remove"; } }, 3000); }
     else { removeArm = null; await removeDisc(b.dataset.id); }
@@ -908,7 +927,7 @@ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform 
 if (ios && !standalone && !S.noInstall) $("#install").classList.remove("hidden");
 if ("serviceWorker" in navigator && isSecureContext) {
   const hadSW = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register("sw.js").then((reg) => document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); }));
+  navigator.serviceWorker.register("sw.js").then((reg) => document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); })).catch(() => {});   // no service worker (a file:// copy, private mode): Verger still works, just not offline
   // a new build took over: reload when nothing is playing, so the phone never runs yesterday's player
   let fresh = false;
   const reloadWhenIdle = () => { if (!hadSW || fresh) return; if (!audio.paused || !P.classList.contains("hidden")) { setTimeout(reloadWhenIdle, 5000); return; } fresh = true; location.reload(); };
