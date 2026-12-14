@@ -120,6 +120,9 @@ body.wflash::after{content:"";position:fixed;inset:0;background:var(--accent);op
 .wall summary::-webkit-details-marker{display:none}.wall summary::after{content:"Show";margin-left:auto}.wall[open] summary::after{content:"Hide"}
 .sticky{position:sticky;bottom:calc(var(--bot) + 76px);padding-top:16px;background:linear-gradient(to bottom,transparent,var(--bg) 30%)}
 body:has(#install:not(.hidden)) .sticky{bottom:calc(var(--bot) + 150px)}
+.wsticky{bottom:calc(var(--bot) + 57px);padding-bottom:18px;background:linear-gradient(to bottom,transparent,var(--bg) 16px)}
+body:has(#install:not(.hidden)) .wsticky{bottom:calc(var(--bot) + 131px)}
+.wskip{margin-top:6px}
 .blocks h3{font:600 13px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin:38px 0 12px}
 .blocks h4{font:400 20px/1.2 var(--serif);margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .blocks h4 span{font:400 14px var(--sans);color:var(--ink3);text-align:right}
@@ -767,7 +770,7 @@ function vWork(i, s, pn) {
       ${m.note ? `<p class="wnote">${inline(m.note)}</p>` : ""}
       ${nx ? `<div class="wup"><div class="eyebrow">Next</div><div class="wupname">${esc(nx.name)}</div>${wSum(nx) ? `<p>${inline(wSum(nx))}</p>` : ""}</div>` : ""}
       <button class="wbell" data-act="wbell">${S.bell === "silent" ? "Bell rings on silent too · it stops music" : "Bell plays over music · silent mode mutes it"}<span>Change</span></button>`;
-    btn = left > 0 ? `<button class="textlink" style="margin-top:0" data-act="wskip">${rest ? "Skip rest" : "Done early"}</button>` : go();
+    if (left > 0) mid = mid.replace('<button class="wbell"', `<button class="textlink wskip" data-act="wskip">${rest ? "Skip rest" : "Done early"}</button><button class="wbell"`); else btn = go();
   } else {
     mid = `<div class="eyebrow wtop">${esc(m.set || "")}</div><h1 class="big wname">${esc(m.name)}</h1>
       ${m.figs ? figs(m.figs) + (m.how ? `<p class="whow">${inline(m.how)}</p>` : "") : `<p class="stepline">${inline(m.line || "")}</p>`}`;
@@ -777,7 +780,7 @@ function vWork(i, s, pn) {
   const list = (pn.blocks || []).length ? `<details class="wall"><summary>The whole workout</summary><div class="blocks">${blocks(pn.blocks)}</div></details>` : "";
   return `${head}${mid}${m.note && !m.seconds ? `<p class="wnote">${inline(m.note)}</p>` : ""}${after}
     ${page ? `<div class="blocks">${blocks(page.blocks)}</div>` : ""}${list}
-    <div class="sticky">${btn}</div>`;
+    ${btn ? `<div class="sticky wsticky">${btn}</div>` : ""}`;
 }
 function wGo(k) {
   const c = wCur(); if (!c) return;

@@ -121,6 +121,13 @@ const seen = {}, failed = [];
   await page.reload(); await go("#/"); await page.waitForSelector(".also"); await shot("30-today-also");
   await page.click('.also [data-act="use"]'); await page.waitForFunction(() => /A Week of Lifting/.test(document.querySelector(".switch")?.textContent || "")); await shot("31-today-also-opened");
 
+  // ---------- A workout mid-set: a set, a rest, and a rest with the whole workout open, scrolled to its end ----------
+  await page.evaluate(() => { const k = "verger.v1", st = JSON.parse(localStorage.getItem(k)); st.prog["fixture-workout"] = { done: {} }; localStorage.setItem(k, JSON.stringify(st)); });
+  await page.reload(); await go("#/"); await page.waitForSelector('a.pill:has-text("Start")'); await page.click('a.pill:has-text("Start")');
+  await page.waitForSelector(".wname"); await shot("32-workout-set");
+  await page.click('[data-act="wnext"]'); await page.waitForSelector(".wring"); await shot("33-workout-rest");
+  await page.click(".wall summary"); await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await shot("34-workout-rest-list-open");
+
   await browser.close();
   if (errors.length) failed.push("page errors: " + errors.join(" | "));
   if (APPROVE) { fs.writeFileSync(path.join(DIR, "words.json"), JSON.stringify(seen, null, 1) + "\n"); console.log(`Approved ${Object.keys(seen).length} screens.`); return; }
