@@ -1,0 +1,89 @@
+// Real Chrome run of a workout cartridge (fixtures.js `workout`): Start, sets, timed rests on tap and on auto,
+// a page shown during a rest, carrying on after leaving, and finishing onto Afterwards with the pages kept under the day.
+//   python3 -m http.server 8767 --bind 127.0.0.1      (from the repo root)
+//   node test/workout.test.js [screenshot folder]
+const { chromium } = require(process.env.PLAYWRIGHT || "/opt/node-tools/node_modules/playwright-core");
+const EXE = process.env.CHROME || "/tmp/cft/x/chrome-headless-shell-linux64/chrome-headless-shell";
+const URL0 = process.env.URL || "http://127.0.0.1:8767/";
+const fs = require("fs"), path = require("path"), os = require("os");
+const F = require("./fixtures");
+const SHOTS = process.argv[2];
+const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") + m); if (!c) process.exitCode = 1; };
+
+(async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "workout-"));
+  const zipPath = path.join(tmp, "A Week of Lifting.verger.zip"); fs.writeFileSync(zipPath, F.workoutZip());
+  const bad = JSON.parse(JSON.stringify(F.workout)); bad.steps[0].panels[0].guided.moves[1].page = "nowhere";
+  const badPath = path.join(tmp, "Broken.verger.zip"); fs.writeFileSync(badPath, F.zip({ "verger.json": JSON.stringify(bad) }));
+
+  const browser = await chromium.launch({ executablePath: EXE, args: ["--autoplay-policy=no-user-gesture-required"] });
+  const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA });
+  const page = await ctx.newPage();
+  const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
+  const shot = (n) => SHOTS && page.screenshot({ path: `${SHOTS}/${n}.png` });
+  const text = () => page.evaluate(() => document.querySelector("#app").innerText);
+  const until = (re) => page.waitForFunction(([s, f]) => new RegExp(s, f).test(document.querySelector("#app").innerText), [re.source, re.flags], { timeout: 8000 });
+  const toast = async (re) => { await page.waitForFunction((s) => new RegExp(s).test(document.querySelector("#toast").textContent), re.source); return page.textContent("#toast"); };
+
+  await page.goto(URL0); await page.waitForSelector(".wordmark");
+  await page.setInputFiles("#pickDisc", badPath);
+  ok(/shows a page that isn't there/.test(await toast(/page|loaded/)), "a move naming a missing page is turned away plainly");
+  await page.evaluate(() => { document.querySelector("#toast").textContent = ""; });
+  await page.setInputFiles("#pickDisc", zipPath); await toast(/loaded/);
+  await page.waitForSelector("h1.big");
+  let t = await text();
+  ok(/Squat and plank/.test(t) && await page.isVisible('a.pill:has-text("Start")'), "Today: the day's one action is Start");
+  ok(!/Squat cues|Workout/.test(t) && /Afterwards/.test(t), "before the workout: its pages stay hidden, Afterwards shows");
+  await shot("w1-today");
+
+  await page.click('a.pill:has-text("Start")'); await page.waitForSelector(".stepname");
+  t = await text();
+  ok(/1 of 6/.test(t) && /SQUAT/i.test(await page.textContent(".stepname")) && /Set 1 of 2/.test(t) && /Brace before/.test(t), "first move: Squat, set 1, its note, 1 of 6");
+  ok((await page.textContent(".sticky .btn")).trim() === "Rest 0:03", "the button names the rest and its time");
+  await shot("w2-set");
+
+  await page.click('[data-act="wnext"]'); await page.waitForSelector(".wring");
+  t = await text();
+  ok(/Next: Squat · Set 2 of 2/.test(t) && /Feet shoulder width/.test(t) && await page.isVisible('[data-act="wskip"]'), "rest: ring, what's next, the page, Skip rest");
+  ok(await page.evaluate(() => { const a = document.querySelector("#audio"); return a.src.startsWith("blob:") && !a.paused; }), "rest: the timing sound plays (keeps time with the screen off)");
+  await shot("w3-rest");
+  await page.waitForSelector('[data-act="wnext"]', { timeout: 6000 });
+  ok(/2 of 6/.test(await text()) && (await page.textContent(".sticky .btn")).trim() === "Squat", "tap: when the rest runs out it waits, and the button is the next move");
+  await shot("w4-rest-over");
+
+  await page.click('[data-act="wnext"]'); await until(/3 of 6/);
+  await page.click('a.back'); await page.waitForSelector("h1.big");
+  ok(await page.isVisible('a.pill:has-text("Carry on")'), "leaving mid-workout: the day says Carry on");
+  await page.click('a.pill:has-text("Carry on")'); await until(/3 of 6/);
+  ok(/Set 2 of 2/.test(await text()), "carrying on opens the same move");
+
+  await page.click('[data-act="wnext"]'); await page.waitForSelector(".wring");
+  await until(/5 of 6/);
+  ok(/PLANK/i.test(await page.textContent(".stepname")), "auto: the rest moves on to the plank by itself");
+  await until(/6 of 6/);
+  ok(/Stretch/i.test(await page.textContent(".stepname")) && (await page.textContent(".sticky .btn")).trim() === "Finish", "auto: the timed plank moves on; the last move's button finishes");
+
+  await page.click('[data-act="wend"]'); await until(/How did the second set feel/);
+  ok(/#\/p\/0\/after$/.test(await page.evaluate(() => location.hash)), "finishing opens Afterwards");
+  ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("verger.v1")); return !!s.prog["fixture-workout"].done["w-01"] && !s.prog["fixture-workout"].w; }), "finishing marks the day done and forgets the place in the workout");
+  ok(await page.evaluate(() => { const a = document.querySelector("#audio"); return a.paused; }), "leaving the workout stops the timing sound");
+  await page.goto(URL0 + "#/step/0"); await page.waitForSelector("h1.big");
+  t = await text();
+  ok(/Workout/.test(t) && /Squat cues/.test(t) && !(await page.$('a.pill:has-text("Start")')), "afterwards: the workout and its pages stay under the day");
+  await shot("w5-day-done");
+  await page.click('a.row:has-text("Squat cues")'); await until(/Knees over toes/);
+  ok(true, "a rest's page opens from the day");
+
+  // skipping a rest
+  await page.goto(URL0 + "#/p/0/lift"); await page.waitForSelector(".stepname");
+  await page.click('[data-act="wnext"]'); await page.waitForSelector('[data-act="wskip"]');
+  await page.click('[data-act="wskip"]'); await until(/3 of 6/);
+  ok(await page.evaluate(() => document.querySelector("#audio").paused), "Skip rest goes straight on and stops the sound");
+  ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("verger.v1")); return s.prog["fixture-workout"].done["w-01"] !== undefined; }), "doing a finished workout again keeps it done");
+
+  ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
+  await browser.close();
+  console.log(results.join("\n"));
+  console.log(`${results.filter((r) => r.startsWith("PASS")).length} of ${results.length} passed`);
+})().catch((e) => { console.error(e); console.log(results.join("\n")); process.exit(1); });

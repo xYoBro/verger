@@ -85,6 +85,16 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .stepline{font:400 20px/1.4 var(--serif);margin:10px 0 0;min-height:56px}
 .guided{margin-top:26px;transition:opacity .6s}
 .guided.dim{opacity:.35}
+/* Workouts: a timed move counts down on a ring of its own */
+.wcount{color:var(--ink3);font-size:14px;margin:22px 0 0;font-variant-numeric:tabular-nums}
+.wring{position:relative;width:min(56vw,220px);aspect-ratio:1;margin:22px auto 6px}
+.wring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.wring circle{fill:none;stroke-width:2.5}
+.wring .trk{stroke:var(--line)}
+.wring .bar{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.wring b{position:absolute;inset:0;display:grid;place-items:center;font:400 46px/1 var(--serif);font-variant-numeric:tabular-nums}
+.wnext{color:var(--ink2);font-size:16px;line-height:1.4;text-align:center;margin:8px 0 0}
+.wnote{color:var(--ink3);font-size:15px;line-height:1.45;margin:10px 0 0}
 .sticky{position:sticky;bottom:calc(var(--bot) + 76px);padding-top:16px;background:linear-gradient(to bottom,transparent,var(--bg) 30%)}
 .blocks h3{font:600 13px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin:38px 0 12px}
 .blocks h4{font:400 20px/1.2 var(--serif);margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -343,6 +353,15 @@ function checkManifest(m) {
   for (const t of m.tracks) { if (!t.id || !t.src || tids.has(t.id)) throw new Error("A track needs its own id and a file: " + (t.id || "?")); tids.add(t.id); }
   const known = (list, who) => { for (const id of list || []) if (!tids.has(id)) throw new Error(`${who} plays a track that isn't there: ${id}`); };
   for (const s of m.steps) known(s.tracks, s.id);
+  for (const s of m.steps) for (const pn of s.panels || []) { // guided moves: [name, line] or { name, line, note, seconds, page, advance }
+    if (pn.start && !(pn.guided && Array.isArray(pn.guided.moves) && pn.guided.moves.length)) throw new Error(`${s.id}: a start panel needs guided moves`);
+    for (const mv of (pn.guided && pn.guided.moves) || []) {
+      if (Array.isArray(mv)) continue;
+      if (!mv || !mv.name) throw new Error(`${s.id}: every move needs a name`);
+      if (mv.seconds != null && !(mv.seconds > 0)) throw new Error(`${s.id}: ${mv.name} has a time that isn't a number of seconds`);
+      if (mv.page && !(s.panels || []).some((x) => x.id === mv.page)) throw new Error(`${s.id}: ${mv.name} shows a page that isn't there: ${mv.page}`);
+    }
+  }
   if (m.collection) {
     m.collection = Object.assign({ word: "Collection", title: "", unit: "track", units: "tracks", sections: [] }, m.collection);
     const iids = new Set();
@@ -522,6 +541,11 @@ const lenLabel = (s) => {
 const cprog = (id = D.id) => { const p = (S.prog[id] = S.prog[id] || { done: {}, pos: {} }); return (p.c = p.c || { at: {}, heard: {}, last: null }); };
 const itemOf = (id) => { for (const sec of (D.collection || { sections: [] }).sections) for (const it of sec.items || []) if (it.id === id) return it; return null; };
 const afterPanel = (s) => (s.panels || []).find((p) => p.after);
+// Workouts: a panel with start: true is the step's main action, walked through move by move (see FORMAT.md).
+const moveOf = (m) => (Array.isArray(m) ? { name: m[0], line: m[1] } : m);
+const isWork = (pn) => !!(pn && pn.guided && (pn.start || pn.guided.moves.some((m) => !Array.isArray(m))));
+const startPanel = (s) => (s.panels || []).find((p) => p.start && p.guided);
+const pageIds = (s) => { const w = startPanel(s); return w ? w.guided.moves.map(moveOf).map((m) => m.page).filter(Boolean) : []; };
 const target = (to) => { // "library:id" or "step:id"
   const [k, v] = String(to || "").split(":");
   if (k === "library") return `#/lib/${encodeURIComponent(v)}`;
@@ -582,8 +606,10 @@ function stepCard(i, opts = {}) {
   else if (hasAudio(s)) action = `<button class="go" data-act="play" data-i="${i}" aria-label="Play ${esc(s.label)}">${ICON.play}</button><span class="len">${esc(lenLabel(s))}${p.pos[s.id] ? " · resume" : ""}</span>`;
   else if (wantsAudio(s)) action = `<button class="pill" data-act="media">${s.tracks && s.tracks.length > 1 ? "Add recordings" : "Add recording"}</button>`;
   else if (p.done[s.id]) action = "";
+  else if (startPanel(s)) { const sp = startPanel(s), w = p.w; action = `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(sp.id)}">${w && w.key === s.id + "/" + sp.id && w.day === today() && w.k > 0 ? "Carry on" : "Start"}</a>`; }
   else action = afterPanel(s) ? `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(afterPanel(s).id)}">Done</a>` : `<button class="pill" data-act="done" data-i="${i}">Done</button>`;
-  const rows = wait ? [] : (s.panels || []).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
+  const hide = p.done[s.id] || !startPanel(s) ? [] : [startPanel(s).id, ...pageIds(s)];
+  const rows = wait ? [] : (s.panels || []).filter((pn) => !hide.includes(pn.id)).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
   if (!wait) for (const l of s.links || []) rows.push(`<a class="row" href="${target(l.to)}"><span class="l">${esc(l.text)}</span><span class="r">${ICON.chev}</span></a>`);
   return `
     ${trail(i)}
@@ -647,6 +673,7 @@ function vPanel(i, pid) {
   const s = D.steps[i], pn = (s.panels || []).find((x) => x.id === pid);
   if (!pn || waitDays(i) > 0) return vStep(i);
   const head = `<a class="back" href="#/step/${i}" data-act="back">${ICON.back}${esc(s.label)}</a><div class="eyebrow" style="margin-top:3vh">${esc(pn.title)}</div>`;
+  if (isWork(pn)) return vWork(i, s, pn, head);
   if (pn.guided) {
     const mv = pn.guided.moves, k = Math.min(guidedStep, mv.length - 1), last = k === mv.length - 1;
     return `${head}<h2 class="page-title">${esc(pn.heading || s.title)}</h2>
@@ -659,6 +686,110 @@ function vPanel(i, pid) {
   return `${head}<h2 class="page-title">${esc(pn.heading || s.title)}</h2><div class="blocks">${blocks(pn.blocks)}</div>${doneBtn}`;
 }
 // Days are drawn one stage per screen: groups in order, loose steps joining the stage after them.
+/* ---------- workouts ---------- */
+// The place in a workout is kept per day (prog().w), so leaving and coming back the same day carries on where it was.
+let WC = null, wTick = null, wLock = null, restURL = null;
+function wState(s, pn) {
+  const p = prog(), key = s.id + "/" + pn.id;
+  if (!p.w || p.w.key !== key || p.w.day !== today()) { p.w = { key, day: today(), k: 0, until: 0 }; save(); }
+  return p.w;
+}
+function wCur() {
+  if (!WC || !D) return null;
+  const s = D.steps[WC.i], pn = s && (s.panels || []).find((x) => x.id === WC.pid);
+  return pn ? { i: WC.i, s, pn, mv: pn.guided.moves.map(moveOf), w: wState(s, pn) } : null;
+}
+const wLabel = (m) => m.name + (m.seconds ? " " + mmss(m.seconds) : "");
+const wAdvance = (pn, m) => m.advance || pn.guided.advance || "tap";
+function vWork(i, s, pn, head) {
+  WC = { i, pid: pn.id };
+  const mv = pn.guided.moves.map(moveOf), w = wState(s, pn), k = Math.min(w.k, mv.length - 1), m = mv[k], nx = mv[k + 1];
+  if (m.seconds && !w.until) { w.until = Date.now() + m.seconds * 1000; save(); }
+  const end = `<button class="btn" style="margin-top:0" data-act="wend">${esc(pn.guided.end || "Done")}</button>`;
+  const go = nx ? `<button class="btn" style="margin-top:0" data-act="wnext">${esc(wLabel(nx))}</button>` : end;
+  const page = m.page && (s.panels || []).find((x) => x.id === m.page);
+  let mid, btn;
+  if (m.seconds) {
+    const left = Math.max(0, (w.until - Date.now()) / 1000);
+    mid = `${m.line ? `<p class="wnext">${inline(m.line)}</p>` : ""}
+      <div class="wring" data-s="${m.seconds}"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="${(295.3 * (1 - left / m.seconds)).toFixed(1)}"/></svg><b>${mmss(Math.ceil(left))}</b></div>
+      ${nx ? `<p class="wnext">Next: ${esc(nx.name)}${nx.line ? " · " + inline(nx.line) : ""}</p>` : ""}`;
+    btn = left > 0 ? `<button class="textlink" style="margin-top:0" data-act="wskip">Skip ${esc(m.name.toLowerCase())}</button>` : go;
+  } else {
+    mid = `<p class="stepline">${inline(m.line || "")}</p>`;
+    btn = go;
+  }
+  return `${head}<h2 class="page-title">${esc(pn.heading || s.title)}</h2>
+    <p class="wcount">${k + 1} of ${mv.length}</p><div class="pbar" style="margin:8px 0 26px"><i style="width:${((100 * k) / mv.length).toFixed(1)}%"></i></div>
+    <div class="stepname">${esc(m.name)}</div>${mid}${m.note ? `<p class="wnote">${inline(m.note)}</p>` : ""}
+    <div class="blocks">${blocks(page ? page.blocks : pn.blocks)}</div>
+    <div class="sticky">${btn}</div>`;
+}
+function wGo(k) {
+  const c = wCur(); if (!c) return;
+  const m = c.mv[k]; c.w.k = k; c.w.until = m.seconds ? Date.now() + m.seconds * 1000 : 0; save();
+  if (m.seconds) restSound(m.seconds, m.name, c.s);
+  route(true); window.scrollTo(0, 0);
+}
+function wFinish() {
+  const c = wCur(); if (!c) return;
+  delete prog().w;
+  if (c.pn.start && !prog().done[c.s.id]) markDone(c.s); else save();
+  const ap = c.pn.start && afterPanel(c.s);
+  location.hash = ap ? `#/p/${c.i}/${encodeURIComponent(ap.id)}` : c.pn.start ? "#/" : `#/step/${c.i}`;
+}
+// A timed move ran out: on "auto" the next move follows by itself, on "tap" its button shows.
+function wOver() {
+  const c = wCur(); if (!c) return;
+  const m = c.mv[c.w.k];
+  if (isRest() && !audio.paused) { route(true); return; }   // the bell is still ringing: move on when it ends
+  if (wAdvance(c.pn, m) !== "auto") { route(true); return; }
+  if (c.w.k < c.mv.length - 1) wGo(c.w.k + 1); else wFinish();
+}
+function wStep() {
+  const el = app.querySelector(".wring"), c = wCur();
+  if (!el || !c) { wTicker(false); return; }
+  const left = (c.w.until - Date.now()) / 1000, sec = Number(el.dataset.s);
+  if (left <= 0) { wTicker(false); wOver(); return; }
+  el.querySelector("b").textContent = mmss(Math.ceil(left));
+  el.querySelector(".bar").style.strokeDashoffset = String(295.3 * (1 - left / sec));
+}
+function wTicker(on) { clearInterval(wTick); wTick = on ? setInterval(wStep, 250) : null; }
+async function wakeOn() {
+  try { if (!wLock && navigator.wakeLock && !document.hidden) { wLock = await navigator.wakeLock.request("screen"); wLock.addEventListener("release", () => { wLock = null; }); } } catch (e) {}
+}
+function wakeOff() { if (wLock) { wLock.release().catch(() => {}); wLock = null; } }
+// The rest is a sound file made on the phone: quiet for the rest, then a soft bell. Played on the same audio
+// element as recordings, so it keeps time with the screen off; "ambient" lets it ring over music from another app.
+function restWav(sec) {
+  const rate = 12000, quiet = Math.round(sec * rate), ring = Math.round(1.8 * rate), n = quiet + ring;
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, t) => { for (let j = 0; j < t.length; j++) v.setUint8(o + j, t.charCodeAt(j)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+  for (let j = 0; j < ring; j++) {
+    const t = j / rate, env = Math.min(1, t / 0.008) * Math.exp(-t / 0.42);
+    const x = 0.5 * Math.sin(2 * Math.PI * 660 * t) + 0.22 * Math.sin(2 * Math.PI * 1320 * t) + 0.1 * Math.sin(2 * Math.PI * 1985 * t);
+    v.setInt16(44 + (quiet + j) * 2, Math.round(x * env * 0.5 * 32767), true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+const isRest = () => !!restURL && audio.src === restURL;
+function restSound(sec, name, s) {
+  playing = null; curId = null; if (curURL) { URL.revokeObjectURL(curURL); curURL = null; }
+  audio.pause(); if (restURL) URL.revokeObjectURL(restURL);
+  restURL = URL.createObjectURL(restWav(sec));
+  try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) {}
+  audio.src = restURL; audio.play().catch(() => {});
+  if ("mediaSession" in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({ title: `${s.label || s.title} · ${name}`, artist: D.title, artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] }); } catch (e) {}
+}
+function restStop() {
+  if (!restURL) return;
+  if (isRest()) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
+  URL.revokeObjectURL(restURL); restURL = null;
+  try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch (e) {}
+}
 const stageIdx = (i) => Math.max(0, stagesOf().findIndex((pn) => pn.steps.includes(D.steps[i])));
 function stagesOf() {
   const P = [];
@@ -1006,6 +1137,7 @@ audio.addEventListener("loadedmetadata", () => {
   paint();
 });
 audio.addEventListener("ended", async () => {
+  if (isRest()) { if (app.querySelector(".wring")) wStep(); else { const c = wCur(); if (c && wAdvance(c.pn, c.mv[c.w.k]) === "auto" && c.w.until && c.w.until <= Date.now()) wOver(); } return; }
   const q = playing;
   if (!q || q.disc !== (D && D.id)) return;
   if (q.list[q.k].id) heard(q.list[q.k]);
@@ -1040,6 +1172,9 @@ document.addEventListener("click", async (e) => {
   else if (a === "stage") { const box = app.querySelector(".stages"); box.scrollTo({ left: Number(b.dataset.to) * box.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   else if (a === "done") { if (waitDays(i) > 0) return; markDone(D.steps[i]); location.hash = "#/"; }
   else if (a === "gnext") { guidedStep++; route(true); }
+  else if (a === "wnext") { const c = wCur(); if (c) wGo(Math.min(c.w.k + 1, c.mv.length - 1)); }
+  else if (a === "wskip") { const c = wCur(); if (!c) return; restStop(); if (c.w.k < c.mv.length - 1) wGo(c.w.k + 1); else { c.w.until = Date.now(); save(); route(true); } }
+  else if (a === "wend") wFinish();
   else if (a === "gend" || a === "back") { e.preventDefault(); if (navDepth > 0) history.back(); else location.hash = a === "gend" ? `#/step/${i}` : b.getAttribute("href"); }
   else if (a === "cue") { cue = !cue; route(true); }
   else if (a === "open") { const u = b.dataset.url; if (u) window.open(u, "_blank"); }
@@ -1070,6 +1205,7 @@ function route(keep) {
   if (h !== lastHash) { guidedStep = 0; cue = false; if (view !== "shelf") editing = false; if (view === "steps") stageView = a1 ? Number(a1) || 0 : null; }
   let html, tab = "";
   const i = Number(a1);
+  WC = null; // set again by vWork when this view is a workout
   if (!D) html = view === "shelf" && discs.length ? vShelf() : vWelcome();
   else if (!view) { html = vToday(); tab = "today"; }
   else if (view === "step" && D.steps[i]) { html = vStep(i); tab = "steps"; }
@@ -1084,6 +1220,7 @@ function route(keep) {
   else { html = vToday(); tab = "today"; }
   while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
   app.innerHTML = html;
+  if (WC) { wakeOn(); wTicker(!!app.querySelector(".wring")); } else { wTicker(false); wakeOff(); restStop(); }
   if (D) hydrate(app);
   tabs(tab);
   if (!keep || h !== lastHash) {

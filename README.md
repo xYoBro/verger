@@ -81,6 +81,9 @@ If anything on those screens changes, even by a pixel or a word, it fails, puts 
 owner approves a new look, with `node test/look.test.js --approve`; a change that adds a new kind of
 cartridge must leave every one of these screens exactly as it was.
 
+`node test/workout.test.js` walks through a workout cartridge (sets, timed rests on tap and on auto, a page
+during a rest, carrying on, finishing).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

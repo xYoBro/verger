@@ -78,10 +78,32 @@ const plan = {
   end: { title: "The whole plan is read.", text: "Every day is still here." },
 };
 
+// A workout: one step whose main action is a walk-through of sets and timed rests, with a page shown in a rest.
+const workout = {
+  verger: 1, id: "fixture-workout", title: "A Week of Lifting", subtitle: "Three days a week", author: "Test",
+  words: { step: "Day", steps: "Days", group: "Week" },
+  groups: [{ id: "wk1", title: "Getting started" }],
+  steps: [
+    { id: "w-01", label: "Day 1", title: "Squat and plank", group: "wk1", aim: "Two sets, then a short hold.",
+      panels: [
+        { id: "lift", title: "Workout", start: true, guided: { advance: "tap", end: "Finish", moves: [
+          { name: "Squat", line: "Set 1 of 2 · 8 reps · 135 lb", note: "Brace before you go down." },
+          { name: "Rest", seconds: 3, page: "cues" },
+          { name: "Squat", line: "Set 2 of 2 · 8 reps · 135 lb" },
+          { name: "Rest", seconds: 2, advance: "auto" },
+          { name: "Plank", line: "Hold", seconds: 2, advance: "auto" },
+          { name: "Stretch", line: "Hips and hamstrings, as long as you like." }] },
+          blocks: [{ t: "p", text: "Today's lifts." }] },
+        { id: "cues", title: "Squat cues", blocks: [{ t: "h", text: "Squat cues" }, { t: "p", text: "Feet shoulder width. Knees over toes." }] },
+        { id: "after", title: "Afterwards", after: true, blocks: [{ t: "questions", items: ["How did the second set feel?"] }] }] },
+    { id: "w-02", label: "Day 2", title: "Rest day", group: "wk1", blocks: [{ t: "p", text: "Walk if you like." }] },
+  ],
+};
+
 function build(m, seconds) {
   const files = { "verger.json": JSON.stringify(m) };
   for (const s of m.steps) if (s.audio) files[s.audio] = wav(seconds[s.id] || 8);
   for (const t of m.tracks || []) files[t.src] = wav(t.seconds);
   return zip(files);
 }
-module.exports = { wav, zip, course, plan, courseZip: () => build(course, {}), planZip: () => build(plan, {}) };
+module.exports = { wav, zip, course, plan, workout, courseZip: () => build(course, {}), planZip: () => build(plan, {}), workoutZip: () => build(workout, {}) };

@@ -115,6 +115,47 @@ Days; on a daily cartridge, one not open yet only says when it opens.
   one line, with a button to the next. `dimLast` fades the content on the last
   move (for a "rest" or "be quiet" move). `end` labels the final button.
 
+### Workouts and other timed walk-throughs
+
+A panel with `start: true` is the step's main action instead of **Done**: the
+step shows **Start** (or **Carry on** if it was left part way that day), the
+walk-through runs, and its last button marks the step done and opens the `after`
+panel if there is one. Use it for a step that has no recording.
+
+A move can be an object instead of `[name, line]`:
+
+```json
+"guided": {
+  "advance": "tap",
+  "end": "Finish",
+  "moves": [
+    { "name": "Squat", "line": "Set 1 of 3 · 8 reps · 135 lb", "note": "Brace before you go down." },
+    { "name": "Rest", "seconds": 90, "page": "squat-cues" },
+    { "name": "Plank", "line": "Hold", "seconds": 60, "advance": "auto" }
+  ]
+}
+```
+
+| Field | | |
+|---|---|---|
+| `name` | required | Shown in capitals over the move, and on the button that leads to it. |
+| `line` | | The one line under the name: sets, reps, weight. |
+| `note` | | A small line under that. |
+| `seconds` | | Makes the move a countdown on a ring, with what comes next under it and a quiet **Skip**. A soft bell rings when it runs out. The button that leads to it shows the time ("Rest 1:30"). |
+| `page` | | The `id` of another panel on the same step. Its blocks show under the move instead of this panel's own. Until the step is done, the panels named this way, and the start panel, are left off the step's rows; afterwards they all stay under the day. |
+| `advance` | | What happens when a countdown runs out: `tap` (default) shows the button to the next move; `auto` goes on by itself. Set it on `guided` for the whole panel, or on a move. |
+
+A walk-through with object moves shows "3 of 24" and a thin bar instead of a
+mark per move, so it can be long. The place in it is kept for the day, so leaving
+and coming back carries on at the same move. While it is open the screen is kept
+on where the phone allows. The countdown is a sound file made on the phone (quiet,
+then the bell), so it keeps time with the screen off, and it is set to mix with
+music playing in another app.
+
+Older Verger builds still open a workout cartridge: they show its panels as rows
+and the day's **Done** button, but the walk-through itself needs a build that
+knows `start`.
+
 ## Tracks
 
 When one recording serves more than one place (a chapter heard on a day of the
