@@ -116,6 +116,11 @@ const seen = {}, failed = [];
   await go("#/shelf"); await page.waitForSelector('[data-act="finished"]'); await shot("28-cartridges-shelves");
   await page.click('[data-act="finished"]'); await page.waitForTimeout(80); await shot("29-cartridges-finished");
 
+  // ---------- Also today: another begun cartridge with a step open today shows one quiet line under Today ----------
+  await page.evaluate(() => { const k = "verger.v1", st = JSON.parse(localStorage.getItem(k)); st.prog["fixture-workout"] = { done: { "w-01": "2026-12-01" } }; localStorage.setItem(k, JSON.stringify(st)); });
+  await page.reload(); await go("#/"); await page.waitForSelector(".also"); await shot("30-today-also");
+  await page.click('.also [data-act="use"]'); await page.waitForFunction(() => /A Week of Lifting/.test(document.querySelector(".switch")?.textContent || "")); await shot("31-today-also-opened");
+
   await browser.close();
   if (errors.length) failed.push("page errors: " + errors.join(" | "));
   if (APPROVE) { fs.writeFileSync(path.join(DIR, "words.json"), JSON.stringify(seen, null, 1) + "\n"); console.log(`Approved ${Object.keys(seen).length} screens.`); return; }

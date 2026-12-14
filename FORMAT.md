@@ -50,7 +50,7 @@ Zip rules:
 | `tracks` | | Recordings that steps play in a row, or that a collection lays out. See Tracks. |
 | `collection` | | A free shelf of tracks beside the sequence (books of the Bible, chapters of a book). See Collections. |
 | `end` | | What Today shows once every step is done. |
-| `shelf` | | A word for the kind of cartridge, like `Faith`, `Training` or `Family`. Once a phone holds cartridges on two or more shelves, Cartridges shows the ones begun on top, the rest under their shelf's name (`Other` for none), and finished ones folded into one row. With one shelf or none, it stays one list. |
+| `shelf` | | A word for the kind of cartridge, one of `Faith`, `Training`, `Family` or `Stories` (see Shelf names). Once a phone holds cartridges on two or more shelves, Cartridges shows the ones begun on top, the rest under their shelf's name (`Other` for none), and finished ones folded into one row. With one shelf or none, it stays one list. |
 
 ## Steps
 
@@ -295,3 +295,18 @@ Tap a row to switch to that cartridge. Below the list: recordings still missing 
 the cartridge in use, **Load a cartridge**, and moving your place. Edit removes a cartridge.
 When more than one cartridge is on the device, Today shows the cartridge's title as a
 link to Cartridges.
+
+## Shelf names
+
+Every cartridge on a phone sits on one of four shelves. Use these words exactly, so one shelf never splits in two
+("Faith" on one cartridge and "Catholic" on the next would make two shelves):
+
+| Shelf | For |
+|---|---|
+| `Faith` | Prayer, Scripture, courses and readings on the faith |
+| `Training` | Workouts and other practice of the body |
+| `Family` | Home life, game nights, recordings of and for the family |
+| `Stories` | Books and stories read aloud |
+
+Add a fifth only when none of the four fits, and write it into this list first.
+

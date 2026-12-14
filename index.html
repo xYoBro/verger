@@ -216,6 +216,8 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .welcome .btn{margin-top:56px}
 .switch{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-10px 0 6px;color:var(--ink3);font-size:15px}
 .switch svg{width:14px;height:14px}
+.also{display:flex;align-items:center;gap:4px;min-height:44px;margin-top:26px;padding-top:6px;border-top:1px solid var(--line);color:var(--ink3);font-size:15px}
+.also b{font-weight:500;color:var(--ink2)} .also svg{width:14px;height:14px;flex:none} .also .more{margin-left:auto;padding-left:12px}
 .row .r.now{color:var(--accent)}
 /* Several recordings in a row, and a free shelf of them */
 #player .nowt{color:#9C948A;font-size:15px;margin:10px 0 0;font-variant-numeric:tabular-nums}
@@ -661,18 +663,31 @@ function vWelcome() {
     ${location.protocol.startsWith("http") ? '<button class="textlink" data-act="sample">Try a sample</button>' : ""}</div>
     ${pendingNote()}`;
 }
+// Another cartridge begun on this device with a step open today (nothing done in it today, not finished): one quiet
+// line under Today, most recently used first. Nothing shows for anyone using one cartridge.
+function alsoToday() {
+  const open = discs.filter((m) => D && m.id !== D.id).map((m) => {
+    const p = S.prog[m.id] || { done: {} }, i = m.steps.findIndex((s) => !p.done[s.id]);
+    if (i < 0 || !m.steps.some((s) => p.done[s.id]) || Object.values(p.done).includes(today())) return null;
+    const s = m.steps[i];
+    return { m, label: s.label || `${(m.words && m.words.step) || "Step"} ${i + 1}`, used: (S.used || {})[m.id] || 0 };
+  }).filter(Boolean).sort((a, b) => b.used - a.used);
+  if (!open.length) return "";
+  const a = open[0], more = open.length - 1;
+  return `<div class="also"><a href="#/" data-act="use" data-id="${esc(a.m.id)}" style="display:inline-flex;align-items:center;gap:4px;min-height:44px">Also today: <b>${esc(a.m.title)}, ${esc(a.label)}</b>${ICON.chev}</a>${more ? `<a class="more" href="#/shelf">${more} more</a>` : ""}</div>`;
+}
 function vToday() {
   const n = nextIdx(), dt = doneToday();
   const sw = discs.length > 1 ? `<a class="switch" href="#/shelf">${esc(D.title)}${ICON.chev}</a>` : "";
   if (n < 0) {
     const e = D.end || {};
     return `<div class="hero">${sw || `<div class="eyebrow">${esc(D.title)}</div>`}<h1 class="big" style="margin-top:14px">${esc(e.title || "All done.")}</h1>
-      <p class="aim">${inline(e.text || `Every ${D.words.step.toLowerCase()} is still here.`)}</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a></div>`;
+      <p class="aim">${inline(e.text || `Every ${D.words.step.toLowerCase()} is still here.`)}</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a>${alsoToday()}</div>`;
   }
   const last = dt[dt.length - 1];
   const top = last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>${D.pace === "daily" && carryOf(last) ? `<div class="carry"><div class="eyebrow">Sit with this until tomorrow</div><p>${inline(carryOf(last))}</p></div>` : ""}` : "";
   const eyebrow = last ? (D.pace === "daily" ? "Tomorrow" : "Next") : null;
-  return `<div class="hero">${sw}${top}${stepCard(n, { eyebrow })}</div>`;
+  return `<div class="hero">${sw}${top}${stepCard(n, { eyebrow })}${alsoToday()}</div>`;
 }
 function vStep(i) { return `<a class="back" href="#/steps">${ICON.back}${esc(D.words.steps)}</a><div style="padding-top:4vh">${stepCard(i)}</div>`; }
 function vPanel(i, pid) {
