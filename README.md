@@ -2,6 +2,8 @@
 
 One step at a time.
 
+What Verger is for, and how it fits with the studio that makes cartridges: [VISION.md](VISION.md).
+
 Verger is a player for sequences. A sequence (a "cartridge") is one zip file: a
 30-day meditation, a 90-day course, a stack of documents to review in order.
 Load the cartridge and Verger walks you through it, one step at a time, always
