@@ -157,8 +157,13 @@ that says what it does ("Done · rest 2:00"); the panel's own list of the day fo
 away under **The whole workout**. The place in it is kept for the day, so leaving
 and coming back carries on at the same move. While it is open the screen is kept
 on where the phone allows. The countdown is a sound file made on the phone (quiet,
-then the bell), so it keeps time with the screen off, and it is set to mix with
-music playing in another app.
+then the bell), so it keeps time with the screen off. On an iPhone a web page can
+ring over music or ring on silent, not both, so a line under the ring lets the
+listener choose: **Bell plays over music** (the default; the silent switch mutes
+it) or **Bell rings on silent too** (it stops music from another app). The choice
+is kept on the phone, not in the cartridge. When the time is up the screen gives
+one soft flash, and a phone that can buzz (Android) buzzes; an iPhone can't be
+made to buzz from a web page.
 
 Older Verger builds still open a workout cartridge: they show its panels as rows
 and the day's **Done** button, but the walk-through itself needs a build that

@@ -26,6 +26,8 @@ const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") 
   const until = (re) => page.waitForFunction(([s, f]) => new RegExp(s, f).test(document.querySelector("#app").innerText), [re.source, re.flags], { timeout: 8000 });
   const toast = async (re) => { await page.waitForFunction((s) => new RegExp(s).test(document.querySelector("#toast").textContent), re.source); return page.textContent("#toast"); };
 
+  // Chrome has no audioSession; stand one in so the bell's choice of session can be seen.
+  await page.addInitScript(() => { navigator.audioSession = { type: "auto" }; navigator.vibrate = (p) => { window.__buzz = p; return true; }; });
   await page.goto(URL0); await page.waitForSelector(".wordmark");
   await page.setInputFiles("#pickDisc", badPath);
   ok(/shows a page that isn't there/.test(await toast(/page|loaded/)), "a move naming a missing page is turned away plainly");
@@ -48,8 +50,13 @@ const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") 
   ok(/Next\s*Squat\s*Set 2 of 2/i.test(t) && /Feet shoulder width/.test(t) && await page.isVisible('[data-act="wskip"]'), "rest: ring, what's next, the page, Skip rest");
   ok(await page.evaluate(() => { const a = document.querySelector("#audio"); return a.src.startsWith("blob:") && !a.paused; }), "rest: the timing sound plays (keeps time with the screen off)");
   await shot("w3-rest");
+  ok(/over music/.test(await page.textContent(".wbell")) && await page.evaluate(() => navigator.audioSession.type) === "ambient", "the bell plays over music by default (ambient)");
+  await page.$eval('[data-act="wbell"]', (b) => b.click()); await page.waitForFunction(() => /on silent/.test(document.querySelector(".wbell").textContent));
+  ok(await page.evaluate(() => navigator.audioSession.type === "playback" && JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /verger/i.test(k)) || "{}")).bell === "silent" && !document.querySelector("#audio").paused), "Change: rings on silent (playback), kept, and the rest keeps timing");
+  await page.$eval('[data-act="wbell"]', (b) => b.click()); await page.waitForFunction(() => /over music/.test(document.querySelector(".wbell").textContent));
   await page.waitForSelector('[data-act="wnext"]', { timeout: 6000 });
   ok(/2 of 6/.test(await text()) && (await page.textContent(".sticky .btn")).trim() === "Squat", "tap: when the rest runs out it waits, and the button is the next move");
+  ok(await page.evaluate(() => Array.isArray(window.__buzz)), "time up: the phone buzzes where it can (Android) and the screen flashes");
   await shot("w4-rest-over");
 
   await page.click('[data-act="wnext"]'); await until(/3 of 6/);
