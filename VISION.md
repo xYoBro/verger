@@ -1,8 +1,8 @@
 # Vision: Sacristan, Verger and cartridges
 
-One person reads aloud for the people they love. The recordings sound good, and the listener
-is ushered through them one step at a time, offline, for decades. No server, no account, no
-searching for files.
+One person makes something for the people they love, most often by reading it aloud. The
+recordings sound good, and the listener is ushered through it one step at a time, offline, for
+decades. No server, no account, no searching for files.
 
 Read this before changing any part of the suite. When a change and this page disagree, change
 one of them on purpose.
@@ -11,7 +11,7 @@ one of them on purpose.
 
 | Part | What it is | Who sees it |
 |---|---|---|
-| **Cartridge** | The content: one zip (`verger.json`, MP3s, images). A course, a book, a scripture read along a plan, family recordings, later a game. Format: Verger's `FORMAT.md`. | The listener, through Verger |
+| **Cartridge** | Any sequenced experience, in one zip: `verger.json`, plus recordings, images or documents if it has them. Audio is optional. A course, a book, a scripture read along a plan, a study, family recordings, later a game. Format: Verger's `FORMAT.md`. | The listener, through Verger |
 | **Verger** | The player. Takes any well-formed cartridge and ushers the listener: what today's step is, what it asks, where they are. A Walkman and its tapes: the player knows nothing about any one cartridge. | The listener |
 | **Sacristan** | The studio. The reader records in short parts, Finish cleans and joins them, Pack writes the cartridge. One voice, one mic, one button to finish. | The reader only |
 | **Sacristy** | The folder that holds it all: Start Here, Cartridges, Sources (each cartridge's scripts, plans and recordings), Players (Verger offline), Studio (Sacristan), MP3s for any player. It is the archive. | The reader |
@@ -46,6 +46,16 @@ one of them on purpose.
    whenever the system changes, so anyone (the reader after a break included) can pick it back up.
 7. **Old cartridges keep working.** A format change only adds. Ids never change, so places survive
    every rebuild.
+
+## Designing an experience
+
+A cartridge is content plus everything around it: the path (pace, steps, groups), each step's one
+main action (play a recording, or Done when there is none), and what surrounds the step (its aim, a
+reading, guided moves, questions afterwards, a line to carry, library pages, a shelf). The shape
+is designed before anything is recorded or written. Verger's `DESIGN.md` holds the layers, five
+patterns (daily course, reading plan, book, study, archive), the brief to answer, and a two-pass
+prompt that has an LLM propose the design and then write `verger.json`. Sacristan reads the same
+shape from each cartridge's settings, so a recorded cartridge is designed the same way.
 
 ## Not goals
 

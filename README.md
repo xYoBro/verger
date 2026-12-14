@@ -57,7 +57,8 @@ Verger is built to outlast its maker. Nothing it needs lives on a server.
 
 ## Make a cartridge
 
-See [FORMAT.md](FORMAT.md). The sample cartridge in `samples/` is built by
+Design its shape first with [DESIGN.md](DESIGN.md) (patterns, a brief, and a prompt for an LLM), then
+write it to [FORMAT.md](FORMAT.md). The sample cartridge in `samples/` is built by
 `python3 tools/make_sample.py` and is a good place to start.
 
 ## Run it locally
