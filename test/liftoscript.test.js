@@ -96,5 +96,14 @@ ok(hs.groups.length === 0 && hs.steps[0].title === "Push" && hs.steps[0].panels[
 const bad = L.parse("Squat / 3xfive / 100lb\nRow / 3x8 / heavy");
 ok(bad.warnings.length >= 2, "what wasn't understood is said: " + bad.warnings.join(" | "));
 
+{ // timed sets with a rep target, plain timers, and bodyweight (0 lb)
+  const t = L.toSteps(L.parse("# Week 1\n## Day A\nPower Pull / 1x10+ 30s|5s auto (Left), 1x10+ 30s|? (Right)\nBoxing / 2x1 0lb 240s|180s\nPull Up / 1x5 0lb 90s\n")).steps[0].panels[0].guided.moves;
+  ok(t[0].line === "Set 1 of 2 · 10+ reps in 0:30 (as many as you can) · Left", "a timed set with a rep target: " + t[0].line);
+  ok(t.find((m) => m.name === "Boxing").line === "Set 1 of 2 · 4:00", "a plain timer, with no weight for 0 lb: " + t.find((m) => m.name === "Boxing").line);
+  ok(t.find((m) => m.name === "Pull Up").line === "Set 1 of 1 · 5 reps", "bodyweight says no weight: " + t.find((m) => m.name === "Pull Up").line);
+  ok(t.every((m) => !("page" in m)), "no empty page on a rest");
+  const n = L.toSteps(L.parse("# Week 1\n## Day A\n// Rotate open. [Demo](https://example.com/v/1)\nPower Pull / 1x10\n"));
+  ok(n.steps[0].panels[0].guided.moves[0].note === "Rotate open." && n.warnings.some((w) => /Web links/.test(w)), "a web link in a note is left out, and said");
+}
 console.log(fails ? `${fails} failed` : "ALL PASS");
 process.exitCode = fails ? 1 : 0;
