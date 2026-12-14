@@ -40,6 +40,7 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   ok([...w.document.querySelectorAll("nav.tabs a")].map((a) => a.textContent).join(",") === "Today,Days,Books,Cartridges", "a Books tab sits beside Days");
   $('[data-act="play"]').click(); await wait(150);
   ok(/Genesis 1 · 1 of 2/.test($("#player .nowt").textContent), "the player names the chapter playing: " + $("#player .nowt").textContent);
+  ok(!$("#player .ring.seek") && !$("#player .knob"), "a daily step's ring can't be dragged (heard through)");
   au._t = 30; au.pause(); await wait(20);
   ok(st().prog.bib.pos.D1 === 30, "place kept in the first chapter");
   await end();
@@ -68,6 +69,26 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   ok(!st().prog.bib.pos.D2 && !st().prog.bib.done.D2, "the shelf leaves the daily path alone");
   w.location.hash = "#/c"; await wait(100);
   ok($(".contcard") && /Continue/.test($(".contcard").textContent) && /Genesis 3/.test($(".contcard").textContent), "Books opens with Continue Genesis, Genesis 3");
+  w.location.hash = "#/c/B1"; await wait(100);
+  ok(/Paused here/.test([...w.document.querySelectorAll("#app button.row")][2].textContent), "the chapter shows Paused here");
+  [...w.document.querySelectorAll("#app button.row")][2].click(); await wait(150);
+  au.dispatchEvent(new w.Event("loadedmetadata")); await wait(20);
+  ok(au.currentTime === 12, "tapping the paused chapter carries on where it stopped, not from the start: " + au.currentTime);
+  const ring = $("#player .ring");
+  ok(ring.classList.contains("seek") && !!$("#player .knob") && ring.getAttribute("role") === "slider", "on the shelf the ring can be dragged");
+  ring.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200, right: 200, bottom: 200 });
+  const pe = (type, x, y) => { const ev = new w.MouseEvent(type, { bubbles: true, clientX: x, clientY: y }); ev.pointerId = 1; ring.dispatchEvent(ev); };
+  pe("pointerdown", 200, 100); pe("pointermove", 100, 200); await wait(10);
+  ok(au.currentTime === 12 && /25:00|0:25 left/.test($("#player .left").textContent), "while dragging, the time left shows where you'll land: " + $("#player .left").textContent);
+  pe("pointerup", 100, 200); await wait(30);
+  ok(au.currentTime === 25 && st().prog.bib.c.at.B1.t === 25, "letting go moves to half way (25 of 50 s), and the place is kept: " + au.currentTime);
+  pe("pointerdown", 100, 200); pe("pointermove", 0, 100); pe("pointermove", 90, 0); pe("pointermove", 110, 0); pe("pointerup", 110, 0); await wait(30);
+  ok(au.currentTime === 49.5, "dragging past the top stops at the end instead of jumping to the start: " + au.currentTime);
+  ring.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); await wait(20);
+  ok(au.currentTime === 34.5, "the left arrow goes back 15 s: " + au.currentTime);
+  au._t = 12; au.pause();
+  $('[data-act="close"]').click(); await wait(100);
+  w.location.hash = "#/c"; await wait(100);
   $(".contcard button").click(); await wait(150);
   ok(au.currentTime === 12 || loads.length > 0, "Continue picks up the book");
   $('[data-act="skip"]').click(); await wait(150);
@@ -96,5 +117,30 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   ok(st().prog.ndc.pos.N1 === 20, "its place is plain seconds, as before");
   await end();
   ok(st().prog.ndc.done.N1 && !st().prog.ndc.pos.N1 && /#\/p\/0\/after$/.test(w.location.hash), "it ends into its Afterwards panel, done");
+  ok(!$("#player .ring.seek"), "a daily course without a shelf can't be dragged");
+  // a cartridge that says "seek": "nowhere" keeps even its shelf in order
+  const lock = Object.assign(JSON.parse(JSON.stringify(disc)), { id: "lock", title: "Locked", seek: "nowhere" });
+  await new Promise((res) => { const r = indexedDB.open("verger", 1); r.onsuccess = () => { const tx = r.result.transaction(["discs", "media"], "readwrite"); tx.objectStore("discs").put({ manifest: lock }, "lock");
+    for (const t of lock.tracks) tx.objectStore("media").put(new Blob(["ID3 fake"], { type: "audio/mpeg" }), "lock/" + t.src); tx.oncomplete = () => { r.result.close(); res(); }; }; });
+  w.location.hash = "#/shelf"; await wait(150); $('#app [data-act="use"]').click(); await wait(250); // reloads what's on this device
+  w.location.hash = "#/shelf"; await wait(150);
+  [...w.document.querySelectorAll('#app [data-act="use"]')].find((x) => x.dataset.id === "lock").click(); await wait(250);
+  w.location.hash = "#/c/B1"; await wait(150);
+  [...w.document.querySelectorAll("#app button.row")][0].click(); await wait(150);
+  ok(!$("#player").classList.contains("hidden") && !$("#player .ring.seek") && !$('[data-act="skip"]'), "seek nowhere: no dragging and no Next, even on the shelf");
+  // "anywhere": a day of two chapters (60 + 40 s) can be dragged across both
+  const any = Object.assign(JSON.parse(JSON.stringify(disc)), { id: "any", title: "Anywhere", seek: "anywhere" });
+  await new Promise((res) => { const r = indexedDB.open("verger", 1); r.onsuccess = () => { const tx = r.result.transaction(["discs", "media"], "readwrite"); tx.objectStore("discs").put({ manifest: any }, "any");
+    for (const t of any.tracks) tx.objectStore("media").put(new Blob(["ID3 fake"], { type: "audio/mpeg" }), "any/" + t.src); tx.oncomplete = () => { r.result.close(); res(); }; }; });
+  $('[data-act="close"]').click(); await wait(100);
+  w.location.hash = "#/shelf"; await wait(150); $('#app [data-act="use"]').click(); await wait(250);
+  w.location.hash = "#/shelf"; await wait(150);
+  [...w.document.querySelectorAll('#app [data-act="use"]')].find((x) => x.dataset.id === "any").click(); await wait(250);
+  $('[data-act="play"]').click(); await wait(150);
+  const r2 = $("#player .ring"); r2.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200 });
+  const pe2 = (type, x, y) => { const ev = new w.MouseEvent(type, { bubbles: true, clientX: x, clientY: y }); ev.pointerId = 1; r2.dispatchEvent(ev); };
+  ok(r2.classList.contains("seek"), "seek anywhere: a step's ring can be dragged");
+  pe2("pointerdown", 0, 100); pe2("pointerup", 0, 100); await wait(60); au.dispatchEvent(new w.Event("loadedmetadata")); await wait(20);
+  ok(/2 of 2/.test($("#player .nowt").textContent) && au.currentTime === 15 && st().prog.any.pos.D1 === 75, "three quarters of the way lands 15 s into the second chapter: " + au.currentTime);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

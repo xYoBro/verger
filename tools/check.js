@@ -20,6 +20,7 @@ function check(manifest, files) {
   let m;
   try { m = checkManifest(JSON.parse(JSON.stringify(manifest))); } catch (e) { return { errors: [e.message], warnings }; }
   if (!["daily", "free"].includes(m.pace)) errors.push(`pace is "${m.pace}"; it can be "daily" or "free".`);
+  if (manifest.seek !== undefined && !["anywhere", "shelf", "nowhere"].includes(manifest.seek)) errors.push(`seek is "${manifest.seek}"; it can be "anywhere", "shelf" or "nowhere".`);
   const groups = new Set(m.groups.map((g) => g.id)), steps = new Set(m.steps.map((s) => s.id)), lib = new Set(m.library.map((p) => p.id));
   const target = (to, where) => {
     const [k, v] = String(to || "").split(":");

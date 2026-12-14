@@ -26,6 +26,7 @@ Zip rules:
   "title": "A Short Pause",
   "version": "2026-12-08",
   "pace": "daily",
+  "seek": "nowhere",
   "words": { "step": "Day", "steps": "Days", "group": "Week", "library": "Notes", "libraryTitle": "A Short Pause" },
   "groups": [ { "id": "w1", "title": "Arriving" } ],
   "steps": [ … ],
@@ -41,6 +42,7 @@ Zip rules:
 | `title` | required | Shown in Cartridges and as the eyebrow on ungrouped steps. |
 | `version` | | Any string. Shown nowhere yet; useful to you. |
 | `pace` | | `daily`: one step a day. A step opens the day after the one before it was done; until then it shows its title and aim and says when it opens ("Day 1 opens tomorrow."), with nothing to play or read ahead. After a step is done, Today shows a line to sit with until tomorrow. `free` (default): every step is open, and the next is shown as **Next**. |
+| `seek` | | Whether the listener can drag around the ring to go back and forward, and skip to the next track. `anywhere`: on every step and on the shelf. `shelf`: only on the collection's shelf; a step is heard through. `nowhere`: not at all, not even on the shelf (for a course meant to be heard in order). Default: `shelf` when `pace` is `daily`, `anywhere` when it's `free`. Going back 15 seconds always works. |
 | `words` | | What this cartridge calls things. Defaults: Step, Steps, Part, Library. `libraryTitle` is the small line above the library list. |
 | `groups` | | Optional sections (stages, weeks, chapters), in order. |
 | `steps` | required | The sequence, in order. At least one. |

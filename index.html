@@ -70,6 +70,10 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .ring circle{fill:none;stroke-width:2}
 .ring .trk{stroke:rgba(236,230,220,.10)}
 .ring .bar{stroke:#D8A48C;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
+.ring.seek{touch-action:none;cursor:pointer}
+.ring .knob{fill:#D8A48C;stroke:none;transition:cx .5s linear,cy .5s linear}
+.ring.dragging .knob,.ring.dragging .bar{transition:none}
+.ring.seek:focus-visible{outline:2px solid #D8A48C;outline-offset:6px;border-radius:50%}
 .ring .pp{position:absolute;inset:0;margin:auto;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;color:#ECE6DC}
 .ring .pp svg{width:40px;height:40px;transform:none}
 #player .under{display:flex;align-items:center;justify-content:space-between;width:min(72vw,280px);color:#9C948A;font-size:15px;font-variant-numeric:tabular-nums}
@@ -347,6 +351,7 @@ function checkManifest(m) {
   for (const s of m.steps) { if (!s.id || ids.has(s.id)) throw new Error("Two steps share an id: " + s.id); ids.add(s.id); }
   m.words = Object.assign({ step: "Step", steps: "Steps", group: "Part", library: "Library", libraryTitle: "" }, m.words || {});
   m.groups = m.groups || []; m.library = m.library || []; m.pace = m.pace || "free";
+  if (!["anywhere", "shelf", "nowhere"].includes(m.seek)) m.seek = m.pace === "daily" ? "shelf" : "anywhere"; // who may drag the ring and skip ahead
   if (typeof m.shelf !== "string" || !m.shelf.trim()) delete m.shelf; else m.shelf = m.shelf.trim();   // the shelf it sits on among many
   // Tracks: recordings that a step plays in a row, and that a collection lays out on a free shelf.
   m.tracks = m.tracks || [];
@@ -1064,10 +1069,11 @@ function session() {
   navigator.mediaSession.setActionHandler("play", () => audio.play());
   navigator.mediaSession.setActionHandler("pause", () => audio.pause());
   navigator.mediaSession.setActionHandler("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
-  // Skipping belongs to the free shelf only: on the daily path a step is heard through.
+  // Skipping belongs to the free shelf only, and only where the cartridge lets you: on the daily path a step is heard through.
   for (const [a, d] of [["nexttrack", 1], ["previoustrack", -1]]) {
-    try { navigator.mediaSession.setActionHandler(a, q.mode === "book" ? () => skip(d) : null); } catch (e) {}
+    try { navigator.mediaSession.setActionHandler(a, q.mode === "book" && canSeek(q) ? () => skip(d) : null); } catch (e) {}
   }
+  try { navigator.mediaSession.setActionHandler("seekto", canSeek(q) ? (e) => { if (e && isFinite(e.seekTime)) audio.currentTime = e.seekTime; } : null); } catch (e) {}
 }
 function head() { // the words over the ring, for the track now playing
   const q = playing; if (!q || P.classList.contains("hidden")) return;
@@ -1079,13 +1085,14 @@ function draw() {
   const q = playing, s = q.mode === "step" ? D.steps[q.i] : null, it = q.mode === "book" ? itemOf(q.item) : null;
   const top = s ? `<div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2>${q.list.length > 1 ? '<p class="nowt"></p>' : ""}${trail(q.i, true)}`
     : `<div class="eyebrow">${esc(it.title)}</div><h2></h2><p class="nowt"></p>`;
-  const right = it ? `<button data-act="skip" aria-label="Next">${ICON.next}</button>` : '<span style="width:44px"></span>';
+  const free = canSeek(q), right = it && free ? `<button data-act="skip" aria-label="Next">${ICON.next}</button>` : '<span style="width:44px"></span>';
   P.innerHTML = `<button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
     <div class="t">${top}</div>
-    <div class="ring"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/></svg>
+    <div class="ring${free ? " seek" : ""}"${free ? ' role="slider" tabindex="0" aria-label="Place in the recording"' : ""}><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/>${free ? '<circle class="knob" cx="97" cy="50" r="3"/>' : ""}</svg>
       <button class="pp" data-act="toggle" aria-label="Pause">${ICON.pause}</button></div>
     <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(s ? lenLabel(s) : "")}</span>${right}</div>`;
   P.classList.remove("hidden"); $("#tabs").classList.add("hidden"); $("#toast").classList.remove("show");
+  if (free) ringSeek($(".ring", P));
   head();
 }
 async function openPlayer(i) {
@@ -1102,7 +1109,7 @@ async function openBook(id, from) {
   const it = itemOf(id); if (!it) return;
   const c = cprog(), list = it.tracks.map(asItem), was = playing;
   let k = 0, at = 0;
-  if (from != null) k = Math.max(0, Math.min(from, list.length - 1));
+  if (from != null) { k = Math.max(0, Math.min(from, list.length - 1)); if (c.at[id] && c.at[id].k === k) at = c.at[id].t || 0; } // the chapter it paused in carries on where it stopped
   else if (c.at[id] && c.at[id].k < list.length) { k = c.at[id].k; at = c.at[id].t || 0; }
   playing = { disc: D.id, mode: "book", item: id, list, k, ctx: "b/" + id + "/" + k + "/" + Date.now() };
   if (!(await loadTrack(k, at))) { playing = was; return; }
@@ -1110,7 +1117,7 @@ async function openBook(id, from) {
   try { await audio.play(); } catch (e) { paint(); }
 }
 async function skip(d) {
-  const q = playing; if (!q || q.mode !== "book") return;
+  const q = playing; if (!q || q.mode !== "book" || !canSeek(q)) return;
   const k = q.k + d;
   if (k < 0) { audio.currentTime = 0; return; }
   if (k >= q.list.length) { finishBook(q); return; }
@@ -1130,11 +1137,61 @@ function finishBook(q) {
 function paint() {
   if (P.classList.contains("hidden")) return;
   const q = playing, dur = audio.duration || 0, t = audio.currentTime || 0;
-  let at = t, all = dur;
-  if (q && q.mode === "step" && q.list.length > 1 && total(q)) { at = before(q) + t; all = total(q); }
-  const bar = $(".bar", P); if (bar && all) bar.style.strokeDashoffset = String(295.3 * (1 - Math.min(1, at / all)));
-  const left = $(".left", P); if (left && all) left.textContent = `${mmss(all - at)} left`;
+  let [at, all] = span(q, t, dur);
+  if (drag) at = drag.frac * all; // while a finger is on the ring, it shows where you'll land
+  ringAt(all ? at / all : 0, all - at);
+  const ring = $(".ring.seek", P); if (ring && all) { ring.setAttribute("aria-valuemin", "0"); ring.setAttribute("aria-valuemax", String(Math.round(all))); ring.setAttribute("aria-valuenow", String(Math.round(at))); ring.setAttribute("aria-valuetext", `${mmss(at)} of ${mmss(all)}`); }
   const pp = $(".pp", P); if (pp) { pp.innerHTML = audio.paused ? ICON.play : ICON.pause; pp.setAttribute("aria-label", audio.paused ? "Play" : "Pause"); }
+}
+// Where the ring stands: a step of several recordings counts them all; a book counts the chapter playing.
+function span(q, t, dur) { return q && q.mode === "step" && q.list.length > 1 && total(q) ? [before(q) + t, total(q)] : [t, dur]; }
+function ringAt(f, left) {
+  f = Math.max(0, Math.min(1, f || 0));
+  const bar = $(".bar", P); if (bar) bar.style.strokeDashoffset = String(295.3 * (1 - f));
+  const kn = $(".knob", P); if (kn) { const a = 2 * Math.PI * f; kn.setAttribute("cx", (50 + 47 * Math.cos(a)).toFixed(2)); kn.setAttribute("cy", (50 + 47 * Math.sin(a)).toFixed(2)); }
+  const l = $(".left", P); if (l && isFinite(left) && left >= 0 && (audio.duration || 0)) l.textContent = `${mmss(left)} left`;
+}
+// Dragging around the ring moves through the recording, where the cartridge lets you (its "seek").
+const seekOf = (m) => (["anywhere", "shelf", "nowhere"].includes(m.seek) ? m.seek : m.pace === "daily" ? "shelf" : "anywhere"); // a cartridge stored before "seek" gets the default
+const canSeek = (q) => { const m = q && discs.find((d) => d.id === q.disc); return !!m && (seekOf(m) === "anywhere" || (seekOf(m) === "shelf" && q.mode === "book")); };
+let drag = null;
+async function seekTo(q, sec) {
+  if (playing !== q) return;
+  if (q.mode === "step" && q.list.length > 1 && total(q)) {
+    const [k, at] = locate(q.list, Math.max(0, Math.min(sec, total(q) - 0.5)));
+    const was = !audio.paused;
+    if (k !== q.k) { if (!(await loadTrack(k, at))) return; } // the new chapter's time is set once it loads
+    else audio.currentTime = at;
+    if (was) audio.play().catch(paint);
+    S.prog[q.disc].pos[D.steps[q.i].id] = before(q) + at; save(); paint(); return;
+  }
+  audio.currentTime = Math.max(0, Math.min(sec, (audio.duration || 0) - 0.5));
+  keepPos(); paint();
+}
+function ringSeek(ring) {
+  const frac = (e) => { const r = ring.getBoundingClientRect(), x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2); return ((Math.atan2(x, -y) / (2 * Math.PI)) + 1) % 1; };
+  ring.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".pp") || !playing || !canSeek(playing)) return;
+    e.preventDefault(); try { ring.setPointerCapture(e.pointerId); } catch (x) {}
+    drag = { q: playing, frac: frac(e) }; ring.classList.add("dragging"); paint();
+  });
+  ring.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    let f = frac(e); // no jump across the top: past the end stays at the end, before the start stays at the start
+    if (drag.frac > 0.75 && f < 0.25) f = 1; else if (drag.frac < 0.25 && f > 0.75) f = 0;
+    drag.frac = f; paint();
+  });
+  const let_go = () => {
+    if (!drag) return;
+    const d = drag; drag = null; ring.classList.remove("dragging");
+    const [, all] = span(d.q, audio.currentTime || 0, audio.duration || 0);
+    if (all) seekTo(d.q, d.frac * all); else paint();
+  };
+  ring.addEventListener("pointerup", let_go); ring.addEventListener("pointercancel", () => { drag = null; ring.classList.remove("dragging"); paint(); });
+  ring.addEventListener("keydown", (e) => {
+    const d = { ArrowRight: 15, ArrowUp: 15, ArrowLeft: -15, ArrowDown: -15 }[e.key]; if (!d || !playing) return;
+    e.preventDefault(); const [at] = span(playing, audio.currentTime || 0, audio.duration || 0); seekTo(playing, at + d);
+  });
 }
 const keepPos = () => {
   const q = playing; if (!q || !S.prog[q.disc]) return;
