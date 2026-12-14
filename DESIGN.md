@@ -14,7 +14,9 @@ when a draft helps.
 
 1. **The path.** How the person moves: `pace` (`daily` locks each step until tomorrow; `free`
    opens them all and shows Next), `steps` in order, and `groups` (stages, weeks, parts). A
-   `collection` adds a shelf beside the path for things heard any time.
+   `collection` adds a shelf beside the path for things heard any time. A big shelf can stand
+   behind two `doors` (say chosen readings, and everything in order), its sections folded; a thing
+   recorded in pieces gives each piece the same `unit` so it counts once (FORMAT.md, Collections).
 2. **The step's one main action.** A recording (**Play**), several recordings in a row
    (`tracks`), or no recording at all (**Done**). One main action per step.
 3. **Around the step.** Everything that frames it: the `aim` (why this step), `blocks` on the
