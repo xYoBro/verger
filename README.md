@@ -15,6 +15,10 @@ showing where you are and what this step needs.
 - **Works offline** once opened, and plays audio with the screen locked.
 - **Each phone keeps its own place**, so several people can work through the
   same cartridge at their own pace.
+- **Easy to come back to.** Missing days is fine: the next step simply waits, and Today says
+  "Welcome back" with no count of days. **Remind me daily** (under Cartridges) puts one repeating
+  event in the phone's own calendar, so a nudge comes with no server. A shelf nothing has been
+  played from opens on one **Start here**.
 - **A shelf beside the path.** A cartridge can also lay its recordings out as an
   open shelf (a Bible's books, a book's chapters) that plays any time, even when the
   daily path is locked, and remembers each item's place.
@@ -81,12 +85,15 @@ Sacristan's cartridge tests run it on every cartridge. Its test: `node test/chec
 
 ### The look lock
 
-`node test/look.test.js` photographs 27 screens of a 90-day-style course and a Bible-style plan
+`node test/look.test.js` photographs every screen (38) of a 90-day-style course and a Bible-style plan
 (made from `test/fixtures.js`) and compares them with the approved pictures in `test/look/`.
 If anything on those screens changes, even by a pixel or a word, it fails, puts the new pictures in
 `test/look/new/` and lists the changed words. Run it before and after every change to Verger. Only the
 owner approves a new look, with `node test/look.test.js --approve`; a change that adds a new kind of
 cartridge must leave every one of these screens exactly as it was.
+
+`node test/keepup.test.js` (plain DOM) checks the welcome line after time away and only then, Start here on an
+unplayed shelf, and the daily reminder's calendar file.
 
 `node test/workout.test.js` walks through a workout cartridge (sets, timed rests on tap and on auto, a page
 during a rest, carrying on, finishing).

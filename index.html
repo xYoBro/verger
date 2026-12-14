@@ -249,6 +249,7 @@ body:has(#install:not(.hidden)) .wsticky{bottom:calc(var(--bot) + 131px)}
 .contcard .l b{display:block;font:400 22px/1.25 var(--serif);margin-top:6px}
 .contcard .l span{display:block;color:var(--ink3);font-size:15px;margin-top:2px}
 .contcard .eyebrow{color:var(--accent)}
+.timepick{display:block;width:100%;height:64px;margin-top:30px;border:1px solid var(--line);border-radius:14px;background:var(--soft);color:var(--ink);font:400 30px/1 var(--serif);text-align:center;padding:0 16px;-webkit-appearance:none;appearance:none}
 .contcard button{width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none}
 .contcard button svg{width:22px;height:22px;margin-left:3px}
 .textlink{display:block;text-align:center;color:var(--ink3);font-size:15px;min-height:44px;line-height:44px;margin-top:10px;width:100%}
@@ -552,6 +553,12 @@ const waitDays = (i) => {
 // What to carry from a finished day: the cartridge's own line for it, or the last question it closed with.
 const carryOf = (s) => { if (s.carry) return s.carry; const q = ((afterPanel(s) || {}).blocks || []).filter((b) => b.t === "questions").pop(); return q && q.items && q.items.length ? q.items[q.items.length - 1] : ""; };
 const waitLine = (i) => { const n = waitDays(i), l = D.steps[i].label || `${D.words.step} ${i + 1}`; return n === 1 ? `${l} opens tomorrow.` : `${l} opens in ${n} days.`; };
+// Whole days between the last step done and today, minus one: 0 when the last was done today or yesterday.
+const awayDays = () => {
+  const ds = Object.values(prog().done).filter(Boolean).sort(); if (!ds.length) return 0;
+  const [y, m, d] = ds[ds.length - 1].split("-").map(Number), t = new Date();
+  return Math.max(0, Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(y, m - 1, d)) / 864e5) - 1);
+};
 const markDone = (s) => { prog().done[s.id] = today(); delete prog().pos[s.id]; touch(D.id); save(); };
 const groupOf = (s) => D.groups.findIndex((g) => g.id === s.group);
 const groupLabel = (s) => { const i = groupOf(s); return i < 0 ? D.title : `${D.words.group} ${i + 1} · ${D.groups[i].title}`; };
@@ -708,7 +715,9 @@ function vToday() {
       <p class="aim">${inline(e.text || `Every ${D.words.step.toLowerCase()} is still here.`)}</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a>${alsoToday()}</div>`;
   }
   const last = dt[dt.length - 1];
-  const top = last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>${D.pace === "daily" && carryOf(last) ? `<div class="carry"><div class="eyebrow">Sit with this until tomorrow</div><p>${inline(carryOf(last))}</p></div>` : ""}` : "";
+  // Back after a day or more away: one warm line. No count of days, no "behind"; the lock is a speed limit, never a schedule.
+  const back = !last && D.pace === "daily" && awayDays() > 0 ? `<div class="done-line"><span>Welcome back. ${esc(D.steps[n].label || `${D.words.step} ${n + 1}`)} is ready.</span></div>` : "";
+  const top = back || (last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>${D.pace === "daily" && carryOf(last) ? `<div class="carry"><div class="eyebrow">Sit with this until tomorrow</div><p>${inline(carryOf(last))}</p></div>` : ""}` : "");
   const eyebrow = last ? (D.pace === "daily" ? "Tomorrow" : "Next") : null;
   return `<div class="hero">${sw}${top}${stepCard(n, { eyebrow })}${alsoToday()}</div>`;
 }
@@ -1012,7 +1021,14 @@ function vPage(id) {
 function vColl() {
   const C = D.collection, c = cprog(), li = c.last && itemOf(c.last), at = li && c.at[c.last];
   let cont = "";
-  if (at && trackOf(li.tracks[at.k])) cont = `<div class="contcard"><div class="l"><div class="eyebrow">Continue</div><b>${esc(li.title)}</b><span>${esc(trackOf(li.tracks[at.k]).title)}</span></div><button data-act="book" data-id="${esc(li.id)}" aria-label="Continue ${esc(li.title)}">${ICON.play}</button></div>`;
+  // Nothing played from the shelf yet: one obvious place to start (its first item), the whole shelf one tap away.
+  const first = !c.last && !Object.keys(c.at).length && C.sections.flatMap((sec) => sec.items || []).find((it) => it.tracks.length && trackOf(it.tracks[0]));
+  if (first) {
+    const all = `<div style="margin-top:22px;border-top:1px solid var(--line)"><button class="row" data-act="allitems" aria-expanded="${showAll}"><span class="l">Choose another</span><span class="r">${showAll ? "Hide" : "Show"}</span></button></div>`;
+    cont = `<div class="contcard"><div class="l"><div class="eyebrow">Start here</div><b>${esc(first.title)}</b><span>${esc(trackOf(first.tracks[0]).title || "")}</span></div><button data-act="book" data-id="${esc(first.id)}" aria-label="Start ${esc(first.title)}">${ICON.play}</button></div>${all}`;
+    if (!showAll) return `<div class="eyebrow" style="margin-top:2vh">${esc(C.title || D.title)}</div><h1 class="big" style="margin:14px 0 18px">${esc(C.word)}</h1>${cont}`;
+  }
+  else if (at && trackOf(li.tracks[at.k])) cont = `<div class="contcard"><div class="l"><div class="eyebrow">Continue</div><b>${esc(li.title)}</b><span>${esc(trackOf(li.tracks[at.k]).title)}</span></div><button data-act="book" data-id="${esc(li.id)}" aria-label="Continue ${esc(li.title)}">${ICON.play}</button></div>`;
   const secs = C.sections.map((sec) => `${sec.title ? `<div class="sect">${esc(sec.title)}</div>` : ""}<div class="glist" style="border-top:1px solid var(--line)">${(sec.items || []).map((it) => {
     const n = it.tracks.length, h = it.tracks.filter((id) => c.heard[id]).length;
     const r = h === n ? "Heard" : h ? `${h} of ${n} heard` : `${n} ${n === 1 ? C.unit : C.units}`;
@@ -1045,7 +1061,34 @@ function vMove() {
     <li>Pick the cartridge and your place file together.</li></ol></div>
     <button class="textlink" data-act="disc">Open a place file here</button>`;
 }
-let editing = false, showDone = false;
+// A daily reminder with no server: one calendar event that repeats every day, handed to the phone's own calendar.
+// Verger keeps nothing but the time last chosen; the calendar does the reminding, offline and for years.
+function vRemind() {
+  return `<a class="back" href="#/shelf">${ICON.back}Cartridges</a>
+    <h2 class="page-title" style="margin-top:3vh">Remind me daily</h2>
+    <p class="aim">Pick a time. Your phone's calendar will remind you once a day. Miss a day and your place simply waits.</p>
+    <input class="timepick" type="time" id="remindAt" value="${esc(S.remindAt || "08:00")}" aria-label="Reminder time">
+    <button class="btn" data-act="remind">Add to my calendar</button>
+    <div class="blocks"><h3>To change or stop it</h3>
+    <p>Open your Calendar, tap the event called <strong>Verger</strong>, and change its time or delete it (all future events).</p>
+    <p>If the phone saves a file instead, open <strong>Verger reminder.ics</strong> from Downloads and tap Add.</p></div>`;
+}
+function reminderFile(at) {
+  const [h, m] = (/^\d{1,2}:\d{2}/.test(at) ? at : "08:00").split(":").map(Number), d = new Date(), p2 = (x) => String(x).padStart(2, "0");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Verger//Daily reminder//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
+    `UID:verger-daily-${Date.now()}@verger`, `DTSTAMP:${stamp}`,
+    `DTSTART:${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}T${p2(h)}${p2(m)}00`, // no time zone: it keeps to the phone's clock wherever it is
+    "DURATION:PT10M", "RRULE:FREQ=DAILY", "SUMMARY:Verger", "DESCRIPTION:Open Verger whenever you're ready.", "TRANSP:TRANSPARENT",
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Verger", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR"];
+  return new File([lines.join("\r\n") + "\r\n"], "Verger reminder.ics", { type: "text/calendar" });
+}
+function remindMe() {
+  const v = ($("#remindAt") || {}).value || "08:00"; S.remindAt = v; save();
+  const f = reminderFile(v), a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+let editing = false, showDone = false, showAll = false;
 function vShelf() {
   // One list: the cartridge in use, then the others by when they were last used, then ones not begun, then finished ones.
   const info = (m) => {
@@ -1084,7 +1127,7 @@ function vShelf() {
   return `<div class="titlerow"><h2 class="page-title" style="margin:0">Cartridges</h2>${discs.length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
     <div style="margin-top:18px">${rows}${rec}</div>
     <button class="btn quiet" data-act="disc" style="margin-top:34px">Load a cartridge</button>
-    ${D ? '<a class="textlink" href="#/move">Move my place to another device</a>' : ""}`;
+    ${D ? '<a class="textlink" href="#/move">Move my place to another device</a><a class="textlink" style="margin-top:0" href="#/remind">Remind me daily</a>' : ""}`;
 }
 
 /* ---------- player ---------- */
@@ -1305,6 +1348,8 @@ document.addEventListener("click", async (e) => {
   else if (a === "sendplace") sendPlace();
   else if (a === "edit") { editing = !editing; route(true); }
   else if (a === "finished") { showDone = !showDone; route(true); }
+  else if (a === "allitems") { showAll = !showAll; route(true); }
+  else if (a === "remind") remindMe();
   else if (a === "stage") { const box = app.querySelector(".stages"); box.scrollTo({ left: Number(b.dataset.to) * box.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   else if (a === "done") { if (waitDays(i) > 0) return; markDone(D.steps[i]); location.hash = "#/"; }
   else if (a === "gnext") { guidedStep++; route(true); }
@@ -1354,6 +1399,7 @@ function route(keep) {
   else if (view === "c" && D.collection) { html = vColl(); tab = "coll"; }
   else if (view === "shelf") { html = vShelf(); tab = "shelf"; }
   else if (view === "move") { html = vMove(); tab = "shelf"; }
+  else if (view === "remind") { html = vRemind(); tab = "shelf"; }
   else { html = vToday(); tab = "today"; }
   while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
   app.innerHTML = html;

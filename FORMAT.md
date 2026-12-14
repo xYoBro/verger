@@ -41,7 +41,7 @@ Zip rules:
 | `id` | required | Letters, digits, `.`, `_`, `-`. A cartridge with the same id replaces the old one and keeps each phone's place. Change it only for a different cartridge. |
 | `title` | required | Shown in Cartridges and as the eyebrow on ungrouped steps. |
 | `version` | | Any string. Shown nowhere yet; useful to you. |
-| `pace` | | `daily`: one step a day. A step opens the day after the one before it was done; until then it shows its title and aim and says when it opens ("Day 1 opens tomorrow."), with nothing to play or read ahead. After a step is done, Today shows a line to sit with until tomorrow. `free` (default): every step is open, and the next is shown as **Next**. |
+| `pace` | | `daily`: one step a day. A step opens the day after the one before it was done; until then it shows its title and aim and says when it opens ("Day 1 opens tomorrow."), with nothing to play or read ahead. After a step is done, Today shows a line to sit with until tomorrow. The lock is a speed limit, never a schedule: a step waits as long as it takes. Coming back after a day or more with nothing done, Today opens with "Welcome back. Day N is ready." (no count of days, nothing about being behind). `free` (default): every step is open, and the next is shown as **Next**. |
 | `seek` | | Whether the listener can drag around the ring to go back and forward, and skip to the next track. `anywhere`: on every step and on the shelf. `shelf`: only on the collection's shelf; a step is heard through. `nowhere`: not at all, not even on the shelf (for a course meant to be heard in order). Default: `shelf` when `pace` is `daily`, `anywhere` when it's `free`. Going back 15 seconds always works. |
 | `words` | | What this cartridge calls things. Defaults: Step, Steps, Part, Library. `libraryTitle` is the small line above the library list. |
 | `groups` | | Optional sections (stages, weeks, chapters), in order. |
@@ -202,7 +202,10 @@ any time, even on a `daily` cartridge. It gets its own tab, named by `word`.
 ```
 
 The tab lists the sections and their items, each with how much of it has been heard.
-It opens with **Continue** and the item and track last playing. An item's page has
+It opens with **Continue** and the item and track last playing. Until anything has been played
+from the shelf, it opens instead with **Start here** (the first item of the first section, so put
+the best way in first) and folds the rest under **Choose another**; steps heard on the daily path
+don't count. An item's page has
 **Play** (or **Resume** where it was left) and its tracks, each playable from there;
 heard ones are ticked. Playing an item goes on through its tracks with a Next button
 (and next and previous on the lock screen). Each item keeps its own place, apart from
@@ -302,7 +305,11 @@ the collection if the cartridge has one (e.g. Books), the library if it has one,
 on this device: the one in use first, then the others by when they were last
 used, then ones not begun, then finished ones. Each row says what comes next.
 Tap a row to switch to that cartridge. Below the list: recordings still missing from
-the cartridge in use, **Load a cartridge**, and moving your place. Edit removes a cartridge.
+the cartridge in use, **Load a cartridge**, moving your place, and **Remind me daily**.
+The reminder is opt-in and needs no server: the listener picks a time and Verger hands the phone
+one calendar file (`Verger reminder.ics`) with a single event, named only "Verger", repeating daily
+at that time on the phone's own clock, with an alert. The phone's calendar does the reminding,
+offline. To change or stop it, edit or delete that event in the calendar. Edit removes a cartridge.
 When more than one cartridge is on the device, Today shows the cartridge's title as a
 link to Cartridges.
 

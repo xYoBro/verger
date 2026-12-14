@@ -37,7 +37,10 @@ one of them on purpose.
 1. **Usher, don't menu.** The next step is always one tap away. No settings menu: how a cartridge
    moves is set by its maker, and the few choices left to a phone sit where they're needed (the
    rest bell, under the ring). When a cartridge is daily, the lock is real: tomorrow's step waits
-   for tomorrow.
+   for tomorrow. The lock is a speed limit, never a schedule. Ninety days can take a year; nothing
+   in the player counts days missed, shows a streak, sets a target date or says "behind". Coming
+   back is met with "Welcome back", an open shelf shows one place to start, and a daily nudge is the
+   listener's choice (Remind me daily), kept by the phone's own calendar.
 2. **Generic apps, personal cartridges.** The test for any change to an app: could a stranger use
    it tomorrow without seeing anything of ours?
 3. **Offline and private.** Nothing is uploaded. Each device keeps its own place, and a place moves
@@ -133,8 +136,9 @@ Within a shelf, **sections** do the grouping a new cartridge would otherwise do.
 - Verger: daily and free paths, a Books shelf with its own place per book, lists that open a shelf
   (Wisdom, Parables, Stories), dragging around the ring where the cartridge allows it, resuming a
   paused chapter, workouts (one move per screen, timed rests with a bell), shelves on the
-  Cartridges tab once a phone holds two or more kinds, and an "Also today" line for another
-  cartridge with a step open.
+  Cartridges tab once a phone holds two or more kinds, an "Also today" line for another
+  cartridge with a step open, "Welcome back" after time away, Start here on a shelf not yet
+  played from, and Remind me daily (one repeating event in the phone's calendar).
 - Sacristan: Start a new cartridge (a course or workouts), the director's view for courses
   (every piece editable, checked before saving, changed parts marked to record again), Finish and
   pack, pages from `.md`, `.txt` and pictures.

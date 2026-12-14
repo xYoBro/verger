@@ -15,7 +15,7 @@ const fs = require("fs"), path = require("path"), os = require("os");
 const F = require("./fixtures");
 const DIR = path.join(__dirname, "look"), NEW = path.join(DIR, "new"), APPROVE = process.argv.includes("--approve");
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
-const MONDAY = new Date("2026-12-14T10:00:00"), TUESDAY = new Date("2026-12-15T10:00:00");
+const MONDAY = new Date("2026-12-14T10:00:00"), TUESDAY = new Date("2026-12-15T10:00:00"), FRIDAY = new Date("2026-12-18T10:00:00");
 const words = fs.existsSync(path.join(DIR, "words.json")) ? JSON.parse(fs.readFileSync(path.join(DIR, "words.json"), "utf8")) : {};
 const seen = {}, failed = [];
 
@@ -91,6 +91,10 @@ const seen = {}, failed = [];
   await page.emulateMedia({ colorScheme: "dark" }); await go("#/"); await shot("18-course-carry-dark");
   await go("#/p/1/read"); await shot("19-course-reading-dark");
   await page.emulateMedia({ colorScheme: "light" });
+  // back after days away: one warm line, the lock unchanged; then back to Tuesday for the rest
+  await page.clock.setFixedTime(FRIDAY); await go("#/"); await page.reload(); await page.waitForSelector("h1.big");
+  await shot("35-course-welcome-back");
+  await page.clock.setFixedTime(TUESDAY); await page.reload(); await page.waitForSelector("h1.big");
 
   // ---------- a reading plan with a shelf ----------
   await page.setInputFiles("#pickDisc", planZip); await page.waitForSelector("h1.big");
@@ -100,9 +104,13 @@ const seen = {}, failed = [];
   await page.waitForSelector(".stepname"); await shot("22-plan-afterwards");
   await go("#/"); await shot("23-plan-done-today");
   await tab("Books"); await shot("24-plan-books");
+  await page.click('[data-act="allitems"]'); await page.waitForTimeout(80); await shot("36-plan-books-all");
   await go("#/c/b-2"); await shot("25-plan-book");
+  await page.click('button.btn[data-act="book"]'); await holdPlayer(); await page.click('[data-act="close"]');
+  await tab("Books"); await shot("37-plan-books-started");
   await tab("Days"); await page.waitForSelector(".stages"); await shot("26-plan-days");
   await tab("Cartridges"); await shot("27-cartridges");
+  await go("#/remind"); await shot("38-remind");
 
   // ---------- many cartridges, on shelves (verger.json "shelf") ----------
   const more = [["fixture-course-2", "Another Course", "Faith", F.course], ["fixture-workout", "A Week of Lifting", "Training", F.workout],
