@@ -1,0 +1,114 @@
+// The look lock: photographs every screen of two fixture cartridges (a daily course and a reading plan with a
+// shelf, see fixtures.js) and compares each photo with the approved one in test/look/. Any difference fails.
+//
+//   python3 -m http.server 8767 --bind 127.0.0.1      (from the repo root)
+//   node test/look.test.js              compare; a changed screen is written to test/look/new/ to look at
+//   node test/look.test.js --approve    after a person has looked at the changes: make them the new approved look
+//
+// Needs playwright-core and a Chrome build (PLAYWRIGHT and CHROME point at them). The photos depend on the Chrome
+// build and its fonts, so approve again, after looking, when either changes. The words on every screen are also kept
+// (test/look/words.json), so a failure says what changed in plain text too.
+const { chromium } = require(process.env.PLAYWRIGHT || "/opt/node-tools/node_modules/playwright-core");
+const EXE = process.env.CHROME || "/tmp/cft/x/chrome-headless-shell-linux64/chrome-headless-shell";
+const URL0 = process.env.URL || "http://127.0.0.1:8767/";
+const fs = require("fs"), path = require("path"), os = require("os");
+const F = require("./fixtures");
+const DIR = path.join(__dirname, "look"), NEW = path.join(DIR, "new"), APPROVE = process.argv.includes("--approve");
+const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const MONDAY = new Date("2026-12-14T10:00:00"), TUESDAY = new Date("2026-12-15T10:00:00");
+const words = fs.existsSync(path.join(DIR, "words.json")) ? JSON.parse(fs.readFileSync(path.join(DIR, "words.json"), "utf8")) : {};
+const seen = {}, failed = [];
+
+(async () => {
+  fs.mkdirSync(NEW, { recursive: true });
+  for (const f of fs.readdirSync(NEW)) fs.unlinkSync(path.join(NEW, f));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "look-"));
+  const courseZip = path.join(tmp, "A Course of Days.verger.zip"), planZip = path.join(tmp, "A Reading Plan.verger.zip");
+  fs.writeFileSync(courseZip, F.courseZip()); fs.writeFileSync(planZip, F.planZip());
+
+  const browser = await chromium.launch({ executablePath: EXE, args: ["--autoplay-policy=no-user-gesture-required"] });
+  const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: UA, reducedMotion: "reduce", colorScheme: "light" });
+  const page = await ctx.newPage();
+  const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
+  await page.clock.setFixedTime(MONDAY);
+
+  const settle = async () => {
+    await page.evaluate(() => { document.querySelector("#toast").classList.remove("show"); document.querySelector("#toast").textContent = ""; });
+    await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(250);
+  };
+  const shot = async (name) => {
+    await settle();
+    const png = await page.screenshot();
+    const text = await page.evaluate(() => [document.querySelector("#app"), document.querySelector("#player"), document.querySelector("#tabs")]
+      .filter((e) => e && !e.classList.contains("hidden")).map((e) => e.innerText.replace(/\s+\n/g, "\n").trim()).join("\n---\n"));
+    seen[name] = text;
+    const file = path.join(DIR, name + ".png");
+    if (APPROVE) { fs.writeFileSync(file, png); return; }
+    const same = fs.existsSync(file) && fs.readFileSync(file).equals(png);
+    if (!same) { fs.writeFileSync(path.join(NEW, name + ".png"), png); failed.push(name + (words[name] !== undefined && words[name] !== text ? ` (words changed: ${JSON.stringify(words[name]).slice(0, 80)}… now ${JSON.stringify(text).slice(0, 80)}…)` : fs.existsSync(file) ? " (pixels changed)" : " (no approved photo yet)")); }
+  };
+  const go = async (hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(80); };
+  const tab = (label) => page.click(`nav.tabs a:has-text("${label}")`);
+  const finish = async () => {
+    await page.waitForFunction(() => !document.querySelector("#audio").paused && document.querySelector("#audio").duration > 0);
+    await page.evaluate(() => { const a = document.querySelector("#audio"); a.currentTime = a.duration - 0.3; });
+    await page.waitForFunction(() => document.querySelector("#player").classList.contains("hidden"), null, { timeout: 15000 });
+  };
+  const holdPlayer = async () => { // stop the recording at its start, so the ring and time left are the same every run
+    await page.waitForFunction(() => !document.querySelector("#audio").paused && document.querySelector("#audio").duration > 0);
+    await page.evaluate(() => { const a = document.querySelector("#audio"); a.pause(); a.currentTime = 0; a.dispatchEvent(new Event("timeupdate")); });
+  };
+
+  // ---------- first open ----------
+  await page.goto(URL0); await page.waitForSelector(".wordmark");
+  await page.click('[data-act="noinstall"]');
+  await shot("01-welcome");
+
+  // ---------- a daily course ----------
+  await page.setInputFiles("#pickDisc", courseZip); await page.waitForSelector("h1.big");
+  await shot("02-course-today");
+  await tab("Days"); await page.waitForSelector(".stages"); await shot("03-course-days");
+  await go("#/step/1"); await shot("04-course-day1-not-yet");
+  await go("#/"); await page.click('[data-act="play"]'); await holdPlayer(); await shot("05-course-player");
+  await page.evaluate(() => document.querySelector("#audio").play()); await finish(); await page.waitForSelector("h1.big");
+  await shot("06-course-done-today");
+  await tab("Library"); await shot("07-course-library");
+  await go("#/lib/words"); await shot("08-course-page");
+  await page.click('[data-act="cue"]'); await shot("09-course-page-first-letters");
+  await go("#/lib/week"); await shot("10-course-weekday");
+  await go("#/lib/how"); await shot("11-course-facts");
+
+  await page.clock.setFixedTime(TUESDAY); await go("#/"); await page.reload(); await page.waitForSelector("h1.big");
+  await shot("12-course-day1-today");
+  await go("#/p/1/read"); await shot("13-course-reading");
+  for (let k = 0; k < 3; k++) await page.click('[data-act="gnext"]');
+  await shot("14-course-reading-rest");
+  await go("#/"); await page.click('[data-act="play"]'); await finish(); await page.waitForSelector(".qs");
+  await shot("15-course-afterwards");
+  await page.click('[data-act="done"], a.btn.quiet'); await page.waitForSelector("h1.big");
+  await shot("16-course-carry");
+  await tab("Days"); await page.waitForSelector(".stages"); await shot("17-course-days-later");
+  await page.emulateMedia({ colorScheme: "dark" }); await go("#/"); await shot("18-course-carry-dark");
+  await go("#/p/1/read"); await shot("19-course-reading-dark");
+  await page.emulateMedia({ colorScheme: "light" });
+
+  // ---------- a reading plan with a shelf ----------
+  await page.setInputFiles("#pickDisc", planZip); await page.waitForSelector("h1.big");
+  await go("#/"); await shot("20-plan-today");
+  await page.click('[data-act="play"]'); await holdPlayer(); await shot("21-plan-player");
+  await page.evaluate(() => document.querySelector("#audio").play()); await finish();
+  await page.waitForSelector(".stepname"); await shot("22-plan-afterwards");
+  await go("#/"); await shot("23-plan-done-today");
+  await tab("Books"); await shot("24-plan-books");
+  await go("#/c/b-2"); await shot("25-plan-book");
+  await tab("Days"); await page.waitForSelector(".stages"); await shot("26-plan-days");
+  await tab("Cartridges"); await shot("27-cartridges");
+
+  await browser.close();
+  if (errors.length) failed.push("page errors: " + errors.join(" | "));
+  if (APPROVE) { fs.writeFileSync(path.join(DIR, "words.json"), JSON.stringify(seen, null, 1) + "\n"); console.log(`Approved ${Object.keys(seen).length} screens.`); return; }
+  for (const n of Object.keys(words)) if (!(n in seen)) failed.push(n + " (screen no longer reached)");
+  for (const n of Object.keys(seen)) console.log((failed.some((f) => f.startsWith(n)) ? "FAIL " : "PASS ") + n);
+  if (failed.length) { console.log("\nChanged:\n- " + failed.join("\n- ") + `\nNew photos are in ${path.relative(process.cwd(), NEW)}/. Look at them; if every change is wanted, run with --approve.`); process.exitCode = 1; }
+  else console.log(`\nAll ${Object.keys(seen).length} screens look exactly as approved.`);
+})().catch((e) => { console.error(e); process.exit(1); });

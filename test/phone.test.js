@@ -4,6 +4,7 @@
 // 2. Run:               node test/phone.test.js <a second disc.zip> <folder of loose mp3s for it> [screenshot folder]
 //    The second disc is any disc whose first steps declare audio named by their ids; the loose folder holds
 //    two files named with the first two step ids plus one stray file that matches nothing.
+//    test/phone-disc.js makes both from the test course: node test/phone-disc.js /tmp/ph
 const { chromium } = require(process.env.PLAYWRIGHT || "/opt/node-tools/node_modules/playwright-core");
 const EXE = process.env.CHROME || "/tmp/cft/x/chrome-headless-shell-linux64/chrome-headless-shell";
 const URL0 = process.env.URL || "http://127.0.0.1:8767/";
@@ -60,7 +61,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   ok(tabNames.join(",") === "Today,Days,Notes,Cartridges", "tab bar: Today, Days, Notes, Cartridges, each with an icon (" + tabNames + ")");
   ok((await page.$$("nav.tabs a svg")).length === 4, "every tab has an icon");
   t = await go('nav.tabs a:has-text("Cartridges")', /Move my place/);
-  ok(/Playing/i.test(t) && /A Short Pause/.test(t) && /Recordings/.test(t) && /Load a cartridge/.test(t), "Discs: the disc playing, its recordings, moving, loading, all on one page");
+  ok(/Playing/i.test(t) && /A Short Pause/.test(t) && /Load a cartridge/.test(t), "Discs: the disc playing, moving, loading, all on one page");
   ok(!(await page.isVisible('[data-act="remove"]')), "Discs: Remove stays hidden until Edit");
   await shot("15-discs"); await wide("Discs");
   await page.click('nav.tabs a:has-text("Today")'); await page.waitForSelector("h1.big");
@@ -126,7 +127,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   // ---------- move to another device ----------
   const SAMPLE = __dirname + "/../samples/a-short-pause.zip", PLACE = "/tmp/verger-place-test.json";
   t = await go('nav.tabs a:has-text("Cartridges")', /Move my place/);
-  t = await go('a.row:has-text("Move to another device")', /Send my place/);
+  t = await go('a.textlink:has-text("Move my place to another device")', /Send my place/);
   ok(/1 done/.test(t) && /Load a cartridge/.test(t), "move page: says what goes, one button, two steps for the other device");
   await shot("12-move"); await wide("move");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click('[data-act="sendplace"]')]);
@@ -262,7 +263,7 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     await shot("11-shelf-edit"); await wide("shelf edit");
     await page.click('[data-act="edit"]');
     await page.click('[data-act="use"][data-id="a-short-pause"]');
-    await page.waitForFunction(() => /Breathe in fours/.test(document.querySelector("#app").innerText));
+    await page.waitForFunction(() => location.hash === "#/" && document.querySelector("h1.big") && /Breathe in fours/.test(document.querySelector("#app").innerText));
     ok(true, "shelf: switching disc picks up its own place");
     await page.goto(URL0 + "#/shelf"); await page.waitForSelector(".titlerow");
     await page.click('[data-act="edit"]');

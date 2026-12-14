@@ -72,6 +72,15 @@ Then open http://localhost:8000. Tests use Playwright with Chrome:
 `npm i jsdom fake-indexeddb`, then `node test/shelf.test.js index.html` and
 `node test/tracks.test.js index.html`. The page converter's test needs nothing: `node test/pages.test.js`.
 
+### The look lock
+
+`node test/look.test.js` photographs 27 screens of a 90-day-style course and a Bible-style plan
+(made from `test/fixtures.js`) and compares them with the approved pictures in `test/look/`.
+If anything on those screens changes, even by a pixel or a word, it fails, puts the new pictures in
+`test/look/new/` and lists the changed words. Run it before and after every change to Verger. Only the
+owner approves a new look, with `node test/look.test.js --approve`; a change that adds a new kind of
+cartridge must leave every one of these screens exactly as it was.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

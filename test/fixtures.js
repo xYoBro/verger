@@ -1,0 +1,87 @@
+// Two neutral cartridges that stand for the two experiences Verger must never change:
+//   course: a daily course (stages, a recording a day, a guided reading, questions afterwards, a line to carry, a library)
+//   plan:   a daily reading plan (several recordings a day, played in a row) with a free shelf of books beside it
+// Both are built here, in memory, as real zips with real (silent) audio, so tests need no files.
+const zlib = require("zlib");
+
+function wav(seconds, rate = 8000) { // 8-bit mono silence
+  const n = Math.round(seconds * rate), b = Buffer.alloc(44 + n, 128);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40);
+  return b;
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (b) => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+// A zip of stored entries (media) and deflated ones (json), as Verger expects.
+function zip(files) {
+  const locals = [], centrals = []; let off = 0;
+  for (const [name, data0] of Object.entries(files)) {
+    const data = Buffer.isBuffer(data0) ? data0 : Buffer.from(data0), deflate = /\.json$/.test(name);
+    const body = deflate ? zlib.deflateRawSync(data) : data, nm = Buffer.from(name), crc = crc32(data);
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(deflate ? 8 : 0, 8); lh.writeUInt16LE(0x5c21, 12);
+    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(body.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nm.length, 26);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(deflate ? 8 : 0, 10); ch.writeUInt16LE(0x5c21, 14);
+    ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(body.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(nm.length, 28); ch.writeUInt32LE(off, 42);
+    locals.push(lh, nm, body); centrals.push(ch, nm); off += 30 + nm.length + body.length;
+  }
+  const cd = Buffer.concat(centrals), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(centrals.length / 2, 8); end.writeUInt16LE(centrals.length / 2, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+
+const course = {
+  verger: 1, id: "fixture-course", title: "A Course of Days", version: "1", pace: "daily",
+  words: { step: "Day", steps: "Days", group: "Stage", library: "Library", libraryTitle: "Pages to return to" },
+  groups: [{ id: "s1", title: "Arriving" }, { id: "s2", title: "Staying" }],
+  steps: [
+    { id: "c-00", label: "Before you start", short: "0", title: "How this works", group: "s1", aim: "What the days ask, and how long each one takes.", audio: "audio/c-00.wav", minutes: 4 },
+    { id: "c-01", label: "Day 1", short: "1", title: "Arrive", group: "s1", aim: "Sit down. Let one quiet minute begin and end with the bell.", audio: "audio/c-01.wav", minutes: 12,
+      carry: "Where did the quiet begin?",
+      panels: [
+        { id: "read", title: "Reading", hint: "3 lines", heading: "Three lines",
+          guided: { moves: [["Read", "Once, slowly."], ["Stay", "Which word stays with you?"], ["Speak", "Say one line back, in your own words."], ["Rest", "Let it sit. Nothing to do."]], dimLast: true, end: "Done" },
+          blocks: [{ t: "passage", ref: "A short reading", verses: [[1, "The kettle ticks as it cools."], [2, "Outside, a door closes somewhere."], null, [3, "Nothing here needs you for a minute."]] }] },
+        { id: "after", title: "Afterwards", hint: "2 questions", after: true, blocks: [{ t: "questions", items: ["What did you notice first?", "Where did the quiet begin?"] }] }],
+      links: [{ text: "Words to keep", to: "library:words" }] },
+    { id: "c-02", label: "Day 2", short: "2", title: "Breathe in fours", group: "s1", aim: "Count four in and four out, until the second bell.", audio: "audio/c-02.wav", minutes: 12,
+      blocks: [{ t: "lead", text: "Today is only counting." }, { t: "ul", items: ["Four in.", "Four out."] }] },
+    { id: "c-03", label: "Day 3", short: "3", title: "Look back", group: "s2", aim: "No recording today. Answer the questions, then you're done.",
+      panels: [{ id: "after", title: "Afterwards", hint: "1 question", after: true, blocks: [{ t: "questions", items: ["Which day was easiest?"] }] }] },
+    { id: "c-04", label: "Day 4", short: "4", title: "Begin again", group: "s2", aim: "The same minute, a little longer.", audio: "audio/c-04.wav", minutes: 15 },
+  ],
+  library: [
+    { id: "words", title: "Words to keep", cue: true, blocks: [{ t: "p", text: "Tap **First letters** to practise saying this from memory." }, { t: "prayer", text: "Slow down.\nLook up.\nBegin again." }, { t: "source", text: "Written for this sample." }] },
+    { id: "week", title: "Something for each day", blocks: [{ t: "weekday", today: "{}", heading: "The week", sets: [
+      { title: "Walk without a phone", days: [1, 4], when: "Monday, Thursday", items: ["Ten minutes is enough."] },
+      { title: "Eat one meal slowly", days: [2, 5], when: "Tuesday, Friday", items: ["Put the fork down between bites."] },
+      { title: "Leave a room tidier", days: [3, 6], when: "Wednesday, Saturday", items: ["One drawer is enough."] },
+      { title: "Rest", days: [0], when: "Sunday", items: ["Nothing to add today."] }] }] },
+    { id: "how", title: "How to sit", blocks: [{ t: "facts", items: [["Back", "Upright, not stiff."], ["Hands", "Resting where they fall."]] }, { t: "note", text: "Any chair will do." }] },
+  ],
+  end: { title: "That's the course.", text: "Every day is still here." },
+};
+
+const T = (id, title, seconds) => ({ id, src: `audio/${id}.wav`, title, seconds });
+const plan = {
+  verger: 1, id: "fixture-plan", title: "A Reading Plan", version: "1", pace: "daily",
+  words: { step: "Day", steps: "Days", group: "Period", library: "Library", libraryTitle: "" },
+  groups: [{ id: "p1", title: "Beginnings" }, { id: "p2", title: "Journeys" }],
+  tracks: [T("r-01-1", "Book One 1", 6), T("r-01-2", "Book One 2", 5), T("r-01-3", "Book One 3", 4), T("r-02-1", "Book Two 1", 6), T("r-02-2", "Book Two 2", 5)],
+  steps: [
+    { id: "d-001", label: "Day 1", short: "1", title: "Book One 1 · Book One 2", group: "p1", tracks: ["r-01-1", "r-01-2"],
+      panels: [{ id: "after", title: "Afterwards", after: true, guided: { moves: [["Remember", "One thing that happened."], ["Ask", "What did it ask of you?"]], end: "Done" }, blocks: [{ t: "questions", items: ["What did today's reading ask of you?"] }] }] },
+    { id: "d-002", label: "Day 2", short: "2", title: "Book One 3", group: "p1", tracks: ["r-01-3"] },
+    { id: "d-003", label: "Day 3", short: "3", title: "Book Two 1 · Book Two 2", group: "p2", tracks: ["r-02-1", "r-02-2"] },
+  ],
+  collection: { word: "Books", title: "Every book, any time", unit: "chapter", units: "chapters", sections: [
+    { title: "The first books", items: [{ id: "b-1", title: "Book One", tracks: ["r-01-1", "r-01-2", "r-01-3"] }, { id: "b-2", title: "Book Two", tracks: ["r-02-1", "r-02-2"], note: "Chapter 3 isn't recorded." }] }] },
+  end: { title: "The whole plan is read.", text: "Every day is still here." },
+};
+
+function build(m, seconds) {
+  const files = { "verger.json": JSON.stringify(m) };
+  for (const s of m.steps) if (s.audio) files[s.audio] = wav(seconds[s.id] || 8);
+  for (const t of m.tracks || []) files[t.src] = wav(t.seconds);
+  return zip(files);
+}
+module.exports = { wav, zip, course, plan, courseZip: () => build(course, {}), planZip: () => build(plan, {}) };
