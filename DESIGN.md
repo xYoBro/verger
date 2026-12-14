@@ -171,4 +171,4 @@ cartridge, run `node tools/check.js "A Course.verger.zip"`: Verger's own load ch
 phone would trip on later. Then load it in Verger (**Load a cartridge**): Verger
 refuses a malformed cartridge and says why. Walk the first steps on a phone before sharing it.
 A design drafted here goes into Sacristan through the director's view: the steps and pieces, and
-under What it is the shelf and Moving through (heard straight through, or free to move).
+under What it is the shelf and Moving through (heard straight through the first time, or free to move).

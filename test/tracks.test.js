@@ -45,7 +45,7 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   $("#toast").textContent = ""; tap("#player .pp");
   ok($("#toast").textContent === "", "play/pause on the ring says nothing");
   tap("#player .ring svg");
-  ok($("#toast").textContent === "Each day plays straight through. In Books you can move around freely.", "trying to drag a day's ring gets one quiet line: " + $("#toast").textContent);
+  ok($("#toast").textContent === "Each day plays straight through the first time. After that, and in Books, you can move around freely.", "trying to drag a day's ring gets one quiet line: " + $("#toast").textContent);
   $("#toast").textContent = ""; tap("#player .ring svg");
   ok($("#toast").textContent === "", "and only once while the player is open");
   au._t = 30; au.pause(); await wait(20);
@@ -62,6 +62,12 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   ok(st().prog.bib.done.D1 && $("#player").classList.contains("hidden"), "the day is done after its last chapter");
   w.location.hash = "#/"; await wait(100);
   ok(/Day 2 opens tomorrow/.test($("#app").textContent), "the next day stays locked until tomorrow");
+  w.location.hash = "#/step/0"; await wait(100); $('#app [data-act="play"]').click(); await wait(150);
+  ok(!$("#player").classList.contains("hidden") && !!$("#player .ring.seek") && $("#player .ring").getAttribute("role") === "slider", "a day already heard can be dragged when played again");
+  $("#toast").textContent = ""; { const ev = new w.MouseEvent("pointerdown", { bubbles: true, clientX: 0, clientY: 0 }); ev.pointerId = 1; $("#player .ring svg").dispatchEvent(ev); }
+  ok($("#toast").textContent === "", "and says nothing about playing straight through");
+  au.pause(); $('[data-act="close"]').click(); await wait(100);
+  ok(st().prog.bib.done.D1, "playing it again leaves it done");
   w.location.hash = "#/c"; await wait(100);
   ok(/Start here/.test($(".contcard").textContent) && !$("#app .glist"), "nothing played from the shelf yet: Start here, the rest folded");
   $('[data-act="allitems"]').click(); await wait(60);

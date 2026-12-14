@@ -75,7 +75,7 @@ The shape is designed before anything is recorded or written.
 
 In Sacristan, **Start a new cartridge** asks what kind (a course, readings or workouts) and sets
 out the first shape; the **director's view** shows every step and every piece of it, with the
-cartridge's own settings under What it is (its shelf, and Moving through: heard straight through
+cartridge's own settings under What it is (its shelf, and Moving through: heard straight through the first time
 or free to move). Verger's `DESIGN.md` holds the same thinking on paper: the layers, six patterns
 (daily course, reading plan, book, study, workout, archive), the brief to answer, and a two-pass
 prompt for an LLM, for when a draft helps.

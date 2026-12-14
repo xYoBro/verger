@@ -1285,7 +1285,9 @@ function ringAt(f, left) {
 }
 // Dragging around the ring moves through the recording, where the cartridge lets you (its "seek").
 const seekOf = (m) => (["anywhere", "shelf", "nowhere"].includes(m.seek) ? m.seek : m.pace === "daily" ? "shelf" : "anywhere"); // a cartridge stored before "seek" gets the default
-const canSeek = (q) => { const m = q && discs.find((d) => d.id === q.disc); return !!m && (seekOf(m) === "anywhere" || (seekOf(m) === "shelf" && q.mode === "book")); };
+// A step you've already finished can always be dragged, whatever the cartridge says: the first listen is the one heard through.
+const heardStep = (q, m) => q.mode === "step" && !!(m.steps[q.i] && S.prog[m.id] && S.prog[m.id].done[m.steps[q.i].id]);
+const canSeek = (q) => { const m = q && discs.find((d) => d.id === q.disc); return !!m && (seekOf(m) === "anywhere" || (seekOf(m) === "shelf" && q.mode === "book") || heardStep(q, m)); };
 let drag = null;
 async function seekTo(q, sec) {
   if (playing !== q) return;
@@ -1305,7 +1307,8 @@ function throughNote(q) {
   if (noted) return; noted = true;
   const m = discs.find((d) => d.id === q.disc); if (!m) return;
   const step = ((m.words && m.words.step) || "Step").toLowerCase();
-  toast(seekOf(m) === "shelf" && m.collection ? `Each ${step} plays straight through. In ${m.collection.word} you can move around freely.` : "This plays straight through. You can always go back 15 seconds.");
+  toast(seekOf(m) === "shelf" && m.collection ? `Each ${step} plays straight through the first time. After that, and in ${m.collection.word}, you can move around freely.`
+    : q.mode === "step" ? `Each ${step} plays straight through the first time. After that you can move around freely.` : "This plays straight through. You can always go back 15 seconds.");
 }
 function ringSeek(ring) {
   const frac = (e) => { const r = ring.getBoundingClientRect(), x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2); return ((Math.atan2(x, -y) / (2 * Math.PI)) + 1) % 1; };
