@@ -41,6 +41,13 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   $('[data-act="play"]').click(); await wait(150);
   ok(/Genesis 1 · 1 of 2/.test($("#player .nowt").textContent), "the player names the chapter playing: " + $("#player .nowt").textContent);
   ok(!$("#player .ring.seek") && !$("#player .knob"), "a daily step's ring can't be dragged (heard through)");
+  const tap = (sel) => { const ev = new w.MouseEvent("pointerdown", { bubbles: true }); ev.pointerId = 1; $(sel).dispatchEvent(ev); };
+  $("#toast").textContent = ""; tap("#player .pp");
+  ok($("#toast").textContent === "", "play/pause on the ring says nothing");
+  tap("#player .ring svg");
+  ok($("#toast").textContent === "Each day plays straight through. In Books you can move around freely.", "trying to drag a day's ring gets one quiet line: " + $("#toast").textContent);
+  $("#toast").textContent = ""; tap("#player .ring svg");
+  ok($("#toast").textContent === "", "and only once while the player is open");
   au._t = 30; au.pause(); await wait(20);
   ok(st().prog.bib.pos.D1 === 30, "place kept in the first chapter");
   await end();
@@ -130,6 +137,8 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   w.location.hash = "#/c/B1"; await wait(150);
   [...w.document.querySelectorAll("#app button.row")][0].click(); await wait(150);
   ok(!$("#player").classList.contains("hidden") && !$("#player .ring.seek") && !$('[data-act="skip"]'), "seek nowhere: no dragging and no Next, even on the shelf");
+  $("#toast").textContent = ""; { const ev = new w.MouseEvent("pointerdown", { bubbles: true }); ev.pointerId = 1; $("#player .ring svg").dispatchEvent(ev); }
+  ok($("#toast").textContent === "This plays straight through. You can always go back 15 seconds.", "seek nowhere says so, and points to −15: " + $("#toast").textContent);
   // "anywhere": a day of two chapters (60 + 40 s) can be dragged across both
   const any = Object.assign(JSON.parse(JSON.stringify(disc)), { id: "any", title: "Anywhere", seek: "anywhere" });
   await new Promise((res) => { const r = indexedDB.open("verger", 1); r.onsuccess = () => { const tx = r.result.transaction(["discs", "media"], "readwrite"); tx.objectStore("discs").put({ manifest: any }, "any");
