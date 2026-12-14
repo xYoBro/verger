@@ -102,6 +102,10 @@ ok(bad.warnings.length >= 2, "what wasn't understood is said: " + bad.warnings.j
   ok(t.find((m) => m.name === "Boxing").line === "Set 1 of 2 · 4:00", "a plain timer, with no weight for 0 lb: " + t.find((m) => m.name === "Boxing").line);
   ok(t.find((m) => m.name === "Pull Up").line === "Set 1 of 1 · 5 reps", "bodyweight says no weight: " + t.find((m) => m.name === "Pull Up").line);
   ok(t.every((m) => !("page" in m)), "no empty page on a rest");
+  ok(t[0].set === "Set 1 of 2" && JSON.stringify(t[0].figs) === '[["10+","reps"]]' && t[0].how === "In 0:30, as many as you can · Left", "big numbers for a timed set: " + JSON.stringify([t[0].set, t[0].figs, t[0].how]));
+  ok(t.find((m) => m.name === "Boxing").figs === undefined, "a plain timer has no big numbers");
+  const mx = L.toSteps(L.parse("# Week 1\n## Day A\nBench / 1x5+ 150lb (Max)\n")).steps[0].panels[0].guided.moves[0];
+  ok(JSON.stringify(mx.figs) === '[["5+","reps"],["150","lb"]]' && mx.how === "As many as you can" && !/Max/.test(mx.line), "a Max label isn't said twice: " + mx.line + " / " + mx.how);
   const n = L.toSteps(L.parse("# Week 1\n## Day A\n// Rotate open. [Demo](https://example.com/v/1)\nPower Pull / 1x10\n"));
   ok(n.steps[0].panels[0].guided.moves[0].note === "Rotate open." && n.warnings.some((w) => /Web links/.test(w)), "a web link in a note is left out, and said");
 }

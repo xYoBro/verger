@@ -37,15 +37,15 @@ const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") 
   ok(!/Squat cues|Workout/.test(t) && /Afterwards/.test(t), "before the workout: its pages stay hidden, Afterwards shows");
   await shot("w1-today");
 
-  await page.click('a.pill:has-text("Start")'); await page.waitForSelector(".stepname");
+  await page.click('a.pill:has-text("Start")'); await page.waitForSelector(".wname");
   t = await text();
-  ok(/1 of 6/.test(t) && /SQUAT/i.test(await page.textContent(".stepname")) && /Set 1 of 2/.test(t) && /Brace before/.test(t), "first move: Squat, set 1, its note, 1 of 6");
-  ok((await page.textContent(".sticky .btn")).trim() === "Rest 0:03", "the button names the rest and its time");
+  ok(/1 of 6/.test(t) && /SQUAT/i.test(await page.textContent(".wname")) && /Set 1 of 2/.test(t) && /Brace before/.test(t), "first move: Squat, set 1, its note, 1 of 6");
+  ok((await page.textContent(".sticky .btn")).trim() === "Done · rest 0:03", "the button says the set is done and names the rest and its time");
   await shot("w2-set");
 
   await page.click('[data-act="wnext"]'); await page.waitForSelector(".wring");
   t = await text();
-  ok(/Next: Squat · Set 2 of 2/.test(t) && /Feet shoulder width/.test(t) && await page.isVisible('[data-act="wskip"]'), "rest: ring, what's next, the page, Skip rest");
+  ok(/Next\s*Squat\s*Set 2 of 2/i.test(t) && /Feet shoulder width/.test(t) && await page.isVisible('[data-act="wskip"]'), "rest: ring, what's next, the page, Skip rest");
   ok(await page.evaluate(() => { const a = document.querySelector("#audio"); return a.src.startsWith("blob:") && !a.paused; }), "rest: the timing sound plays (keeps time with the screen off)");
   await shot("w3-rest");
   await page.waitForSelector('[data-act="wnext"]', { timeout: 6000 });
@@ -60,9 +60,9 @@ const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") 
 
   await page.click('[data-act="wnext"]'); await page.waitForSelector(".wring");
   await until(/5 of 6/);
-  ok(/PLANK/i.test(await page.textContent(".stepname")), "auto: the rest moves on to the plank by itself");
+  ok(/PLANK/i.test(await page.textContent(".wname")), "auto: the rest moves on to the plank by itself");
   await until(/6 of 6/);
-  ok(/Stretch/i.test(await page.textContent(".stepname")) && (await page.textContent(".sticky .btn")).trim() === "Finish", "auto: the timed plank moves on; the last move's button finishes");
+  ok(/Stretch/i.test(await page.textContent(".wname")) && (await page.textContent(".sticky .btn")).trim() === "Finish", "auto: the timed plank moves on; the last move's button finishes");
 
   await page.click('[data-act="wend"]'); await until(/How did the second set feel/);
   ok(/#\/p\/0\/after$/.test(await page.evaluate(() => location.hash)), "finishing opens Afterwards");
@@ -76,7 +76,7 @@ const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") 
   ok(true, "a rest's page opens from the day");
 
   // skipping a rest
-  await page.goto(URL0 + "#/p/0/lift"); await page.waitForSelector(".stepname");
+  await page.goto(URL0 + "#/p/0/lift"); await page.waitForSelector(".wname");
   await page.click('[data-act="wnext"]'); await page.waitForSelector('[data-act="wskip"]');
   await page.click('[data-act="wskip"]'); await until(/3 of 6/);
   ok(await page.evaluate(() => document.querySelector("#audio").paused), "Skip rest goes straight on and stops the sound");
@@ -91,10 +91,10 @@ const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") 
   await page.setInputFiles("#pickDisc", liftPath); await toast(/loaded/);
   await page.goto(URL0 + "#/"); await page.waitForSelector("h1.big");
   ok(/Push/.test(await text()) && await page.isVisible('a.pill:has-text("Start")'), "from Liftoscript: the day is named Push and starts with Start");
-  await page.click('a.pill:has-text("Start")'); await page.waitForSelector(".stepname");
-  ok(/Set 1 of 2 · 8 reps · 95 lb/.test(await text()) && /Slow on the way down/.test(await text()) && (await page.textContent(".sticky .btn")).trim() === "Rest 0:03", "from Liftoscript: the first set, its note, then a 3 second rest");
+  await page.click('a.pill:has-text("Start")'); await page.waitForSelector(".wname");
+  ok(/Set 1 of 2/i.test(await text()) && (await page.innerText(".figs")).replace(/\s+/g, " ").trim() === "8 reps 95 lb" && /Slow on the way down/.test(await text()) && (await page.textContent(".sticky .btn")).trim() === "Done · rest 0:03", "from Liftoscript: the first set, its note, then a 3 second rest");
   await page.click('[data-act="wnext"]'); await page.waitForSelector('[data-act="wnext"]', { timeout: 6000 });
-  ok((await page.textContent(".sticky .btn")).trim() === "Bench Press" && /Next: Bench Press · Set 2 of 2/.test(await text()), "from Liftoscript: when the rest runs out, the next set is one tap away");
+  ok((await page.textContent(".sticky .btn")).trim() === "Bench Press" && /Next\s*Bench Press\s*Set 2 of 2 · 8 reps · 95 lb/i.test(await text()), "from Liftoscript: when the rest runs out, the next set is one tap away");
 
   ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
   await browser.close();

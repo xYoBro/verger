@@ -143,13 +143,18 @@ A move can be an object instead of `[name, line]`:
 |---|---|---|
 | `name` | required | Shown in capitals over the move, and on the button that leads to it. |
 | `line` | | The one line under the name: sets, reps, weight. |
+| `set` | | Small capitals over the name, such as "Set 2 of 3". |
+| `figs` | | The numbers to read at arm's length, as `[value, unit]` pairs, such as `[["8", "reps"], ["135", "lb"]]`. Shown big, in place of `line`. Keep `line` too: it is what the "Next" block and older copies of Verger show. |
+| `how` | | A short line under the numbers, such as "As many as you can" or "In 0:30 · Left". |
 | `note` | | A small line under that. |
-| `seconds` | | Makes the move a countdown on a ring, with what comes next under it and a quiet **Skip**. A soft bell rings when it runs out. The button that leads to it shows the time ("Rest 1:30"). |
+| `seconds` | | Makes the move a countdown on a ring, with what comes next under it and a quiet **Skip rest** (or **Done early** on a timed set). A soft bell rings when it runs out. The button that leads to it shows the time ("Rest 1:30"). |
 | `page` | | The `id` of another panel on the same step. Its blocks show under the move instead of this panel's own. Until the step is done, the panels named this way, and the start panel, are left off the step's rows; afterwards they all stay under the day. |
 | `advance` | | What happens when a countdown runs out: `tap` (default) shows the button to the next move; `auto` goes on by itself. Set it on `guided` for the whole panel, or on a move. |
 
 A walk-through with object moves shows "3 of 24" and a thin bar instead of a
-mark per move, so it can be long. The place in it is kept for the day, so leaving
+mark per move, so it can be long. One move fills the screen, with one button
+that says what it does ("Done · rest 2:00"); the panel's own list of the day folds
+away under **The whole workout**. The place in it is kept for the day, so leaving
 and coming back carries on at the same move. While it is open the screen is kept
 on where the phone allows. The countdown is a sound file made on the phone (quiet,
 then the bell), so it keeps time with the screen off, and it is set to mix with

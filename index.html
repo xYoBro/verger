@@ -98,7 +98,21 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .wring .bar{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
 .wring b{position:absolute;inset:0;display:grid;place-items:center;font:400 46px/1 var(--serif);font-variant-numeric:tabular-nums}
 .wnext{color:var(--ink2);font-size:16px;line-height:1.4;text-align:center;margin:8px 0 0}
-.wnote{color:var(--ink3);font-size:15px;line-height:1.45;margin:10px 0 0}
+.wnote{color:var(--ink3);font-size:15px;line-height:1.45;margin:14px 0 0}
+.whead{display:flex;justify-content:space-between;gap:12px;margin-top:3vh;color:var(--ink3);font-size:14px;font-variant-numeric:tabular-nums}
+.wtop{margin-top:6vh;min-height:12px}
+h1.big.wname{margin-top:12px}
+.figs{display:flex;gap:34px;margin:26px 0 0}
+.figs b{display:block;font:400 64px/1 var(--serif);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.figs span{display:block;margin-top:8px;color:var(--ink3);font-size:15px}
+.figs.sm{gap:22px;margin:10px 0 0}.figs.sm b{font-size:26px}.figs.sm span{margin-top:4px;font-size:13px}
+.whow{font:italic 400 20px/1.35 var(--serif);color:var(--ink2);margin:18px 0 0}
+.wthen{color:var(--ink3);font-size:15px;margin:22px 0 0}
+.wup{margin:26px 0 0;padding-top:18px;border-top:1px solid var(--line)}
+.wupname{font:400 24px/1.2 var(--serif);margin-top:10px}.wup p{margin:6px 0 0;color:var(--ink2);font-size:16px}
+.wall{margin:30px 0 0;border-top:1px solid var(--line)}
+.wall summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--ink3);font-size:15px}
+.wall summary::-webkit-details-marker{display:none}.wall summary::after{content:"Show";margin-left:auto}.wall[open] summary::after{content:"Hide"}
 .sticky{position:sticky;bottom:calc(var(--bot) + 76px);padding-top:16px;background:linear-gradient(to bottom,transparent,var(--bg) 30%)}
 .blocks h3{font:600 13px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin:38px 0 12px}
 .blocks h4{font:400 20px/1.2 var(--serif);margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -694,7 +708,7 @@ function vPanel(i, pid) {
   const s = D.steps[i], pn = (s.panels || []).find((x) => x.id === pid);
   if (!pn || waitDays(i) > 0) return vStep(i);
   const head = `<a class="back" href="#/step/${i}" data-act="back">${ICON.back}${esc(s.label)}</a><div class="eyebrow" style="margin-top:3vh">${esc(pn.title)}</div>`;
-  if (isWork(pn)) return vWork(i, s, pn, head);
+  if (isWork(pn)) return vWork(i, s, pn);
   if (pn.guided) {
     const mv = pn.guided.moves, k = Math.min(guidedStep, mv.length - 1), last = k === mv.length - 1;
     return `${head}<h2 class="page-title">${esc(pn.heading || s.title)}</h2>
@@ -722,28 +736,40 @@ function wCur() {
 }
 const wLabel = (m) => m.name + (m.seconds ? " " + mmss(m.seconds) : "");
 const wAdvance = (pn, m) => m.advance || pn.guided.advance || "tap";
-function vWork(i, s, pn, head) {
+// One move at a time, made to be read at arm's length mid-set: the set over the exercise's name, the numbers big, one
+// button that says what pressing it does. A countdown is a ring with what comes next under it. The panel's own list of
+// the day folds away under "The whole workout"; a move's page (verger.json "page") shows in its place.
+const figs = (f, small) => f && f.length ? `<div class="figs${small ? " sm" : ""}">${f.map(([v, u]) => `<div><b>${esc(v)}</b><span>${esc(u)}</span></div>`).join("")}</div>` : "";
+const wSum = (m) => m.figs ? [m.set, ...m.figs.map(([v, u]) => v + " " + u)].filter(Boolean).join(" · ") : m.line || "";
+function vWork(i, s, pn) {
   WC = { i, pid: pn.id };
   const mv = pn.guided.moves.map(moveOf), w = wState(s, pn), k = Math.min(w.k, mv.length - 1), m = mv[k], nx = mv[k + 1];
   if (m.seconds && !w.until) { w.until = Date.now() + m.seconds * 1000; save(); }
   const end = `<button class="btn" style="margin-top:0" data-act="wend">${esc(pn.guided.end || "Done")}</button>`;
-  const go = nx ? `<button class="btn" style="margin-top:0" data-act="wnext">${esc(wLabel(nx))}</button>` : end;
+  const go = (lead) => nx ? `<button class="btn" style="margin-top:0" data-act="wnext">${esc(lead ? lead + " · " + wLabel(nx).replace(/^Rest/, "rest") : wLabel(nx))}</button>` : end;
   const page = m.page && (s.panels || []).find((x) => x.id === m.page);
+  const head = `<a class="back" href="#/step/${i}" data-act="back">${ICON.back}${esc(s.label)}</a>
+    <div class="whead"><span>${esc(pn.heading || s.title)}</span><span>${k + 1} of ${mv.length}</span></div><div class="pbar" style="margin:10px 0 0"><i style="width:${((100 * k) / mv.length).toFixed(1)}%"></i></div>`;
+  const rest = /^rest$/i.test(m.name);
   let mid, btn;
   if (m.seconds) {
     const left = Math.max(0, (w.until - Date.now()) / 1000);
-    mid = `${m.line ? `<p class="wnext">${inline(m.line)}</p>` : ""}
+    const top = rest ? `<div class="eyebrow wtop">Rest</div>` : `<div class="eyebrow wtop">${esc(m.set || "")}</div><h1 class="big wname">${esc(m.name)}</h1>${figs(m.figs)}`;
+    mid = `${top}
       <div class="wring" data-s="${m.seconds}"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="${(295.3 * (1 - left / m.seconds)).toFixed(1)}"/></svg><b>${mmss(Math.ceil(left))}</b></div>
-      ${nx ? `<p class="wnext">Next: ${esc(nx.name)}${nx.line ? " · " + inline(nx.line) : ""}</p>` : ""}`;
-    btn = left > 0 ? `<button class="textlink" style="margin-top:0" data-act="wskip">Skip ${esc(m.name.toLowerCase())}</button>` : go;
+      ${!rest && (m.how || (!m.figs && m.line)) ? `<p class="wnext">${inline(m.how || m.line)}</p>` : ""}
+      ${m.note ? `<p class="wnote">${inline(m.note)}</p>` : ""}
+      ${nx ? `<div class="wup"><div class="eyebrow">Next</div><div class="wupname">${esc(nx.name)}</div>${wSum(nx) ? `<p>${inline(wSum(nx))}</p>` : ""}</div>` : ""}`;
+    btn = left > 0 ? `<button class="textlink" style="margin-top:0" data-act="wskip">${rest ? "Skip rest" : "Done early"}</button>` : go();
   } else {
-    mid = `<p class="stepline">${inline(m.line || "")}</p>`;
-    btn = go;
+    mid = `<div class="eyebrow wtop">${esc(m.set || "")}</div><h1 class="big wname">${esc(m.name)}</h1>
+      ${m.figs ? figs(m.figs) + (m.how ? `<p class="whow">${inline(m.how)}</p>` : "") : `<p class="stepline">${inline(m.line || "")}</p>`}`;
+    btn = go("Done");
   }
-  return `${head}<h2 class="page-title">${esc(pn.heading || s.title)}</h2>
-    <p class="wcount">${k + 1} of ${mv.length}</p><div class="pbar" style="margin:8px 0 26px"><i style="width:${((100 * k) / mv.length).toFixed(1)}%"></i></div>
-    <div class="stepname">${esc(m.name)}</div>${mid}${m.note ? `<p class="wnote">${inline(m.note)}</p>` : ""}
-    <div class="blocks">${blocks(page ? page.blocks : pn.blocks)}</div>
+  const after = nx && !m.seconds && /^rest$/i.test(nx.name) && mv[k + 2] ? `<p class="wthen">Then ${esc(mv[k + 2].name)}${mv[k + 2].set ? ", " + esc(mv[k + 2].set.toLowerCase()) : ""}</p>` : "";
+  const list = (pn.blocks || []).length ? `<details class="wall"><summary>The whole workout</summary><div class="blocks">${blocks(pn.blocks)}</div></details>` : "";
+  return `${head}${mid}${m.note && !m.seconds ? `<p class="wnote">${inline(m.note)}</p>` : ""}${after}
+    ${page ? `<div class="blocks">${blocks(page.blocks)}</div>` : ""}${list}
     <div class="sticky">${btn}</div>`;
 }
 function wGo(k) {
