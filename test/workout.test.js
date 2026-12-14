@@ -82,6 +82,20 @@ const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") 
   ok(await page.evaluate(() => document.querySelector("#audio").paused), "Skip rest goes straight on and stops the sound");
   ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("verger.v1")); return s.prog["fixture-workout"].done["w-01"] !== undefined; }), "doing a finished workout again keeps it done");
 
+  // a cartridge made from a Liftoscript program plays the same way
+  const L = require("../tools/liftoscript.js");
+  const made = L.toSteps(L.parse("# Week 1\n## Push\n// Slow on the way down\nBench Press / 2x8 / 95lb / 3s\nDips / 1x10\n## Day 2\nPlank / 1x1 2s|0s auto\n"));
+  const lift = { verger: 1, id: "fixture-lift", title: "Made from Liftoscript", groups: made.groups, steps: made.steps };
+  const liftPath = path.join(tmp, "Lift.verger.zip"); fs.writeFileSync(liftPath, F.zip({ "verger.json": JSON.stringify(lift) }));
+  await page.evaluate(() => { document.querySelector("#toast").textContent = ""; });
+  await page.setInputFiles("#pickDisc", liftPath); await toast(/loaded/);
+  await page.goto(URL0 + "#/"); await page.waitForSelector("h1.big");
+  ok(/Push/.test(await text()) && await page.isVisible('a.pill:has-text("Start")'), "from Liftoscript: the day is named Push and starts with Start");
+  await page.click('a.pill:has-text("Start")'); await page.waitForSelector(".stepname");
+  ok(/Set 1 of 2 · 8 reps · 95 lb/.test(await text()) && /Slow on the way down/.test(await text()) && (await page.textContent(".sticky .btn")).trim() === "Rest 0:03", "from Liftoscript: the first set, its note, then a 3 second rest");
+  await page.click('[data-act="wnext"]'); await page.waitForSelector('[data-act="wnext"]', { timeout: 6000 });
+  ok((await page.textContent(".sticky .btn")).trim() === "Bench Press" && /Next: Bench Press · Set 2 of 2/.test(await text()), "from Liftoscript: when the rest runs out, the next set is one tap away");
+
   ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
   await browser.close();
   console.log(results.join("\n"));
