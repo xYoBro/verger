@@ -565,7 +565,7 @@ const awayDays = () => {
   const [y, m, d] = ds[ds.length - 1].split("-").map(Number), t = new Date();
   return Math.max(0, Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(y, m - 1, d)) / 864e5) - 1);
 };
-const markDone = (s) => { prog().done[s.id] = today(); delete prog().pos[s.id]; touch(D.id); save(); };
+const markDone = (s) => { if (!prog().done[s.id]) prog().done[s.id] = today(); delete prog().pos[s.id]; touch(D.id); save(); }; // hearing a finished step again keeps the day it was first finished, so it can't hold back today's step
 const groupOf = (s) => D.groups.findIndex((g) => g.id === s.group);
 const groupLabel = (s) => { const i = groupOf(s); return i < 0 ? D.title : `${D.words.group} ${i + 1} · ${D.groups[i].title}`; };
 // A step plays one recording (audio) or several in a row (tracks).

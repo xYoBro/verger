@@ -98,6 +98,9 @@ unplayed shelf, and the daily reminder's calendar file.
 `node test/doors.test.js` (plain DOM) checks a shelf behind two doors: the switch and the door it remembers,
 sections folded with their counts, chapters recorded in parts counted once, and a shelf without doors left as it was.
 
+`node test/replay.test.js` (plain DOM) checks hearing a finished day again: it can be dragged, it keeps the day it was
+first finished, and it doesn't hold back the day that's open today.
+
 `node test/workout.test.js` walks through a workout cartridge (sets, timed rests on tap and on auto, a page
 during a rest, carrying on, finishing).
 
