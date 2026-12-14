@@ -56,8 +56,10 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   w.location.hash = "#/"; await wait(100);
   ok(/Day 2 opens tomorrow/.test($("#app").textContent), "the next day stays locked until tomorrow");
   w.location.hash = "#/c"; await wait(100);
+  ok(/Start here/.test($(".contcard").textContent) && !$("#app .glist"), "nothing played from the shelf yet: Start here, the rest folded");
+  $('[data-act="allitems"]').click(); await wait(60);
   ok(/Every book, any time/.test($("#app").textContent) && /The Pentateuch/.test($("#app").textContent) && /2 of 3 heard/.test($("#app").textContent), "Books: sections, and what's been heard: " + $("#app .glist .row").textContent.trim());
-  ok(!$(".contcard"), "no Continue card before a book is begun");
+  ok(!/Continue/.test($("#app").textContent), "no Continue card before a book is begun");
   w.location.hash = "#/c/B1"; await wait(100);
   const rows = [...w.document.querySelectorAll("#app button.row")];
   ok(rows.length === 3 && rows[0].querySelector(".mark") && rows[1].querySelector(".mark") && !rows[2].querySelector(".mark"), "a book lists its chapters, heard ones ticked");
