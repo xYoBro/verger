@@ -30,6 +30,7 @@ Start from the nearest one and change only what the content asks for.
 | **Reading plan** | `daily` + shelf | Tracks (the day's readings) | After panel: guided moves and the day's question | A text read through on a plan, with every book on the shelf |
 | **Book** | `free`, groups as parts | Tracks, a chapter each | Little or nothing | A book read aloud |
 | **Study** | `free` or `daily` | **Done** (no audio) | Passages, lists, images, files, questions | Reading and reflection without recordings |
+| **Workout** | `free`, groups as weeks | **Start**: a walk-through of sets and timed rests | Pages shown during rests, kept under the day afterwards; an after panel if wanted | A training program: what to do and how long to rest (see the recipe below) |
 | **Archive** | Shelf only | Tracks | A date and a note per item | Family recordings, game nights (needs shelf-only cartridges, not built yet) |
 
 ## The brief
@@ -37,7 +38,7 @@ Start from the nearest one and change only what the content asks for.
 Answer these before anything is written. They are also the top of the LLM prompt below.
 
 - **Who and why:** who it's for, and what they should come away with.
-- **Pattern:** one of the five above, or what differs from the nearest.
+- **Pattern:** one of the six above, or what differs from the nearest.
 - **Length and pace:** how many steps, how long each, daily or free.
 - **Words:** what a step and a group are called (Day, Stage, Session, Chapter).
 - **Main action:** recorded, read on screen, or both.
@@ -110,9 +111,54 @@ The Markdown subset, one piece to one block:
 `tools/pages.js` does the converting (in a browser or with `node tools/pages.js page.md`), and
 names the file's title from its name: `02 The map.md` is "The map". A file's number sets its order.
 
+## Recipe: a workout
+
+A workout is a bolt-on. It uses the same steps, panels and guided moves as a course; nothing else
+in Verger changes for it, and it never tracks or changes the weights (progression stays wherever the
+program came from, such as Liftosaur).
+
+**From a program.** Write the program in Liftoscript (Liftosaur's plain text, or the plain workouts
+file below) and let `tools/liftoscript.js` make the steps. Don't write workout moves by hand.
+
+```
+# Week 1
+## Push
+// Pause at the bottom
+/// page: Bench cues.md
+Bench Press / 3x8 / 95lb / 90s
+Plank / 3x1 45s|30s auto
+```
+
+- One step per day (`lift-w01-d1`: week 1, day 1), a group per week when there's more than one.
+  Ids come from the week and day, so editing a day's exercises keeps its place on the phone.
+- `// lines` above an exercise show as its note on the first set; above a day, as the day's aim.
+- `/// page: file.md` (hidden from Liftosaur) shows that page during the rests after the exercise,
+  and lists it under the day once the workout is done. The page goes through `tools/pages.js` like any other.
+- A rest with no time given is 2:00. Timed sets (`45s|30s`) count down; `auto` moves on by itself.
+  The whole cartridge can be set to `auto` (move on after every rest) or `tap` (wait for a tap: the default).
+- Supersets take one set of each in turn, then rest. Warm-ups come first, with a minute's rest unless given.
+- Progression, logging and scripts are left out, with a note saying so.
+
+**The plain workouts file.** `L.toText(...)` writes the program as plain Liftoscript, one exercise a
+line, with reuse, repeats and templates written out. It reads back to the same program, so it can be
+edited by hand in a text editor if the original program file is ever gone. Only one file is the
+source at a time: the program, or the plain file, never both.
+
+**One day, worked through.** `Bench Press / 2x8 / 95lb / 90s` then `Dips / 1x10` gives these moves:
+
+| Move | Shows | Button to it |
+|---|---|---|
+| Bench Press | Set 1 of 2 · 8 reps · 95 lb, and the note | **Start** on the day |
+| Rest | A 1:30 ring, "Next: Bench Press · Set 2 of 2", the page if one is named | Rest 1:30 |
+| Bench Press | Set 2 of 2 · 8 reps · 95 lb | Bench Press (after the bell) |
+| Rest | A 1:30 ring, "Next: Dips · Set 1 of 1" | Rest 1:30 |
+| Dips | Set 1 of 1 · 10 reps | Dips |
+| | | **Finish**: the day is done |
+
 ## Check it
 
-Zip `verger.json` with any media at the zip's root and load it in Verger (**Load a cartridge**).
-Verger refuses a malformed cartridge and says why. Walk the first steps on a phone before
+Run the one cartridge check: `node tools/check.js "A Course.verger.zip"`. It runs Verger's own
+load check and names anything a phone would trip on later. Then load it in Verger (**Load a
+cartridge**): Verger refuses a malformed cartridge and says why. Walk the first steps on a phone before
 sharing it. A cartridge made in a studio app gets the same shape from that app's settings,
 so design it here first and set those settings to match.
