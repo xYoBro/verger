@@ -23,6 +23,10 @@ showing where you are and what this step needs.
   open shelf (a Bible's books, a book's chapters) that plays any time, even when the
   daily path is locked, and remembers each item's place. A cartridge can also be a shelf
   alone (family recordings by year, say), with each item's date under its name.
+- **Never lost.** Every screen below the tabs has one back line at its top that names where it goes and
+  goes there: the screen you came from, or, opened fresh, the place the screen belongs. The phone's own
+  Back agrees with it. Coming back puts you where you were (how far down a list, which stage of the
+  days, which move of a guided reading), and the tab you came from stays lit.
 
 ## Use it on an iPhone
 
@@ -86,7 +90,7 @@ Sacristan's cartridge tests run it on every cartridge. Its test: `node test/chec
 
 ### The look lock
 
-`node test/look.test.js` photographs every screen (41) of a 90-day-style course and a Bible-style plan
+`node test/look.test.js` photographs every screen (46) of a 90-day-style course and a Bible-style plan
 (made from `test/fixtures.js`) and compares them with the approved pictures in `test/look/`.
 If anything on those screens changes, even by a pixel or a word, it fails, puts the new pictures in
 `test/look/new/` and lists the changed words. Run it before and after every change to Verger. Only the
@@ -104,6 +108,10 @@ shelf with no Today or steps tab, shows each item's date, and says on Cartridges
 
 `node test/replay.test.js` (plain DOM) checks hearing a finished day again: it can be dragged, it keeps the day it was
 first finished, and it doesn't hold back the day that's open today.
+
+`node test/nav.test.js` (real Chrome) checks getting around: each back line names the screen it lands on, the
+phone's Back agrees, coming back keeps your place on a screen, the lit tab, removing the cartridge in use, a place
+file waiting, and the workout bell on arrival and mid-rest.
 
 `node test/workout.test.js` walks through a workout cartridge (sets, timed rests on tap and on auto, a page
 during a rest, carrying on, finishing).

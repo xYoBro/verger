@@ -75,8 +75,10 @@ const seen = {}, failed = [];
   await tab("Library"); await shot("07-course-library");
   await go("#/lib/words"); await shot("08-course-page");
   await page.click('[data-act="cue"]'); await shot("09-course-page-first-letters");
-  await go("#/lib/week"); await shot("10-course-weekday");
-  await go("#/lib/how"); await shot("11-course-facts");
+  // A listener reaches each page from the Library (a back line names the screen it goes to, so going page to page by
+  // address would name the page before).
+  await go("#/lib"); await go("#/lib/week"); await shot("10-course-weekday");
+  await go("#/lib"); await go("#/lib/how"); await shot("11-course-facts");
 
   await page.clock.setFixedTime(TUESDAY); await go("#/"); await page.reload(); await page.waitForSelector("h1.big");
   await shot("12-course-day1-today");
