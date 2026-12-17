@@ -78,6 +78,8 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .ring .pp svg{width:40px;height:40px;transform:none}
 #player .under{display:flex;align-items:center;justify-content:space-between;width:min(72vw,280px);color:#9C948A;font-size:15px;font-variant-numeric:tabular-nums}
 #player .under button{min-height:44px;min-width:44px;color:#9C948A}
+#player .stop{margin-top:14px;height:36px;padding:0 16px;border-radius:18px;border:1px solid rgba(236,230,220,.18);color:#9C948A;font-size:15px}
+#player .stop.on{background:rgba(216,164,140,.14);border-color:transparent;color:#D8A48C}
 /* Pages and blocks */
 .page-title{font:400 32px/1.15 var(--serif);margin:6px 0 0}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;height:56px;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-weight:600;margin-top:40px}
@@ -1237,7 +1239,8 @@ function vShelf() {
 /* ---------- player ---------- */
 // One queue plays everything: a step's one recording, a step's tracks in a row, or a book on the free shelf.
 // playing = { disc, mode: "step" | "book", i, item, list: [{ key, id, src, title, seconds }], k, ctx }
-let curId = null, curURL = null, curCtx = null, playing = null, lastSave = 0, nextURL = null;
+let curId = null, curURL = null, curCtx = null, playing = null, lastSave = 0, nextURL = null, pausedAt = 0;
+const BACKUP = 3, LONG_PAUSE = 60000; // seconds heard again on resume; how long a pause is before play backs up
 const before = (q) => q.list.slice(0, q.k).reduce((a, t) => a + (t.seconds || 0), 0);
 const total = (q) => (q.list.every((t) => t.seconds) ? q.list.reduce((a, t) => a + t.seconds, 0) : 0);
 function locate(list, at) { let k = 0; while (k < list.length - 1 && list[k].seconds && at >= list[k].seconds) { at -= list[k].seconds; k++; } return [k, at]; }
@@ -1256,7 +1259,7 @@ async function readAhead() {
   const t = q.list[q.k + 1], b = await tx("media", "readonly", (st) => st.get(D.id + "/" + t.src)).catch(() => null);
   if (b && playing === q && q.k + 1 < q.list.length && q.list[q.k + 1] === t) nextURL = { key: t.key, url: URL.createObjectURL(b) };
 }
-async function loadTrack(k, at) {
+async function loadTrack(k, at, back) {
   const q = playing, t = q.list[k];
   if (curId !== t.key || curCtx !== q.ctx) {
     let u = null;
@@ -1264,7 +1267,9 @@ async function loadTrack(k, at) {
     else { const b = await blobOf(t.src); if (!b) return false; u = URL.createObjectURL(b); }
     if (curURL) URL.revokeObjectURL(curURL);
     audio.pause(); curURL = u; curId = t.key; curCtx = q.ctx; audio.src = u; audio.load();
-    if (at) audio.addEventListener("loadedmetadata", () => { if (at < audio.duration - 5) audio.currentTime = at; }, { once: true });
+    // Picking up a saved place (back) starts a few seconds early, so the listener hears the end of the thought again.
+    if (at) audio.addEventListener("loadedmetadata", () => { if (at < audio.duration - 5) audio.currentTime = back ? Math.max(0, at - BACKUP) : at; }, { once: true });
+    pausedAt = 0;
   }
   q.k = k; session(); head(); readAhead();
   return true;
@@ -1298,7 +1303,7 @@ function draw() {
     <div class="t">${top}</div>
     <div class="ring${free ? " seek" : ""}"${free ? ' role="slider" tabindex="0" aria-label="Place in the recording"' : ""}><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/>${free ? '<circle class="knob" cx="97" cy="50" r="3"/>' : ""}</svg>
       <button class="pp" data-act="toggle" aria-label="Pause">${ICON.pause}</button></div>
-    <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(s ? lenLabel(s) : "")}</span>${right}</div>`;
+    <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(s ? lenLabel(s) : "")}</span>${right}</div>${it && q.list.length > 1 ? `<button class="stop${q.stopAfter ? " on" : ""}" data-act="stopafter" aria-pressed="${q.stopAfter ? "true" : "false"}">Stop after this ${esc(D.collection.unit)}</button>` : ""}`;
   P.classList.remove("hidden"); $("#tabs").classList.add("hidden"); $("#toast").classList.remove("show"); noted = false;
   if (free) ringSeek($(".ring", P));
   else $(".ring", P).addEventListener("pointerdown", (e) => { if (!e.target.closest(".pp") && playing) throughNote(playing); });
@@ -1310,7 +1315,7 @@ async function openPlayer(i) {
   const list = s.tracks ? s.tracks.map(asItem) : [{ key: D.id + "/" + s.id, src: s.audio, title: s.title, seconds: 0 }];
   const was = playing, [k, at] = locate(list, prog().pos[s.id] || 0);
   playing = { disc: D.id, mode: "step", i, list, k, ctx: "s/" + s.id };
-  if (!(await loadTrack(k, at))) { playing = was; return; }
+  if (!(await loadTrack(k, at, true))) { playing = was; return; }
   touch(D.id); save(); draw();
   try { await audio.play(); } catch (e) { paint(); }
 }
@@ -1321,7 +1326,7 @@ async function openBook(id, from) {
   if (from != null) { k = Math.max(0, Math.min(from, list.length - 1)); if (c.at[id] && c.at[id].k === k) at = c.at[id].t || 0; } // the chapter it paused in carries on where it stopped
   else if (c.at[id] && c.at[id].k < list.length) { k = c.at[id].k; at = c.at[id].t || 0; }
   playing = { disc: D.id, mode: "book", item: id, list, k, ctx: "b/" + id + "/" + k + "/" + Date.now() };
-  if (!(await loadTrack(k, at))) { playing = was; return; }
+  if (!(await loadTrack(k, at, true))) { playing = was; return; }
   c.last = id; touch(D.id); keepPos(); draw();
   try { await audio.play(); } catch (e) { paint(); }
 }
@@ -1420,8 +1425,12 @@ const keepPos = () => {
 };
 function closePlayer() { audio.pause(); P.classList.add("hidden"); $("#tabs").classList.remove("hidden"); route(); }
 audio.addEventListener("timeupdate", () => { paint(); if (Date.now() - lastSave > 4000) { lastSave = Date.now(); keepPos(); } });
-audio.addEventListener("play", paint);
-audio.addEventListener("pause", () => { paint(); if (!audio.ended) keepPos(); });
+audio.addEventListener("play", () => {
+  // After a long pause the player backs up a few seconds, so the listener finds the thread again.
+  if (pausedAt && playing && !isRest() && Date.now() - pausedAt >= LONG_PAUSE && audio.currentTime > 0) audio.currentTime = Math.max(0, audio.currentTime - BACKUP);
+  pausedAt = 0; paint();
+});
+audio.addEventListener("pause", () => { paint(); if (!audio.ended) { keepPos(); if (playing && !isRest()) pausedAt = Date.now(); } });
 audio.addEventListener("loadedmetadata", () => {
   if (curId && isFinite(audio.duration)) {
     S.durs[curId] = audio.duration; save();
@@ -1434,6 +1443,11 @@ audio.addEventListener("ended", async () => {
   const q = playing;
   if (!q || q.disc !== (D && D.id)) return;
   if (q.list[q.k].id) heard(q.list[q.k]);
+  if (q.mode === "book" && q.stopAfter && q.k < q.list.length - 1) { // asked to stop: the place moves on to the next one, and nothing plays
+    q.stopAfter = false;
+    if (await loadTrack(q.k + 1, 0)) { keepPos(); draw(); paint(); toast(`Stopped. Next time, ${q.list[q.k].title}`); }
+    return;
+  }
   if (q.k < q.list.length - 1) { // the next recording follows straight on
     if (await loadTrack(q.k + 1, 0)) { keepPos(); audio.play().catch(paint); }
     return;
@@ -1456,6 +1470,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "back15") audio.currentTime = Math.max(0, audio.currentTime - 15);
   else if (a === "book") openBook(b.dataset.id, b.dataset.k != null ? Number(b.dataset.k) : null);
   else if (a === "skip") skip(1);
+  else if (a === "stopafter") { if (playing && playing.mode === "book") { playing.stopAfter = !playing.stopAfter; b.classList.toggle("on", playing.stopAfter); b.setAttribute("aria-pressed", String(playing.stopAfter)); } }
   else if (a === "close") closePlayer();
   else if (a === "disc") $("#pickDisc").click();
   else if (a === "media") $("#pickMedia").click();

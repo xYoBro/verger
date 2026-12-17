@@ -88,13 +88,13 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   ok(/Paused here/.test([...w.document.querySelectorAll("#app button.row")][2].textContent), "the chapter shows Paused here");
   [...w.document.querySelectorAll("#app button.row")][2].click(); await wait(150);
   au.dispatchEvent(new w.Event("loadedmetadata")); await wait(20);
-  ok(au.currentTime === 12, "tapping the paused chapter carries on where it stopped, not from the start: " + au.currentTime);
+  ok(au.currentTime === 9, "tapping the paused chapter carries on 3 s before where it stopped, not from the start: " + au.currentTime);
   const ring = $("#player .ring");
   ok(ring.classList.contains("seek") && !!$("#player .knob") && ring.getAttribute("role") === "slider", "on the shelf the ring can be dragged");
   ring.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200, right: 200, bottom: 200 });
   const pe = (type, x, y) => { const ev = new w.MouseEvent(type, { bubbles: true, clientX: x, clientY: y }); ev.pointerId = 1; ring.dispatchEvent(ev); };
   pe("pointerdown", 200, 100); pe("pointermove", 100, 200); await wait(10);
-  ok(au.currentTime === 12 && /25:00|0:25 left/.test($("#player .left").textContent), "while dragging, the time left shows where you'll land: " + $("#player .left").textContent);
+  ok(au.currentTime === 9 && /25:00|0:25 left/.test($("#player .left").textContent), "while dragging, the time left shows where you'll land: " + $("#player .left").textContent);
   pe("pointerup", 100, 200); await wait(30);
   ok(au.currentTime === 25 && st().prog.bib.c.at.B1.t === 25, "letting go moves to half way (25 of 50 s), and the place is kept: " + au.currentTime);
   pe("pointerdown", 100, 200); pe("pointermove", 0, 100); pe("pointermove", 90, 0); pe("pointermove", 110, 0); pe("pointerup", 110, 0); await wait(30);
@@ -159,5 +159,23 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   ok(r2.classList.contains("seek"), "seek anywhere: a step's ring can be dragged");
   pe2("pointerdown", 0, 100); pe2("pointerup", 0, 100); await wait(60); au.dispatchEvent(new w.Event("loadedmetadata")); await wait(20);
   ok(/2 of 2/.test($("#player .nowt").textContent) && au.currentTime === 15 && st().prog.any.pos.D1 === 75, "three quarters of the way lands 15 s into the second chapter: " + au.currentTime);
+  ok(!$("#player .stop"), "a step's player has no Stop after button");
+  // Stop after this chapter: the place moves on to the next chapter and nothing plays
+  $('[data-act="close"]').click(); await wait(100);
+  w.location.hash = "#/c/B1"; await wait(150);
+  [...w.document.querySelectorAll("#app button.row")][0].click(); await wait(150);
+  const sb = $("#player .stop");
+  ok(sb && sb.textContent === "Stop after this chapter" && !sb.classList.contains("on"), "a book's player offers Stop after this chapter, off at first");
+  sb.click(); ok($("#player .stop").classList.contains("on") && $("#player .stop").getAttribute("aria-pressed") === "true", "tapping it turns it on");
+  au._p = false; await end();
+  ok(/2 of 3/.test($("#player .nowt").textContent) && au.paused && !$("#player .stop").classList.contains("on"), "at the end of the chapter it stops on the next one, and the switch turns off");
+  ok(st().prog.any.c.at.B1.k === 1 && st().prog.any.c.at.B1.t === 0, "the place is kept at the start of the next chapter");
+  ok(/Stopped\. Next time, Genesis 2/.test($("#toast").textContent), "it says where it will carry on: " + $("#toast").textContent);
+  // A long pause backs up 3 s when play starts again; a short one doesn't
+  const now = w.Date.now;
+  au._t = 20; au.pause(); const t0 = now(); w.Date.now = () => t0 + 61000; au.dispatchEvent(new w.Event("play"));
+  ok(au.currentTime === 17, "after a minute paused, play backs up 3 s: " + au.currentTime);
+  au._t = 30; w.Date.now = now; au.pause(); au.dispatchEvent(new w.Event("play"));
+  ok(au.currentTime === 30, "after a short pause, play carries on exactly: " + au.currentTime);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
