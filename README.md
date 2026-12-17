@@ -112,6 +112,10 @@ also checks folding: a long shelf with no doors folds its sections with their co
 `node test/replay.test.js` (plain DOM) checks hearing a finished day again: it can be dragged, it keeps the day it was
 first finished, and it doesn't hold back the day that's open today.
 
+`node test/made.test.js index.html` (plain DOM) checks How this was made: the line on Cartridges shows only when
+the cartridge carries a signed record, the page checks every line and signature on the phone and says so in plain
+words, and a changed or missing line is caught and named.
+
 `node test/nav.test.js` (real Chrome) checks getting around: each back line names the screen it lands on, the
 phone's Back agrees, coming back keeps your place on a screen, the lit tab, removing the cartridge in use, a place
 file waiting, and the workout bell on arrival and mid-rest.

@@ -332,6 +332,18 @@ files and files each under the step whose `id` appears in its name (the longest
 matching id wins), so `day-07_v2.mp3` fills step `day-07`. Track ids are matched the
 same way.
 
+## Made by hand
+
+A cartridge may carry a folder `Made by hand/` with a signed record of how its recordings were made:
+`log.jsonl` (one line per take, each signed with the studio's key and tied to the line before it),
+`key.txt` (the studio's public key) and `How this was made.txt` (the same record in plain words).
+Sacristan writes it as each take is recorded; its README describes each line.
+
+Verger plays the cartridge the same with or without it. When the record is there,
+**Cartridges → How this was made** checks every line and signature on the phone and says what the
+record shows and what it can't. Matching each recording to its line needs every file hashed, so that
+is done on a computer at xyobro.github.io/sacristy/check.
+
 ## What stays on the phone
 
 Cartridges and media are kept in the browser's IndexedDB; progress, positions and

@@ -138,6 +138,10 @@ body:has(#install:not(.hidden)) .wsticky{bottom:calc(var(--bot) + 131px)}
 .blocks h4{font:400 20px/1.2 var(--serif);margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .blocks h4 span{font:400 14px var(--sans);color:var(--ink3);text-align:right}
 .blocks p{margin:0 0 14px}
+.made p{font:400 19px/1.5 var(--serif);margin:0 0 14px}
+.made .checked{display:flex;gap:8px;align-items:flex-start;font:400 15px/1.45 var(--sans);color:var(--ink2);margin:16px 0 26px}
+.made .checked svg{width:17px;height:17px;flex:none;margin-top:2px;color:var(--accent)}
+.made .elsewhere{font:400 15px/1.45 var(--sans);color:var(--ink2);margin-top:22px}
 .blocks .lead{font:400 20px/1.45 var(--serif);color:var(--ink2);margin:18px 0 0}
 .blocks .prayer{font:400 19px/1.6 var(--serif);margin:0 0 8px;padding:18px 20px;background:var(--card);border-radius:14px;border:1px solid var(--line)}
 .blocks .prayer.cue{letter-spacing:.06em;color:var(--ink2)}
@@ -355,6 +359,7 @@ async function loadState() {
     const keys = (await tx("media", "readonly", (s) => s.getAllKeys(IDBKeyRange.bound(D.id + "/", D.id + "/￿")))) || [];
     have = new Set(keys.map((k) => k.slice(D.id.length + 1)));
   } else have = new Set();
+  made = null;   // a cartridge loaded again is checked again
 }
 
 /* ---------- reading a cartridge: a zip, read in place, no library ---------- */
@@ -1215,6 +1220,88 @@ function vRemind() {
     <p>Open your Calendar, tap the event called <strong>Verger</strong>, and change its time or delete it (all future events).</p>
     <p>If the phone saves a file instead, open <strong>Verger reminder.ics</strong> from Downloads and tap Add.</p></div>`;
 }
+/* ---------- How this was made ---------- */
+// A cartridge from Sacristan can carry a signed record of how its recordings were made: Made by hand/log.jsonl,
+// one line per take, each signed with the studio's key and tied to the line before by its SHA-256 (FORMAT.md,
+// "Made by hand"). The phone checks the whole record, every line and every signature, then says what it says in
+// plain words. Matching each recording to its line means hashing every file, too heavy for a phone with a whole
+// Bible on it, so that stays on the check page on a computer.
+// verifyRecord is a copy of verify() in Sacristan's audio/studio/madebyhand.js; Sacristy's tests check the two agree.
+const RECORD = "Made by hand/log.jsonl", CHECKER = "xyobro.github.io/sacristy/check";
+const hasRecord = () => !!D && have.has(RECORD);
+let made = null;   // { id, html }: this cartridge's record, once checked
+const REC = (() => {
+  const CURVE = { name: "ECDSA", namedCurve: "P-256" }, SIGN = { name: "ECDSA", hash: "SHA-256" }, SIG_RX = /^(.*),"sig":"([A-Za-z0-9_-]+)"\}$/;
+  const enc = new TextEncoder(), subtle = () => (window.crypto && window.crypto.subtle) || null;
+  const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
+  const unb64u = (s) => { const t = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)); const o = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i); return o; };
+  const sha256 = async (text) => hex(await subtle().digest("SHA-256", enc.encode(text)));
+  const keyId = async (j) => (await sha256(`P-256:${j.x}:${j.y}`)).slice(0, 16);
+  const showId = (id) => String(id || "").toUpperCase().replace(/(.{4})(?=.)/g, "$1 ");
+  async function verify(text) {
+    if (!subtle()) return { cant: true };
+    const lines = String(text || "").split("\n").filter((l) => l.trim()), entries = [], problems = [], keys = new Map();
+    let prev = "";
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i], at = `Line ${i + 1}`;
+      let e; try { e = JSON.parse(line); } catch (err) { problems.push(`${at} isn't readable.`); break; }
+      const m = SIG_RX.exec(line);
+      if (!m) { problems.push(`${at} has no signature.`); break; }
+      if (e.n !== i + 1) problems.push(`${at} is numbered ${e.n}: a line is missing or out of order.`);
+      if (e.prev !== (prev ? await sha256(prev) : "")) problems.push(`${at} doesn't follow the line before it: something was added, taken out or changed.`);
+      let pub = null;
+      if (e.what === "key") {
+        if (!e.key || e.by !== await keyId(e.key)) problems.push(`${at} brings in a key that doesn't match its number.`);
+        else { try { pub = await subtle().importKey("jwk", { kty: "EC", crv: "P-256", x: e.key.x, y: e.key.y }, CURVE, false, ["verify"]); keys.set(e.by, pub); } catch (err) { problems.push(`${at} brings in a key that can't be read.`); } }
+      } else pub = keys.get(e.by) || null;
+      if (!pub) { if (e.what !== "key") problems.push(`${at} is signed by a key the record never brought in.`); }
+      else {
+        let good = false;
+        try { good = await subtle().verify(SIGN, pub, unb64u(m[2]), enc.encode(m[1] + "}")); } catch (err) {}
+        if (!good) problems.push(`${at}'s signature doesn't match: the line was changed after it was signed.`);
+      }
+      entries.push(e); prev = line;
+    }
+    return { ok: !problems.length && entries.length > 0, entries, keys: [...keys.keys()], problems };
+  }
+  return { verify, showId };
+})();
+function madeHTML(r) {
+  const there = `<p class="elsewhere">To match each recording too, open ${CHECKER} on a computer.</p>`;
+  if (!r || r.cant) return `<p class="aim">This phone can't check the record here. Open Verger from its web address, or check the cartridge on a computer at ${CHECKER}.</p>`;
+  if (!r.ok) return `<p class="checked">This phone checked the record, and it doesn't hold together. ${esc(r.problems[0] || "It's empty.")}</p>
+    <p>So it can't vouch for how these recordings were made.</p>${there}`;
+  const E = r.entries, takes = E.filter((e) => e.what === "recorded"), finished = E.some((e) => e.what === "finished");
+  const n = (x) => x.toLocaleString("en-US"), day = (iso) => { const d = new Date(iso); return isNaN(d) ? String(iso).slice(0, 10) : d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }); };
+  const mics = [...new Set(takes.map((t) => t.mic).filter(Boolean))];
+  let said = "";
+  if (takes.length) {
+    const first = day(takes[0].started || takes[0].at), last = day(takes[takes.length - 1].started || takes[takes.length - 1].at);
+    const mins = Math.round(takes.reduce((a, t) => a + (t.seconds || 0), 0) / 60);
+    said += `<p>${takes.length === 1 ? "1 take was" : `${n(takes.length)} takes were`} read aloud live through ${mics.length === 1 ? `a microphone (${esc(mics[0])})` : mics.length ? `microphones (${esc(mics.join(", "))})` : "a microphone"}, ${first === last ? `on ${first}` : `from ${first} to ${last}`}. ${mins < 1 ? "Under a minute of reading in all." : `About ${mins === 1 ? "1 minute" : `${n(mins)} minutes`} of reading in all.`}</p>`;
+  } else said += `<p>The record has no takes in it yet.</p>`;
+  if (finished) said += `<p>Finish cleaned each recording the same way every time. Nothing else was changed.</p>`;
+  const ids = r.keys.map(REC.showId).join(", then ");
+  return `<p class="checked">${ICON.check}<span>This phone checked the record: every line is signed and unchanged.</span></p>${said}
+    <h3>What it can't show</h3>
+    <p>It can't prove whose voice it is: a computer could play a made-up voice into a microphone. Ask the maker for their key's number and compare it: ${esc(ids)}.</p>${there}`;
+}
+function vMade() {
+  const id = D.id;
+  if (!made || made.id !== id) {
+    made = { id, html: null };
+    (async () => {
+      let html;
+      try { const b = await tx("media", "readonly", (s) => s.get(id + "/" + RECORD)); html = madeHTML(b ? await REC.verify(await b.text()) : { ok: false, problems: [] }); }
+      catch (e) { html = madeHTML({ cant: true }); }
+      if (made && made.id === id) made.html = html;
+      const el = document.getElementById("made"); if (el && D && D.id === id) el.innerHTML = html;
+    })();
+  }
+  return `${backLink("#/shelf", "Cartridges")}
+    <h2 class="page-title" style="margin-top:3vh">How this was made</h2>
+    <div class="blocks made" id="made">${made.html || '<p class="checked">Checking the record…</p>'}</div>`;
+}
 function reminderFile(at) {
   const [h, m] = (/^\d{1,2}:\d{2}/.test(at) ? at : "08:00").split(":").map(Number), d = new Date(), p2 = (x) => String(x).padStart(2, "0");
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
@@ -1277,6 +1364,7 @@ function vShelf() {
     <div style="margin-top:18px">${rows}${rec}</div>
     <button class="btn quiet" data-act="disc" style="margin-top:34px">Load a cartridge</button>
     ${D ? '<a class="textlink" href="#/move">Move my place to another device</a><a class="textlink" style="margin-top:0" href="#/remind">Remind me daily</a>' : ""}
+    ${hasRecord() ? '<a class="textlink" style="margin-top:0" href="#/made">How this was made</a>' : ""}
     ${pendingNote()}`;
 }
 
@@ -1615,6 +1703,7 @@ function route(keep) {
   else if (view === "shelf") { html = vShelf(); tab = "shelf"; }
   else if (view === "move") { html = vMove(); tab = "shelf"; }
   else if (view === "remind") { html = vRemind(); tab = "shelf"; }
+  else if (view === "made" && hasRecord()) { html = vMade(); tab = "shelf"; }
   else if (shelfOnly()) { html = vColl(); tab = "coll"; }
   else { html = vToday(); tab = "today"; }
   while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
