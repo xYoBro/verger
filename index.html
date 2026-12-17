@@ -532,8 +532,12 @@ async function addMedia(files) {
 async function removeDisc(id) {
   await tx("media", "readwrite", (s) => s.delete(IDBKeyRange.bound(id + "/", id + "/￿")));
   await tx("discs", "readwrite", (s) => s.delete(id));
-  if (S.current === id) S.current = null; save(); // the place stays: load it again and it picks up where you were
-  await loadState(); route();
+  // The place stays: load it again and it picks up where you were. Taking out the one in use puts in the one you
+  // used last, and says so, so you never land on a different cartridge without knowing why.
+  const gone = discs.find((m) => m.id === id), was = S.current === id;
+  if (was) { const u = S.used || {}, rest = discs.filter((m) => m.id !== id).sort((x, y) => (u[y.id] || 0) - (u[x.id] || 0)); S.current = rest.length ? rest[0].id : null; }
+  save(); await loadState(); route();
+  if (gone) toast(`${gone.title} is off this phone. Load it again and your place comes back.`);
 }
 $("#pickDisc").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) openFiles(fs); });
 $("#pickMedia").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; addMedia(fs); });
@@ -647,6 +651,45 @@ function blocks(list) {
 }
 const weekdayHint = (page) => { const w = (page.blocks || []).find((b) => b.t === "weekday"); if (!w) return ""; const now = w.sets.find((x) => x.days.includes(new Date().getDay())); return now ? `${now.title} today` : ""; };
 
+/* ---------- the way back ---------- */
+// Every screen below a tab has one back line at its top. It names where it goes and goes there: the screen you came
+// from, by its name, or, opened fresh, the place the screen belongs. The way you came is kept in each history entry
+// of this page (navStack), so the phone's own Back and the back line always agree. Coming back restores where you
+// were on that screen: how far down, which stage of the Days, which move of a guided reading.
+let navStack = [], navMemo = {}, popped = false, upTo = null;
+const isRoot = (h) => { const [v, a1] = h.slice(2).split("/"); return !v || v === "steps" || v === "shelf" || ((v === "lib" || v === "c") && !a1); };
+function walk(h) {
+  const st = history.state;
+  popped = !!(st && Array.isArray(st.v) && st.v[st.v.length - 1] === h);
+  if (popped) { navStack = st.v.slice(); return; }
+  navStack = isRoot(h) || h === upTo || !navStack.length ? [h] : navStack.concat(h); upTo = null;
+  try { history.replaceState({ v: navStack }, ""); } catch (e) {}
+}
+function nameOf(h) {
+  const [v, a1, a2] = h.slice(2).split("/").map(decodeURIComponent), s = D.steps[Number(a1)];
+  if (!v) return shelfOnly() ? D.collection.word : "Today";
+  if (v === "steps") return D.words.steps;
+  if (v === "step") return s ? s.label || `${D.words.step} ${Number(a1) + 1}` : "";
+  if (v === "p") { const pn = s && (s.panels || []).find((x) => x.id === a2); return pn ? pn.title : ""; }
+  if (v === "lib") { if (!a1) return D.words.library; const pg = D.library.find((x) => x.id === a1); return pg ? pg.title : ""; }
+  if (v === "c" && D.collection) { if (!a1) return D.collection.word; const it = itemOf(a1); return it ? it.title : ""; }
+  if (v === "shelf") return "Cartridges";
+  return "";
+}
+// parent: where this screen belongs; label: its name; same: screens that are the parent by another name (Today shows the day)
+function backLink(parent, label, same = []) {
+  const prev = navStack.length > 1 ? navStack[navStack.length - 2] : null;
+  const l = prev && prev !== parent && !same.includes(prev) ? nameOf(prev) || label : label;
+  return `<a class="back" href="${parent}" data-act="back">${ICON.back}${esc(l)}</a>`;
+}
+// The tab a screen below the tabs lights: the tab you came from (the bottom of the way back), or where it belongs.
+function rootTab(dflt) {
+  const r = navStack[0];
+  if (!r || !isRoot(r)) return dflt;
+  const v = r.slice(2).split("/")[0];
+  return !v ? (shelfOnly() ? "coll" : "today") : { steps: "steps", lib: "lib", c: "coll", shelf: "shelf" }[v] || dflt;
+}
+
 /* ---------- views ---------- */
 function stepCard(i, opts = {}) {
   const s = D.steps[i], p = prog();
@@ -733,11 +776,11 @@ function vToday() {
   const eyebrow = last ? (D.pace === "daily" ? "Tomorrow" : "Next") : null;
   return `<div class="hero">${sw}${top}${stepCard(n, { eyebrow })}${alsoToday()}</div>`;
 }
-function vStep(i) { return `<a class="back" href="#/steps">${ICON.back}${esc(D.words.steps)}</a><div style="padding-top:4vh">${stepCard(i)}</div>`; }
+function vStep(i) { return `${backLink("#/steps", D.words.steps)}<div style="padding-top:4vh">${stepCard(i)}</div>`; }
 function vPanel(i, pid) {
   const s = D.steps[i], pn = (s.panels || []).find((x) => x.id === pid);
   if (!pn || waitDays(i) > 0) return vStep(i);
-  const head = `<a class="back" href="#/step/${i}" data-act="back">${ICON.back}${esc(s.label)}</a><div class="eyebrow" style="margin-top:3vh">${esc(pn.title)}</div>`;
+  const head = `${backLink(`#/step/${i}`, s.label, ["#/"])}<div class="eyebrow" style="margin-top:3vh">${esc(pn.title)}</div>`;
   if (isWork(pn)) return vWork(i, s, pn);
   if (pn.guided) {
     const mv = pn.guided.moves, k = Math.min(guidedStep, mv.length - 1), last = k === mv.length - 1;
@@ -778,7 +821,7 @@ function vWork(i, s, pn) {
   const end = `<button class="btn" style="margin-top:0" data-act="wend">${esc(pn.guided.end || "Done")}</button>`;
   const go = (lead) => nx ? `<button class="btn" style="margin-top:0" data-act="wnext">${esc(lead ? lead + " · " + wLabel(nx).replace(/^Rest/, "rest") : wLabel(nx))}</button>` : end;
   const page = m.page && (s.panels || []).find((x) => x.id === m.page);
-  const head = `<a class="back" href="#/step/${i}" data-act="back">${ICON.back}${esc(s.label)}</a>
+  const head = `${backLink(`#/step/${i}`, s.label, ["#/"])}
     <div class="whead"><span>${esc(pn.heading || s.title)}</span><span>${k + 1} of ${mv.length}</span></div><div class="pbar" style="margin:10px 0 0"><i style="width:${((100 * k) / mv.length).toFixed(1)}%"></i></div>`;
   const rest = /^rest$/i.test(m.name);
   let mid, btn;
@@ -871,6 +914,12 @@ function restSound(sec, name, s) {
   try { if (navigator.audioSession) navigator.audioSession.type = S.bell === "silent" ? "playback" : "ambient"; } catch (e) {}
   audio.src = restURL; audio.play().catch(() => {});
   if ("mediaSession" in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({ title: `${s.label || s.title} · ${name}`, artist: D.title, artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] }); } catch (e) {}
+}
+// Arriving at a timed move that is counting down, with no bell under it (the first timed move of a workout, or back
+// from another screen mid-rest), puts the bell back for the time that is left.
+function wResume() {
+  const c = wCur(), m = c && c.mv[Math.min(c.w.k, c.mv.length - 1)], left = c ? (c.w.until - Date.now()) / 1000 : 0;
+  if (m && m.seconds && left > 1 && !isRest()) restSound(left, m.name, c.s);
 }
 function restStop() {
   if (!restURL) return;
@@ -1026,7 +1075,7 @@ function vLibrary() {
 function vPage(id) {
   const pg = D.library.find((x) => x.id === id);
   if (!pg) return vLibrary();
-  return `<a class="back" href="#/lib" data-act="back">${ICON.back}${esc(D.words.library)}</a><h2 class="page-title" style="margin-top:3vh">${esc(pg.title)}</h2>
+  return `${backLink("#/lib", D.words.library)}<h2 class="page-title" style="margin-top:3vh">${esc(pg.title)}</h2>
     ${pg.cue ? `<div class="tools"><button class="chip${cue ? " on" : ""}" data-act="cue">First letters</button></div>` : ""}
     <div class="blocks">${blocks(pg.blocks)}</div>`;
 }
@@ -1090,12 +1139,12 @@ function vItem(id) {
     const r = here ? `<span class="r now">Paused here</span>` : c.heard[tid] ? `<span class="r">${ICON.check.replace("<svg", '<svg class="mark" aria-label="heard"')}</span>` : `<span class="r">${secs ? minLabel(secs) : ""}</span>`;
     return `<button class="row" data-act="book" data-id="${esc(id)}" data-k="${k}"${ok ? "" : " disabled"}><span class="l">${esc(t.title || t.id)}</span>${r}</button>`;
   }).join("");
-  return `<a class="back" href="#/c" data-act="back">${ICON.back}${esc(C.word)}</a><h2 class="page-title" style="margin-top:3vh">${esc(it.title)}</h2>
+  return `${backLink("#/c", C.word)}<h2 class="page-title" style="margin-top:3vh">${esc(it.title)}</h2>
     ${it.date ? `<div class="eyebrow" style="margin-top:8px">${esc(dayName(it.date))}</div>` : ""}${it.note ? `<p class="aim">${inline(it.note)}</p>` : ""}${btn}<div style="margin-top:30px;border-top:1px solid var(--line)">${rows}</div>`;
 }
 function vMove() {
   const n = D.steps.filter((s) => prog().done[s.id]).length;
-  return `<a class="back" href="#/shelf">${ICON.back}Cartridges</a>
+  return `${backLink("#/shelf", "Cartridges")}
     <h2 class="page-title" style="margin-top:3vh">Move to another device</h2>
     <p class="aim">Your place in ${esc(D.title)} goes as one small file${n ? `, with ${n} done` : ""}. AirDrop it, or save it to iCloud Drive.</p>
     <button class="btn" data-act="sendplace">Send my place</button>
@@ -1107,7 +1156,7 @@ function vMove() {
 // A daily reminder with no server: one calendar event that repeats every day, handed to the phone's own calendar.
 // Verger keeps nothing but the time last chosen; the calendar does the reminding, offline and for years.
 function vRemind() {
-  return `<a class="back" href="#/shelf">${ICON.back}Cartridges</a>
+  return `${backLink("#/shelf", "Cartridges")}
     <h2 class="page-title" style="margin-top:3vh">Remind me daily</h2>
     <p class="aim">Pick a time. Your phone's calendar will remind you once a day. Miss a day and your place simply waits.</p>
     <input class="timepick" type="time" id="remindAt" value="${esc(S.remindAt || "08:00")}" aria-label="Reminder time">
@@ -1177,7 +1226,8 @@ function vShelf() {
   return `<div class="titlerow"><h2 class="page-title" style="margin:0">Cartridges</h2>${discs.length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
     <div style="margin-top:18px">${rows}${rec}</div>
     <button class="btn quiet" data-act="disc" style="margin-top:34px">Load a cartridge</button>
-    ${D ? '<a class="textlink" href="#/move">Move my place to another device</a><a class="textlink" style="margin-top:0" href="#/remind">Remind me daily</a>' : ""}`;
+    ${D ? '<a class="textlink" href="#/move">Move my place to another device</a><a class="textlink" style="margin-top:0" href="#/remind">Remind me daily</a>' : ""}
+    ${pendingNote()}`;
 }
 
 /* ---------- player ---------- */
@@ -1393,7 +1443,7 @@ audio.addEventListener("ended", async () => {
 });
 
 /* ---------- actions ---------- */
-let guidedStep = 0, navDepth = 0, removeArm = null;
+let guidedStep = 0, removeArm = null;
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, i = Number(b.dataset.i);
@@ -1420,7 +1470,10 @@ document.addEventListener("click", async (e) => {
   else if (a === "wbell") { S.bell = S.bell === "silent" ? "music" : "silent"; save(); const c = wCur(), m = c && c.mv[c.w.k], left = c ? (c.w.until - Date.now()) / 1000 : 0; if (m && m.seconds && left > 1) restSound(left, m.name, c.s); route(true); }
   else if (a === "wskip") { const c = wCur(); if (!c) return; restStop(); if (c.w.k < c.mv.length - 1) wGo(c.w.k + 1); else { c.w.until = Date.now(); save(); route(true); } }
   else if (a === "wend") wFinish();
-  else if (a === "gend" || a === "back") { e.preventDefault(); if (navDepth > 0) history.back(); else location.hash = a === "gend" ? `#/step/${i}` : b.getAttribute("href"); }
+  else if (a === "gend" || a === "back") { // back the way you came; opened fresh, up to where the screen belongs
+    e.preventDefault();
+    if (navStack.length > 1) history.back(); else { upTo = a === "gend" ? `#/step/${i}` : b.getAttribute("href"); location.hash = upTo; }
+  }
   else if (a === "cue") { cue = !cue; route(true); }
   else if (a === "open") { const u = b.dataset.url; if (u) window.open(u, "_blank"); }
   else if (a === "use") { e.preventDefault(); S.current = b.dataset.id; touch(b.dataset.id); save(); await loadState(); if (location.hash === "#/") route(); else location.hash = "#/"; }
@@ -1447,19 +1500,21 @@ function route(keep) {
   const h = location.hash || "#/";
   const parts = h.slice(2).split("/").map(decodeURIComponent);
   const [view, a1, a2] = parts;
-  if (h !== lastHash) { guidedStep = 0; cue = false; if (view !== "shelf") editing = false; if (view === "steps") stageView = a1 ? Number(a1) || 0 : null; }
+  const arrived = h !== lastHash, was = arrived && popped ? navMemo[h] : null;   // was: this screen as you left it, when coming back
+  if (arrived) { guidedStep = was ? was.g : 0; cue = was ? was.cue : false; if (view !== "shelf") editing = false; if (view === "steps") stageView = was ? was.sv : a1 ? Number(a1) || 0 : null; }
+  popped = false;
   let html, tab = "";
   const i = Number(a1);
   WC = null; // set again by vWork when this view is a workout
   if (!D) html = view === "shelf" && discs.length ? vShelf() : vWelcome();
   else if (shelfOnly() && (!view || view === "step" || view === "p" || view === "steps" || (view === "c" && !a1))) { html = vColl(); tab = "coll"; }
   else if (!view) { html = vToday(); tab = "today"; }
-  else if (view === "step" && D.steps[i]) { html = vStep(i); tab = "steps"; }
-  else if (view === "p" && D.steps[i]) { html = vPanel(i, a2); }
+  else if (view === "step" && D.steps[i]) { html = vStep(i); tab = rootTab("steps"); }
+  else if (view === "p" && D.steps[i]) { html = vPanel(i, a2); tab = rootTab(i === nextIdx() || prog().done[D.steps[i].id] === today() ? "today" : "steps"); }
   else if (view === "steps") { html = vSteps(); tab = "steps"; }
-  else if (view === "lib" && a1) { html = vPage(a1); tab = "lib"; }
+  else if (view === "lib" && a1) { html = vPage(a1); tab = rootTab("lib"); }
   else if (view === "lib") { html = vLibrary(); tab = "lib"; }
-  else if (view === "c" && D.collection && a1) { html = vItem(a1); tab = "coll"; }
+  else if (view === "c" && D.collection && a1) { html = vItem(a1); tab = rootTab("coll"); }
   else if (view === "c" && D.collection) { html = vColl(); tab = "coll"; }
   else if (view === "shelf") { html = vShelf(); tab = "shelf"; }
   else if (view === "move") { html = vMove(); tab = "shelf"; }
@@ -1468,16 +1523,20 @@ function route(keep) {
   else { html = vToday(); tab = "today"; }
   while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
   app.innerHTML = html;
-  if (WC) { wakeOn(); wTicker(!!app.querySelector(".wring")); } else { wTicker(false); wakeOff(); restStop(); }
+  if (WC) { wakeOn(); wTicker(!!app.querySelector(".wring")); if (arrived) wResume(); } else { wTicker(false); wakeOff(); restStop(); }
   if (D) hydrate(app);
   tabs(tab);
   if (!keep || h !== lastHash) {
     window.scrollTo(0, 0);
   }
   if (view === "steps") setupStages();
+  if (was) window.scrollTo(0, was.y);
   lastHash = h;
 }
-window.addEventListener("hashchange", () => { navDepth++; route(); });
+window.addEventListener("hashchange", () => {
+  if (lastHash) navMemo[lastHash] = { y: scrollY, g: guidedStep, cue, sv: stageView };
+  walk(location.hash || "#/"); route();
+});
 
 /* ---------- start ---------- */
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -1491,7 +1550,7 @@ if ("serviceWorker" in navigator && isSecureContext) {
   const reloadWhenIdle = () => { if (!hadSW || fresh) return; if (!audio.paused || !P.classList.contains("hidden")) { setTimeout(reloadWhenIdle, 5000); return; } fresh = true; location.reload(); };
   navigator.serviceWorker.addEventListener("controllerchange", reloadWhenIdle);
 }
-loadState().then(() => route()).catch(() => { app.textContent = "This browser can't store cartridges. Open Verger in Safari or Chrome."; });
+loadState().then(() => { walk(location.hash || "#/"); route(); }).catch(() => { app.textContent = "This browser can't store cartridges. Open Verger in Safari or Chrome."; });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && P.classList.contains("hidden")) route(true); });
 })();
 </script>
