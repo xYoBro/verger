@@ -126,3 +126,5 @@ cartridge without pictures looking exactly as before. `SHOTS=folder` saves its p
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+Free, and always will be. If it helped you and you'd like to say thanks, [a tip on Ko-fi](https://ko-fi.com/xyobro) helps pay for the tools it's built with.
