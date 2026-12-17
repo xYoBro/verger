@@ -50,6 +50,8 @@ Zip rules:
 | `tracks` | | Recordings that steps play in a row, or that a collection lays out. See Tracks. |
 | `collection` | | A free shelf of tracks beside the sequence (books of the Bible, chapters of a book). See Collections. |
 | `end` | | What Today shows once every step is done. |
+| `pictures` | | Art the cartridge carries, one picture to a book or part, with where each came from. See Pictures. |
+| `cover` | | The `id` of the picture for the whole cartridge: shown while anything plays that has no picture of its own. |
 | `shelf` | | A word for the kind of cartridge, one of `Faith`, `Training`, `Family` or `Stories` (see Shelf names). Once a phone holds cartridges on two or more shelves, Cartridges shows the ones begun on top, the rest under their shelf's name (`Other` for none), and finished ones folded into one row. With one shelf or none, it stays one list. |
 
 ## Steps
@@ -249,6 +251,44 @@ doors, then that door's sections, each folded to one row that says how many it h
 Choose another isn't shown, since the folded sections already fit about one screen. A section that
 names no door, or one that isn't there, stands behind the first. With one door or none, the shelf
 folds or not by its length, as above.
+
+## Pictures
+
+A cartridge can carry pictures: one for each book of a shelf, part of a course or recording, and one for
+the whole cartridge. They show in three places only, so the rest of Verger stays as it is:
+
+- **The player**: the picture of what is playing sits inside the ring, a circle under the play button.
+  On a day of several tracks, it changes with each track's picture.
+- **The lock screen**: the same picture, in place of Verger's icon.
+- **An item's page on the shelf**: the item's picture across the top, with its title, artist and year under it.
+
+```json
+"pictures": [ { "id": "gen", "src": "pictures/gen.jpg", "square": "pictures/gen-square.jpg",
+  "title": "The Creation of Light", "artist": "Gustave Doré", "year": "1866", "focus": [50, 30],
+  "source": "https://commons.wikimedia.org/wiki/File:001.The_Creation_of_Light.jpg", "licence": "Public domain" } ],
+"cover": "ezra"
+```
+
+| Field | | |
+|---|---|---|
+| `id` | required | Unique among pictures. |
+| `src` | required | The picture in the zip (JPEG), about 1200 pixels on its long side. Shown on the item's page. |
+| `square` | | A square version (about 600 by 600) for the ring and the lock screen. Without it, `src` is cut to a square around `focus`. |
+| `title`, `artist`, `year` | | The line under the picture on an item's page: "The Creation of Light · Gustave Doré, 1866". |
+| `alt` | | What the picture shows, for VoiceOver. Defaults to `title`. |
+| `focus` | | `[across, down]`, each 0 to 100: the point to keep in view when the picture is cut to fit. Default `[50, 35]` on the page, the middle in the ring. |
+| `source` | required by the check | Where the picture came from: its page (for art, its Wikimedia Commons page) or "Own picture". |
+| `licence` | required by the check | Under what terms it may be shared: "Public domain", "CC0" or the like. |
+
+Name a picture with `"picture": "<id>"` on a collection item, a track, a step or a group. What shows:
+
+- on the shelf: the item's picture, then the playing track's, then `cover`;
+- on a step: the step's picture, then the playing track's, then its group's, then `cover`.
+
+So a reading plan that gives each track its book's picture shows Genesis while Genesis plays and the
+Psalms when the day turns to a psalm. A cartridge with no pictures looks exactly as before. A picture
+whose file is missing, or a name that points at no picture, is left out on the phone (the check notes it).
+Keep to one artist or one kind of picture in a cartridge, so the pictures belong together.
 
 ## Library pages
 

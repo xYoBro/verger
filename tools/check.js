@@ -58,6 +58,25 @@ function check(manifest, files) {
   if (m.collection) for (const sec of m.collection.sections) for (const it of sec.items || [])   // a date shows under the item: 2026-12-10, 2026-12 or 2026
     if (it.date !== undefined && !/^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(String(it.date))) warnings.push(`collection item ${it.id}: its date "${it.date}" shows as written; write it like 2026-12-10.`);
   for (const p of m.library) blocks(p.blocks, `library › ${p.title || p.id}`);
+  // Pictures: each with its own id and a file in the zip, and where it came from and under what licence, so the art
+  // can be traced and passed on. A name that points at no picture is left out by Verger, so it is only a note.
+  const raw = Array.isArray(manifest.pictures) ? manifest.pictures : [], pids = new Set();
+  if (manifest.pictures !== undefined && !Array.isArray(manifest.pictures)) errors.push("pictures must be a list.");
+  raw.forEach((p, k) => {
+    const who = `picture ${(p && p.id) || k + 1}`;
+    if (!p || !p.id || !p.src || pids.has(p.id)) { errors.push(`${who}: every picture needs its own id and a file (src).`); return; }
+    pids.add(p.id);
+    for (const f of [p.src, p.square].filter(Boolean)) if (!has(f)) errors.push(`${who}: ${f} isn't in the cartridge.`);
+    if (!p.licence) errors.push(`${who}: say its licence (licence), such as "Public domain".`);
+    if (!p.source) errors.push(`${who}: say where it came from (source), such as its page on Wikimedia Commons.`);
+    if (p.focus !== undefined && !(Array.isArray(p.focus) && p.focus.length === 2 && p.focus.every((x) => x >= 0 && x <= 100))) warnings.push(`${who}: focus is two numbers from 0 to 100 (across, down); it's left at the middle.`);
+  });
+  const named = (o, who) => { if (o && o.picture != null && !pids.has(o.picture)) warnings.push(`${who}: its picture "${o.picture}" isn't in pictures, so none shows.`); };
+  if (manifest.cover != null && !pids.has(manifest.cover)) warnings.push(`cover: "${manifest.cover}" isn't in pictures, so none shows.`);
+  for (const x of manifest.steps || []) named(x, x.id);
+  for (const x of manifest.groups || []) named(x, `group ${x.id}`);
+  for (const x of manifest.tracks || []) named(x, `track ${x.id}`);
+  for (const sec of (manifest.collection && manifest.collection.sections) || []) for (const it of sec.items || []) named(it, `collection item ${it.id}`);
   return { errors, warnings };
 }
 

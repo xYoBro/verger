@@ -121,12 +121,33 @@ const shelfAlone = {
     { title: "2025", items: [{ id: "i-h-0003", title: "The story of the lost dog", date: "2025-08-02", tracks: ["h-0003"] }] }] },
 };
 
+// A picture to stand in for an engraving: warm paper with dark rings, as a PNG (the browser reads it whatever its name).
+function png(w, h, seed = 1) {
+  const be = (n) => Buffer.from([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+  const chunk = (type, data) => { const b = Buffer.concat([Buffer.from(type), data]); return Buffer.concat([be(data.length), b, be(crc32(b))]); };
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) { raw[y * (w * 3 + 1)] = 0; for (let x = 0; x < w; x++) {
+    const d = Math.hypot(x - w * (0.3 + 0.1 * seed), y - h * 0.35) / 9, v = (Math.sin(d) * 0.5 + 0.5) * (1 - y / h * 0.5), o = y * (w * 3 + 1) + 1 + x * 3;
+    raw[o] = 30 + v * 208; raw[o + 1] = 24 + v * 205; raw[o + 2] = 19 + v * 192; } }
+  const ihdr = Buffer.concat([be(w), be(h), Buffer.from([8, 2, 0, 0, 0])]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+// The reading plan with pictures: a cover, and Book One's own (its chapters and the day that reads it show it too).
+const P = (id, title, seed) => ({ id, src: `pictures/${id}.jpg`, square: `pictures/${id}-square.jpg`, title, artist: "A. Engraver", year: "1866",
+  alt: title, focus: [50, 35], licence: "Public domain", source: "https://commons.wikimedia.org/wiki/File:Fixture", seed });
+const pictured = JSON.parse(JSON.stringify(plan));
+Object.assign(pictured, { id: "fixture-pictures", title: "A Plan With Pictures", pictures: [P("cartridge", "The Morning", 1), P("book-one", "The Garden", 2)], cover: "cartridge" });
+pictured.collection.sections[0].items[0].picture = "book-one";
+for (const t of pictured.tracks) if (t.id.startsWith("r-01")) t.picture = "book-one";
+
 function build(m, seconds) {
   const files = { "verger.json": JSON.stringify(m) };
   for (const s of m.steps || []) if (s.audio) files[s.audio] = wav(seconds[s.id] || 8);
   for (const t of m.tracks || []) files[t.src] = wav(t.seconds);
+  for (const p of m.pictures || []) { files[p.src] = png(480, 640, p.seed); files[p.square] = png(300, 300, p.seed); }
+  if (m.pictures) files["verger.json"] = JSON.stringify(Object.assign({}, m, { pictures: m.pictures.map(({ seed, ...p }) => p) }));
   return zip(files);
 }
 // The same cartridge under another id and title, on a shelf: for the Cartridges page once there are many.
 const shelved = (m, id, title, shelf) => build(Object.assign(JSON.parse(JSON.stringify(m)), { id, title, shelf }), {});
-module.exports = { wav, zip, course, plan, doored, workout, shelfAlone, shelved, shelfAloneZip: () => build(shelfAlone, {}), dooredZip: () => build(doored, {}), courseZip: () => build(course, {}), planZip: () => build(plan, {}), workoutZip: () => build(workout, {}) };
+module.exports = { wav, zip, png, pictured, picturedZip: () => build(pictured, {}), course, plan, doored, workout, shelfAlone, shelved, shelfAloneZip: () => build(shelfAlone, {}), dooredZip: () => build(doored, {}), courseZip: () => build(course, {}), planZip: () => build(plan, {}), workoutZip: () => build(workout, {}) };

@@ -76,12 +76,19 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .ring.seek:focus-visible{outline:2px solid #D8A48C;outline-offset:6px;border-radius:50%}
 .ring .pp{position:absolute;inset:0;margin:auto;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;color:#ECE6DC}
 .ring .pp svg{width:40px;height:40px;transform:none}
+/* A cartridge with pictures (see FORMAT.md, Pictures): the one now playing sits inside the ring, under a dimmed play button */
+.ring .medal{position:absolute;left:7%;top:7%;width:86%;height:86%;border-radius:50%;object-fit:cover;opacity:0;transition:opacity .8s}
+.ring .medal.on{opacity:.92}
+.ring.art .pp{background:rgba(14,13,12,.5)}
 #player .under{display:flex;align-items:center;justify-content:space-between;width:min(72vw,280px);color:#9C948A;font-size:15px;font-variant-numeric:tabular-nums}
 #player .under button{min-height:44px;min-width:44px;color:#9C948A}
 #player .stop{margin-top:14px;height:36px;padding:0 16px;border-radius:18px;border:1px solid rgba(236,230,220,.18);color:#9C948A;font-size:15px}
 #player .stop.on{background:rgba(216,164,140,.14);border-color:transparent;color:#D8A48C}
 /* Pages and blocks */
 .page-title{font:400 32px/1.15 var(--serif);margin:6px 0 0}
+.plate{margin:3vh 0 0}
+.plate img{display:block;width:100%;height:36vh;object-fit:cover;border-radius:4px;background:var(--soft)}
+.plate figcaption{margin-top:8px;font-size:13px;line-height:1.35;color:var(--ink3)}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;height:56px;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-weight:600;margin-top:40px}
 .btn.quiet{background:var(--soft);color:var(--accent)}
 .steps4{display:flex;gap:6px;margin:30px 0 18px}
@@ -405,12 +412,18 @@ function checkManifest(m) {
       if (mv.page && !(s.panels || []).some((x) => x.id === mv.page)) throw new Error(`${s.id}: ${mv.name} shows a page that isn't there: ${mv.page}`);
     }
   }
+  // Pictures: art the cartridge carries, named by id from a step, group, track or shelf item ("picture") or the whole
+  // cartridge ("cover"). One that is malformed, or a name that points at none, is left out: a picture never stops a cartridge.
+  m.pictures = (Array.isArray(m.pictures) ? m.pictures : []).filter((p) => p && p.id && p.src && typeof p.src === "string");
+  const pids = new Set(m.pictures.map((p) => p.id)), pic = (o) => { if (o && o.picture != null && !pids.has(o.picture)) delete o.picture; };
+  if (m.cover != null && !pids.has(m.cover)) delete m.cover;
+  for (const x of [...m.steps, ...m.groups, ...m.tracks]) pic(x);
   if (m.collection) {
     m.collection = Object.assign({ word: "Collection", title: "", unit: "track", units: "tracks", sections: [] }, m.collection);
     const iids = new Set();
     for (const sec of m.collection.sections) for (const it of sec.items || []) {
       if (!it.id || iids.has(it.id) || !Array.isArray(it.tracks) || !it.tracks.length) throw new Error("A collection item needs its own id and tracks: " + (it.id || "?"));
-      iids.add(it.id); known(it.tracks, it.id);
+      iids.add(it.id); known(it.tracks, it.id); pic(it);
     }
   }
   return m;
@@ -430,6 +443,7 @@ async function loadDisc(file, quiet) {
       await tx("media", "readwrite", (s) => s.put(blob, m.id + "/" + name));
     }
     await tx("discs", "readwrite", (s) => s.put({ manifest: m, file: file.name, loaded: Date.now() }, m.id));
+    for (const [k, c] of picCache) if (k.startsWith(m.id + "/")) { URL.revokeObjectURL(c.url); picCache.delete(k); }   // a new copy may carry new pictures
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
     S.current = m.id; touch(m.id); save();
     const moved = S.pending && S.pending[m.id] ? applyPlace(S.pending[m.id]) : null;
@@ -616,6 +630,30 @@ async function hydrate(root) { // fill images and files from the cartridge
     const u = URL.createObjectURL(b); mediaURLs.push(u);
     if (el.tagName === "IMG") el.src = u; else el.dataset.url = u;
   }
+}
+
+// Which picture goes with what is playing: on the shelf, the item's, then the track's; on a step, the step's, then the
+// track's, then its group's; then the cartridge's cover. None: the ring stays as it is and the lock screen shows the icon.
+const pictureOf = (id) => (id && D && D.pictures ? D.pictures.find((p) => p.id === id) || null : null);
+function pictureFor(q) {
+  if (!q || !D || !D.pictures || !D.pictures.length) return null;
+  const t = trackOf(q.list[q.k] && q.list[q.k].id), s = q.mode === "step" ? D.steps[q.i] : null, it = q.mode === "book" ? itemOf(q.item) : null;
+  const g = s && D.groups.find((x) => x.id === s.group);
+  return pictureOf(it && it.picture) || pictureOf(s && s.picture) || pictureOf(t && t.picture) || pictureOf(g && g.picture) || pictureOf(D.cover);
+}
+const picCache = new Map();   // "disc/src" → { url, data } while the cartridge is open
+async function picFile(src, data) {
+  const key = D.id + "/" + src;
+  let c = picCache.get(key);
+  if (!c) { const b = await tx("media", "readonly", (st) => st.get(key)).catch(() => null); if (!b) return null; c = { blob: b, url: URL.createObjectURL(b) }; picCache.set(key, c); }
+  if (data && !c.data) c.data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(c.blob); });
+  return data ? c.data : c.url;
+}
+const plateLine = (p) => [p.title, [p.artist, p.year].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+function plate(id) {   // the picture at the top of a shelf item's page
+  const p = pictureOf(id); if (!p) return "";
+  const f = Array.isArray(p.focus) ? p.focus : [50, 35];
+  return `<figure class="plate"><img data-media="${esc(p.src)}" alt="${esc(p.alt || p.title || "")}" style="object-position:${+f[0] || 50}% ${+f[1] || 35}%">${plateLine(p) ? `<figcaption>${esc(plateLine(p))}</figcaption>` : ""}</figure>`;
 }
 
 /* ---------- blocks: the cartridge's content, drawn the same way everywhere ---------- */
@@ -1145,7 +1183,8 @@ function vItem(id) {
     const r = here ? `<span class="r now">Paused here</span>` : c.heard[tid] ? `<span class="r">${ICON.check.replace("<svg", '<svg class="mark" aria-label="heard"')}</span>` : `<span class="r">${secs ? minLabel(secs) : ""}</span>`;
     return `<button class="row" data-act="book" data-id="${esc(id)}" data-k="${k}"${ok ? "" : " disabled"}><span class="l">${esc(t.title || t.id)}</span>${r}</button>`;
   }).join("");
-  return `${backLink("#/c", C.word)}<h2 class="page-title" style="margin-top:3vh">${esc(it.title)}</h2>
+  const pl = plate(it.picture);
+  return `${backLink("#/c", C.word)}${pl}<h2 class="page-title" style="margin-top:${pl ? "22px" : "3vh"}">${esc(it.title)}</h2>
     ${it.date ? `<div class="eyebrow" style="margin-top:8px">${esc(dayName(it.date))}</div>` : ""}${it.note ? `<p class="aim">${inline(it.note)}</p>` : ""}${btn}<div style="margin-top:30px;border-top:1px solid var(--line)">${rows}</div>`;
 }
 function vMove() {
@@ -1278,7 +1317,12 @@ function session() {
   if (!("mediaSession" in navigator) || !playing) return;
   const q = playing, t = q.list[q.k], s = q.mode === "step" ? D.steps[q.i] : null, it = q.mode === "book" ? itemOf(q.item) : null;
   const title = s ? (q.list.length > 1 ? `${s.label} · ${t.title}` : `${s.label} · ${s.title}`) : t.title;
-  navigator.mediaSession.metadata = new MediaMetadata({ title, artist: D.title, album: s ? groupLabel(s) : it.title, artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
+  const icon = [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }], p = pictureFor(q);
+  navigator.mediaSession.metadata = new MediaMetadata({ title, artist: D.title, album: s ? groupLabel(s) : it.title, artwork: icon });
+  if (p) picFile(p.square || p.src, true).then((u) => {   // the lock screen shows the picture, once it is read (until then, the icon)
+    const md = navigator.mediaSession.metadata;
+    if (u && playing === q && md && md.title === title) try { md.artwork = [Object.assign({ src: u, type: u.slice(5, u.indexOf(";")) }, p.square ? { sizes: "600x600" } : {})]; } catch (e) {}
+  });
   navigator.mediaSession.setActionHandler("play", () => audio.play());
   navigator.mediaSession.setActionHandler("pause", () => audio.pause());
   navigator.mediaSession.setActionHandler("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
@@ -1293,6 +1337,16 @@ function head() { // the words over the ring, for the track now playing
   const t = q.list[q.k], n = $(".nowt", P), h = $("h2", P);
   if (q.mode === "book") { if (h) h.textContent = t.title; if (n) n.textContent = `${q.k + 1} of ${q.list.length}`; }
   else if (n && q.list.length > 1) n.textContent = `${t.title} · ${q.k + 1} of ${q.list.length}`;
+  medal();
+}
+async function medal() {   // the picture inside the ring follows the track playing (a day of three books shows each in turn)
+  const img = $(".ring .medal", P), p = pictureFor(playing); if (!img || !p) return;
+  if (img.dataset.src === (p.square || p.src)) return;
+  img.dataset.src = p.square || p.src; img.classList.remove("on");
+  const u = await picFile(p.square || p.src); if (!u || img.dataset.src !== (p.square || p.src)) return;
+  const f = Array.isArray(p.focus) && !p.square ? p.focus : [50, 50];
+  img.style.objectPosition = `${+f[0] || 50}% ${+f[1] || 50}%`; img.src = u;
+  if (img.complete) img.classList.add("on"); else img.onload = () => img.classList.add("on");
 }
 function draw() {
   const q = playing, s = q.mode === "step" ? D.steps[q.i] : null, it = q.mode === "book" ? itemOf(q.item) : null;
@@ -1301,7 +1355,7 @@ function draw() {
   const free = canSeek(q), right = it && free ? `<button data-act="skip" aria-label="Next">${ICON.next}</button>` : '<span style="width:44px"></span>';
   P.innerHTML = `<button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
     <div class="t">${top}</div>
-    <div class="ring${free ? " seek" : ""}"${free ? ' role="slider" tabindex="0" aria-label="Place in the recording"' : ""}><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/>${free ? '<circle class="knob" cx="97" cy="50" r="3"/>' : ""}</svg>
+    <div class="ring${free ? " seek" : ""}${pictureFor(q) ? " art" : ""}"${free ? ' role="slider" tabindex="0" aria-label="Place in the recording"' : ""}>${pictureFor(q) ? '<img class="medal" alt="">' : ""}<svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/>${free ? '<circle class="knob" cx="97" cy="50" r="3"/>' : ""}</svg>
       <button class="pp" data-act="toggle" aria-label="Pause">${ICON.pause}</button></div>
     <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(s ? lenLabel(s) : "")}</span>${right}</div>${it && q.list.length > 1 ? `<button class="stop${q.stopAfter ? " on" : ""}" data-act="stopafter" aria-pressed="${q.stopAfter ? "true" : "false"}">Stop after this ${esc(D.collection.unit)}</button>` : ""}`;
   P.classList.remove("hidden"); $("#tabs").classList.add("hidden"); $("#toast").classList.remove("show"); noted = false;

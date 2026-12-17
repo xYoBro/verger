@@ -119,6 +119,10 @@ file waiting, and the workout bell on arrival and mid-rest.
 `node test/workout.test.js` walks through a workout cartridge (sets, timed rests on tap and on auto, a page
 during a rest, carrying on, finishing).
 
+`node test/pictures.test.js` (real Chrome) checks a cartridge with pictures: a book's picture at the top of its
+page, the round picture in the player and on the lock screen, the cartridge's own picture as the fallback, and a
+cartridge without pictures looking exactly as before. `SHOTS=folder` saves its pictures of those screens.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
