@@ -79,7 +79,9 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 /* A cartridge with pictures (see FORMAT.md, Pictures): the one now playing sits inside the ring, under a dimmed play button */
 .ring .medal{position:absolute;left:7%;top:7%;width:86%;height:86%;border-radius:50%;object-fit:cover;opacity:0;transition:opacity .8s}
 .ring .medal.on{opacity:.92}
-.ring.art .pp{background:rgba(14,13,12,.5)}
+.ring.art .pp{background:rgba(14,13,12,.5);transition:opacity .6s ease}
+.ring.art.calm .pp{opacity:0}
+.ring.art.calm .medal.on{opacity:1}
 #player .under{display:flex;align-items:center;justify-content:space-between;width:min(72vw,280px);color:#9C948A;font-size:15px;font-variant-numeric:tabular-nums}
 #player .under button{min-height:44px;min-width:44px;color:#9C948A}
 #player .stop{margin-top:14px;height:36px;padding:0 16px;border-radius:18px;border:1px solid rgba(236,230,220,.18);color:#9C948A;font-size:15px}
@@ -241,6 +243,7 @@ body:has(#install:not(.hidden)) .wsticky{bottom:calc(var(--bot) + 131px)}
 .mark{width:18px;height:18px;flex:none;color:var(--accent)}
 .foot{margin-top:26px;border-top:1px solid var(--line)}
 .glist .row .l{font:400 20px/1.3 var(--serif)}
+.glist .row .l small{font:400 14px/1.4 var(--sans);margin-top:2px}
 /* Shelf */
 .wordmark{font:400 52px/1 var(--serif);letter-spacing:-.01em;margin:0}
 .tagline{color:var(--ink3);font-size:17px;margin:12px 0 0}
@@ -274,7 +277,7 @@ nav.tabs a.on{color:var(--accent);font-weight:600}
 .grp .l{font-weight:600}
 .grp[aria-expanded="true"] .r svg{transform:rotate(90deg)}
 .grpitems{padding-left:18px}
-.sect{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin:34px 0 6px}
+.sect{font:400 24px/1.25 var(--serif);color:var(--ink);margin:40px 0 10px}
 .titlerow{display:flex;align-items:baseline;justify-content:space-between;margin-top:4vh}
 .titlerow button{color:var(--accent);font-size:17px;min-height:44px;padding:0 4px}
 .row .rm{color:#B3261E;font-size:15px;min-height:44px;padding:0 4px;flex:none}
@@ -1141,9 +1144,10 @@ function vColl() {
     }
   }
   else if (at && trackOf(li.tracks[at.k])) cont = `<div class="contcard"><div class="l"><div class="eyebrow">Continue</div><b>${esc(li.title)}</b><span>${esc(under(li, li.tracks[at.k]))}</span></div><button data-act="book" data-id="${esc(li.id)}" aria-label="Continue ${esc(li.title)}">${ICON.play}</button></div>`;
+  const allOne = C.sections.every((sec) => (sec.items || []).every((it) => unitsOf(it).length === 1));
   const row = (it) => {
     const us = unitsOf(it), n = us.length, h = us.filter((u) => u.every((id) => c.heard[id])).length;
-    const r = h === n ? "Heard" : h ? `${h} of ${n} heard` : `${n} ${n === 1 ? C.unit : C.units}`;
+    const r = h === n ? "Heard" : h ? `${h} of ${n} heard` : allOne ? "" : `${n} ${n === 1 ? C.unit : C.units}`; // where every item is one, the count says nothing
     return `<a class="row" href="#/c/${encodeURIComponent(it.id)}"><span class="l">${esc(it.title)}${it.date ? `<small>${esc(dayName(it.date))}</small>` : ""}</span><span class="r">${esc(r)}${ICON.chev}</span></a>`;
   };
   if (!fold) return head + cont + C.sections.map((sec) => `${sec.title ? `<div class="sect">${esc(sec.title)}</div>` : ""}<div class="glist" style="border-top:1px solid var(--line)">${(sec.items || []).map(row).join("")}</div>`).join("");
@@ -1361,7 +1365,25 @@ function draw() {
   P.classList.remove("hidden"); $("#tabs").classList.add("hidden"); $("#toast").classList.remove("show"); noted = false;
   if (free) ringSeek($(".ring", P));
   else $(".ring", P).addEventListener("pointerdown", (e) => { if (!e.target.closest(".pp") && playing) throughNote(playing); });
+  calmRing();
   head();
+}
+// With a picture, the play button shows, then fades a few seconds into playing so the picture can be seen.
+// It comes back when paused, when the pointer moves over the ring, or on a tap (a tap that only brings it back
+// doesn't also pause), and while the keyboard is on it.
+let calmT = 0, calmTap = false;
+function stir() {
+  const r = $(".ring.art", P); clearTimeout(calmT); if (!r) return;
+  r.classList.remove("calm");
+  if (!audio.paused) calmT = setTimeout(() => { const n = $(".ring.art", P); if (n && !audio.paused && !n.contains(document.activeElement)) n.classList.add("calm"); }, 3000);
+}
+function calmRing() {
+  const r = $(".ring.art", P); if (!r) return;
+  r.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") stir(); });
+  r.addEventListener("pointerdown", (e) => { calmTap = r.classList.contains("calm") && e.pointerType !== "mouse" && !!e.target.closest(".pp"); stir(); }, true);
+  $(".pp", r).addEventListener("click", (e) => { if (calmTap) { calmTap = false; e.stopPropagation(); e.preventDefault(); } });
+  r.addEventListener("focusin", stir);
+  stir();
 }
 async function openPlayer(i) {
   if (waitDays(i) > 0) { toast(waitLine(i)); return; }
@@ -1482,9 +1504,9 @@ audio.addEventListener("timeupdate", () => { paint(); if (Date.now() - lastSave 
 audio.addEventListener("play", () => {
   // After a long pause the player backs up a few seconds, so the listener finds the thread again.
   if (pausedAt && playing && !isRest() && Date.now() - pausedAt >= LONG_PAUSE && audio.currentTime > 0) audio.currentTime = Math.max(0, audio.currentTime - BACKUP);
-  pausedAt = 0; paint();
+  pausedAt = 0; paint(); stir();
 });
-audio.addEventListener("pause", () => { paint(); if (!audio.ended) { keepPos(); if (playing && !isRest()) pausedAt = Date.now(); } });
+audio.addEventListener("pause", () => { paint(); stir(); if (!audio.ended) { keepPos(); if (playing && !isRest()) pausedAt = Date.now(); } });
 audio.addEventListener("loadedmetadata", () => {
   if (curId && isFinite(audio.duration)) {
     S.durs[curId] = audio.duration; save();

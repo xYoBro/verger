@@ -49,6 +49,17 @@ const ok = (c, name, got) => { n++; if (!c) fails++; console.log(`${c ? "PASS" :
   ok((await art()).startsWith("data:image"), "the lock screen shows the picture", await art());
   ok(await page.$eval("#player .ring", (r) => getComputedStyle(r.querySelector("svg .bar")).display !== "none"), "the ring still shows how far along it is");
   await shot("after-day-player");
+  // While it plays, the play button fades so the picture shows; a tap brings it back without pausing.
+  ok(!(await page.$("#player .ring.calm")), "paused, the play button shows");
+  await page.evaluate(() => { const a = document.querySelector("#audio"); a.loop = true; a.play(); });
+  await page.waitForFunction(() => document.querySelector("#player .ring.calm"), null, { timeout: 6000 }).catch(() => {});
+  ok(!!(await page.$("#player .ring.calm")) && await page.$eval("#player .ring .pp", (b) => getComputedStyle(b).opacity === "0"), "a few seconds into playing, the play button fades away");
+  await shot("after-day-player-calm");
+  await page.tap("#player .ring .pp"); await wait(200);
+  ok(!(await page.$("#player .ring.calm")) && await page.$eval("#audio", (a) => !a.paused), "a tap brings it back and doesn't pause");
+  await page.tap("#player .ring .pp"); await wait(200);
+  ok(await page.$eval("#audio", (a) => a.paused) && !(await page.$("#player .ring.calm")), "a second tap pauses, and paused it stays shown");
+  await page.evaluate(() => { document.querySelector("#audio").loop = false; });
   await page.click('[data-act="close"]');
 
   await go("#/c/b-1"); await page.waitForSelector("figure.plate img");
