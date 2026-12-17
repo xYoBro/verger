@@ -5,9 +5,9 @@ practice. Recordings are optional. What makes it a cartridge is its **shape**: w
 person forward, what each step asks of them, and what surrounds each step. Design the shape first,
 then record or write.
 
-The usual way is in Sacristan: **Start a new cartridge** asks what kind (a course or workouts; readings
-is being built) and sets out a first shape, and the **director's view** shows every step and every
-piece of it to change. This page is the thinking behind those screens, and the brief to give an LLM
+The usual way is in Sacristan: **+ New cartridge** asks what to start from (words you write, then read
+aloud; a book you've already recorded; recordings you already have; a training program) and sets out a
+first shape, and the **director's view** shows every step and every piece of it to change. This page is the thinking behind those screens, and the brief to give an LLM
 when a draft helps.
 
 ## Three layers
@@ -15,12 +15,12 @@ when a draft helps.
 1. **The path.** How the person moves: `pace` (`daily` locks each step until tomorrow; `free`
    opens them all and shows Next), `steps` in order, and `groups` (stages, weeks, parts). A
    `collection` adds a shelf beside the path for things heard any time. A big shelf can stand
-   behind two `doors` (say chosen readings, and everything in order), its sections folded. A long
-   shelf (more than 12 items in two or more sections) folds by itself, doors or not, so name
+   behind two or more `doors` (say chosen readings, and everything in order), its sections folded. A long
+   shelf (more than 12 items in two or more named sections) folds by itself, doors or not, so name
    sections well: on the phone the headings are what a listener sees first; a thing
    recorded in pieces gives each piece the same `unit` so it counts once (FORMAT.md, Collections).
 2. **The step's one main action.** A recording (**Play**), several recordings in a row
-   (`tracks`), or no recording at all (**Done**). One main action per step.
+   (`tracks`), a walk-through (**Start**: a panel with `start: true`), or nothing to play (**Done**). One main action per step.
 3. **Around the step.** Everything that frames it: the `aim` (why this step), `blocks` on the
    step, `panels` (a reading, a guided set of moves like Read, Stay, Speak, Rest), the `after`
    panel (questions once it's done), `carry` (the line to sit with until tomorrow), the `library`
@@ -40,7 +40,7 @@ Start from the nearest one and change only what the material asks for.
 | **Book** | `free`, groups as parts | Tracks, a chapter each | Little or nothing | A book read aloud |
 | **Study** | `free` or `daily` | **Done** (no audio) | Passages, lists, images, files, questions | Reading and reflection without recordings |
 | **Workout** | `free`, groups as weeks | **Start**: a walk-through of sets and timed rests | Pages shown during rests, kept under the day afterwards; an after panel if wanted | A training program: what to do and how long to rest (see the recipe below) |
-| **Archive** | Shelf only | Tracks | A date and a note per item | Family recordings, game nights (needs shelf-only cartridges, not built yet) |
+| **Archive** | Shelf only | Tracks | A date and a note per item | Family recordings, game nights (a shelf alone: FORMAT.md, Collections) |
 
 ## The brief
 
@@ -101,7 +101,7 @@ means adding a converter, never changing Verger.
 | `.md` | Blocks: the subset below | The way to write pages |
 | `.txt` | Paragraphs, line breaks kept | Poems, notes, transcripts |
 | `.jpg` `.png` `.webp` `.gif` | An image | Photos, maps, scanned pages |
-| PDF | Not taken: export its pages as pictures | No PDF reader inside Verger, so nothing to keep updated |
+| PDF | Not a page: export its pages as pictures, or carry it whole as a `file` block (FORMAT.md, Blocks), which opens on tap | No PDF reader inside Verger, so nothing to keep updated |
 | HTML | Never taken: save it as Markdown | A cartridge's page could run code beside other cartridges' places |
 
 The Markdown subset, one piece to one block:
@@ -115,9 +115,10 @@ The Markdown subset, one piece to one block:
 | `> text` | Text set apart, to say or learn (a prayer, a verse) |
 | `? question` | Questions for reflection |
 | `![words](picture.png)` alone on a line | The picture, from inside the cartridge |
+| `![words](picture.png "A line")` alone on a line | The picture, with that line under it |
 | `[words](step:id)` or `[words](library:id)` alone on a line | A link to a step or a library page |
 | `**bold**`, `*italic*` | Kept |
-| Code, tables, web links, HTML tags | Their words only, with a warning |
+| Code, tables, web links, HTML tags | Their words only. Code blocks, tables and HTML tags come with a warning |
 
 `tools/pages.js` does the converting (in a browser or with `node tools/pages.js page.md`), and
 names the file's title from its name: `02 The map.md` is "The map". A file's number sets its order.
@@ -160,7 +161,7 @@ source at a time: the program, or the plain file, never both.
 | Move | Shows | Button to it |
 |---|---|---|
 | Bench Press | Set 1 of 2 · 8 reps · 95 lb, and the note | **Start** on the day |
-| Rest | A 1:30 ring, "Next: Bench Press · Set 2 of 2", the page if one is named | Rest 1:30 |
+| Rest | A 1:30 ring; under Next, Bench Press, Set 2 of 2 · 8 reps · 95 lb; the page if one is named | Done · rest 1:30 |
 | Bench Press | Set 2 of 2 · 8 reps · 95 lb | Bench Press (after the bell) |
 | Rest | A 1:30 ring, "Next: Dips · Set 1 of 1" | Rest 1:30 |
 | Dips | Set 1 of 1 · 10 reps | Dips |
@@ -173,4 +174,4 @@ cartridge, run `node tools/check.js "A Course.verger.zip"`: Verger's own load ch
 phone would trip on later. Then load it in Verger (**Load a cartridge**): Verger
 refuses a malformed cartridge and says why. Walk the first steps on a phone before sharing it.
 A design drafted here goes into Sacristan through the director's view: the steps and pieces, and
-under What it is the shelf and Moving through (heard straight through the first time, or free to move).
+under Name and pace the shelf and Moving through (heard straight through the first time, or free to move).

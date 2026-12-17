@@ -11,9 +11,9 @@ inside the zip.
 
 Zip rules:
 
-- Store audio and images **uncompressed** (zip method "stored"). Verger then
-  reads them straight from the file without holding them in memory. Text can be
-  deflated. Other compression methods are refused.
+- Store audio and images **uncompressed** (zip method "stored"), since they don't
+  get smaller. Any file may instead be deflated. Verger copies each file into the
+  phone's storage when the cartridge loads. Other compression methods are refused.
 - Keep a cartridge under 4 GB (no zip64).
 - Folders named `__MACOSX/` are ignored.
 
@@ -38,11 +38,11 @@ Zip rules:
 | Field | | |
 |---|---|---|
 | `verger` | required | Always `1` for this version. |
-| `id` | required | Letters, digits, `.`, `_`, `-`. A cartridge with the same id replaces the old one and keeps each phone's place. Change it only for a different cartridge. |
-| `title` | required | Shown in Cartridges and as the eyebrow on ungrouped steps. |
+| `id` | required | Letters, digits, `.`, `_` and `-`, starting with a letter or digit. A cartridge with the same id replaces the old one and keeps each phone's place. Change it only for a different cartridge. |
+| `title` | required | Shown in Cartridges, at the top of Days, on the lock screen, and over the library and the shelf when they have no title of their own. |
 | `version` | | Any string. Shown nowhere yet; useful to you. |
 | `pace` | | `daily`: one step a day. A step opens the day after the one before it was done; until then it shows its title and aim and says when it opens ("Day 1 opens tomorrow."), with nothing to play or read ahead. After a step is done, Today shows a line to sit with until tomorrow. The lock is a speed limit, never a schedule: a step waits as long as it takes. Coming back after a day or more with nothing done, Today opens with "Welcome back. Day N is ready." (no count of days, nothing about being behind). `free` (default): every step is open, and the next is shown as **Next**. |
-| `seek` | | Whether the listener can drag around the ring to go back and forward, and skip to the next track. `anywhere`: on every step and on the shelf. `shelf`: only on the collection's shelf; a step is heard through. `nowhere`: not at all, not even on the shelf (for a course meant to be heard in order). Default: `shelf` when `pace` is `daily`, `anywhere` when it's `free`. Going back 15 seconds always works, and a step already finished can always be dragged when it's played again, whatever `seek` says: only the first listen is heard through. Where the ring can't be dragged, touching it shows one quiet line, once each time the player opens: "Each day plays straight through the first time. After that, and in Books, you can move around freely." (with the cartridge's own words), or on a shelf set to `nowhere`, "This plays straight through. You can always go back 15 seconds." Whatever `seek` says, picking up a saved place starts 3 seconds early, and so does pressing play after a pause of a minute or more, so the listener finds the thread again. On the shelf, an item of more than one track shows "Stop after this {unit}" under the ring: when that track ends, the place moves to the start of the next one and nothing more plays. |
+| `seek` | | Whether the listener can drag around the ring to go back and forward, and skip to the next track. `anywhere`: on every step and on the shelf. `shelf`: only on the collection's shelf; a step is heard through. `nowhere`: not at all, not even on the shelf (for a course meant to be heard in order). Default: `shelf` when `pace` is `daily`, `anywhere` when it's `free`. Going back 15 seconds always works, and a step already finished can always be dragged when it's played again, whatever `seek` says: only the first listen is heard through. Where the ring can't be dragged, touching it shows one quiet line, once each time the player opens: "Each day plays straight through the first time. After that, and in Books, you can move around freely." (with the cartridge's own words), on a cartridge with no shelf, or set to `nowhere`, "Each day plays straight through the first time. After that you can move around freely.", or on a shelf set to `nowhere`, "This plays straight through. You can always go back 15 seconds." Whatever `seek` says, picking up a saved place starts 3 seconds early, and so does pressing play after a pause of a minute or more, so the listener finds the thread again. On the shelf, an item of more than one track shows "Stop after this {unit}" under the ring: when that track ends, the place moves to the start of the next one and nothing more plays. |
 | `words` | | What this cartridge calls things. Defaults: Step, Steps, Part, Library. `libraryTitle` is the small line above the library list. |
 | `groups` | | Optional sections (stages, weeks, chapters), in order. |
 | `steps` | required | The sequence, in order. At least one, unless the cartridge is a shelf alone (see Collections). |
@@ -146,7 +146,7 @@ A move can be an object instead of `[name, line]`:
 | `name` | required | Shown in capitals over the move, and on the button that leads to it. |
 | `line` | | The one line under the name: sets, reps, weight. |
 | `set` | | Small capitals over the name, such as "Set 2 of 3". |
-| `figs` | | The numbers to read at arm's length, as `[value, unit]` pairs, such as `[["8", "reps"], ["135", "lb"]]`. Shown big, in place of `line`. Keep `line` too: it is what the "Next" block and older copies of Verger show. |
+| `figs` | | The numbers to read at arm's length, as `[value, unit]` pairs, such as `[["8", "reps"], ["135", "lb"]]`. Shown big, in place of `line`. Keep `line` too, for older copies of Verger. The Next block shows `set` and `figs` when a move has them, and `line` when it doesn't. |
 | `how` | | A short line under the numbers, such as "As many as you can" or "In 0:30 · Left". |
 | `note` | | A small line under that. |
 | `seconds` | | Makes the move a countdown on a ring, with what comes next under it and a quiet **Skip rest** (or **Done early** on a timed set). A soft bell rings when it runs out. The button that leads to it shows the time ("Rest 1:30"). |
@@ -210,8 +210,8 @@ from the shelf, it opens instead with **Start here** (the first item of the firs
 the best way in first) and, on a short shelf, folds the rest under **Choose another**; steps heard on the daily path
 don't count. An item's page has
 **Play** (or **Resume** where it was left) and its tracks, each playable from there;
-heard ones are ticked. Playing an item goes on through its tracks with a Next button
-(and next and previous on the lock screen). Each item keeps its own place, apart from
+heard ones are ticked. Playing an item goes on through its tracks with a Next button,
+and next and previous on the lock screen, where `seek` lets the listener move. Each item keeps its own place, apart from
 the daily path, and a track counts as heard wherever it was heard. `note` shows on
 the item's page (for example, which chapter isn't recorded). `date` (`2026-12-10`, `2026-12` or
 `2026`) shows in words under the item's title, on the shelf and on its page ("December 10, 2026"); on the
@@ -245,8 +245,8 @@ every book in order. Name them in `doors`, and give each section the `door` it s
 "sections": [ { "title": "Wisdom", "door": "sel", "items": [ … ] }, { "title": "The Pentateuch", "door": "books", "items": [ … ] } ]
 ```
 
-With two or more doors in use, the tab shows Start here or Continue, then a two-way switch with the
-doors, then that door's sections, each folded to one row that says how many it holds (in the door's
+With two or more doors in use, the tab shows Start here or Continue, then a switch with one button
+for each door, then that door's sections, each folded to one row that says how many it holds (in the door's
 `item`/`items` words) and opens with a tap. Verger remembers the door last used; sections open closed.
 Choose another isn't shown, since the folded sections already fit about one screen. A section that
 names no door, or one that isn't there, stands behind the first. With one door or none, the shelf
@@ -273,7 +273,7 @@ the whole cartridge. They show in three places only, so the rest of Verger stays
 |---|---|---|
 | `id` | required | Unique among pictures. |
 | `src` | required | The picture in the zip (JPEG), about 1200 pixels on its long side. Shown on the item's page. |
-| `square` | | A square version (about 600 by 600) for the ring and the lock screen. Without it, `src` is cut to a square around `focus`. |
+| `square` | | A square version (about 600 by 600) for the ring and the lock screen. Without it, the ring cuts `src` to a square around `focus`, and the lock screen gets `src` as it is. |
 | `title`, `artist`, `year` | | The line under the picture on an item's page: "The Creation of Light · Gustave Doré, 1866". |
 | `alt` | | What the picture shows, for VoiceOver. Defaults to `title`. |
 | `focus` | | `[across, down]`, each 0 to 100: the point to keep in view when the picture is cut to fit. Default `[50, 35]` on the page, the middle in the ring. |
@@ -286,8 +286,9 @@ Name a picture with `"picture": "<id>"` on a collection item, a track, a step or
 - on a step: the step's picture, then the playing track's, then its group's, then `cover`.
 
 So a reading plan that gives each track its book's picture shows Genesis while Genesis plays and the
-Psalms when the day turns to a psalm. A cartridge with no pictures looks exactly as before. A picture
-whose file is missing, or a name that points at no picture, is left out on the phone (the check notes it).
+Psalms when the day turns to a psalm. A cartridge with no pictures looks exactly as before. On the
+phone, a picture whose file is missing, or a name that points at no picture, is left out. The check makes a missing
+file one to fix, and notes a name that points at nothing.
 Keep to one artist or one kind of picture in a cartridge, so the pictures belong together.
 
 ## Library pages
@@ -322,12 +323,13 @@ All text is plain text. Verger never renders HTML from a cartridge. Inside text,
 | `file` | `src`, `title` | A document from the zip (PDF, text), opened on tap. |
 
 Verger ignores blocks it doesn't know, so a cartridge made for a later version still
-opens.
+opens. `tools/check.js` marks such a block as one to fix, since this copy of Verger shows nothing for it.
 
 ## Adding media later
 
 Recordings often come after the text. A step can name its `audio` path before
-the file exists. On the phone, **Cartridges → Recordings** takes any number of audio
+the file exists. On the phone, **Add recording** on a step, **Add recordings** on a shelf item, or the
+**Recordings for…** row in Cartridges (shown while any are missing) takes any number of audio
 files and files each under the step whose `id` appears in its name (the longest
 matching id wins), so `day-07_v2.mp3` fills step `day-07`. Track ids are matched the
 same way.
@@ -348,7 +350,7 @@ is done on a computer at xyobro.github.io/sacristy/check.
 
 Cartridges and media are kept in the browser's IndexedDB; progress, positions and
 lengths in localStorage, per cartridge id. Nothing is sent anywhere. Removing a cartridge
-in Cartridges (Edit, then Remove) deletes the cartridge and its media on that phone; its
+in Cartridges (Edit, then Remove, then Remove? to confirm) deletes the cartridge and its media on that phone; its
 place stays, so loading the cartridge again picks up where it left off.
 
 ## Moving your place
@@ -395,7 +397,8 @@ the collection if the cartridge has one (e.g. Books), the library if it has one,
 on this device: the one in use first, then the others by when they were last
 used, then ones not begun, then finished ones. Each row says what comes next.
 Tap a row to switch to that cartridge. Below the list: recordings still missing from
-the cartridge in use, **Load a cartridge**, moving your place, and **Remind me daily**.
+the cartridge in use, **Load a cartridge**, moving your place, **Remind me daily**, and **How this was made**
+when the cartridge carries that record.
 The reminder is opt-in and needs no server: the listener picks a time and Verger hands the phone
 one calendar file (`Verger reminder.ics`) with a single event, named only "Verger", repeating daily
 at that time on the phone's own clock, with an alert. The phone's calendar does the reminding,
