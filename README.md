@@ -1,8 +1,21 @@
-# Verger
+<h1 align="center">Verger</h1>
 
-One step at a time.
+<p align="center"><b>One step at a time.</b></p>
 
-What Verger is for, and how it fits with the studio that makes cartridges: [VISION.md](VISION.md).
+<p align="center">
+  <img src="docs/today.png" width="300"
+       alt="Verger on a phone: Day 1 of a short course, with one line on what the day is for and a round play button.">
+</p>
+
+<p align="center">
+  <a href="https://xyobro.github.io/verger/"><b>Open Verger</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/xYoBro/sacristy">Sacristy, the studio that makes cartridges</a>
+  &nbsp;·&nbsp;
+  <a href="VISION.md">What it's for</a>
+</p>
+
+<br>
 
 Verger is a player for sequences. A sequence (a "cartridge") is one zip file: a
 30-day meditation, a 90-day course, a stack of documents to review in order.
@@ -72,7 +85,14 @@ Design its shape first with [DESIGN.md](DESIGN.md) (patterns, a brief, and a pro
 write it to [FORMAT.md](FORMAT.md). The sample cartridge in `samples/` is built by
 `python3 tools/make_sample.py` and is a good place to start.
 
-## Run it locally
+## For people working on the code
+
+*Optional. None of this is needed to play a cartridge.*
+
+<details>
+<summary><b>Run it locally, and every test</b></summary>
+
+### Run it locally
 
 Any static file server works:
 
@@ -83,14 +103,14 @@ Then open http://localhost:8000. Tests use Playwright with Chrome:
 `npm i jsdom fake-indexeddb`, then `node test/shelf.test.js index.html` and
 `node test/tracks.test.js index.html` (it also checks the 3-second back-up on resume and Stop after this chapter). The converters' tests need nothing: `node test/pages.test.js` and `node test/liftoscript.test.js`.
 
-### The one cartridge check
+#### The one cartridge check
 
 `node tools/check.js "A Course.verger.zip"` runs Verger's own load check (read out of `index.html`, so the
 two never drift apart) and then everything a phone would only find later: blocks Verger can't show, links and
 pages that go nowhere, pictures missing from the zip. Every cartridge passes it before it is handed to a phone;
 Sacristan's cartridge tests run it on every cartridge. Its test: `node test/check.test.js`.
 
-### The look lock
+#### The look lock
 
 `node test/look.test.js` photographs every screen (46) of a 90-day-style course and a Bible-style plan
 (made from `test/fixtures.js`) and compares them with the approved pictures in `test/look/`.
@@ -126,6 +146,8 @@ during a rest, carrying on, finishing).
 `node test/pictures.test.js` (real Chrome) checks a cartridge with pictures: a book's picture at the top of its
 page, the round picture in the player and on the lock screen, the cartridge's own picture as the fallback, and a
 cartridge without pictures looking exactly as before. `SHOTS=folder` saves its pictures of those screens.
+
+</details>
 
 ## License
 
