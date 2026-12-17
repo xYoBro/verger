@@ -34,6 +34,10 @@ ok(img.title === "Night one" && img.blocks[0].t === "image" && img.blocks[0].src
 for (const [f, re] of [["a.html", /HTML isn't taken/], ["b.pdf", /pictures/], ["c.docx", /only \.md/]]) {
   let msg = ""; try { P.fromFile(f, "x"); } catch (e) { msg = e.message; } ok(re.test(msg), f + " is turned away with a reason");
 }
+const cap = P.fromMarkdown('![The ford](ford.jpg "Where we crossed, *at dawn*")').blocks[0];
+ok(cap.t === "image" && cap.caption === "Where we crossed, *at dawn*" && cap.alt === "The ford", "a picture can carry a line under it: its caption");
+ok(!("caption" in P.fromMarkdown("![The ford](ford.jpg)").blocks[0]), "with no caption, the block is just as before");
+ok(/case "image": return b\.caption \? `<figure/.test(html) && /figcaption>\$\{inline\(b\.caption\)\}/.test(html), "Verger shows the caption under the picture");
 ok(P.fromMarkdown("![x](../../etc/passwd.png)").blocks.length === 0, "a path can't climb out of the cartridge");
 ok(P.fromMarkdown("").blocks.length === 0 && P.fromMarkdown("# Only a title").title === "Only a title", "empty pages are fine");
 console.log(fails ? `${fails} FAILED` : "ALL PASS"); process.exitCode = fails ? 1 : 0;

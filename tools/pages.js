@@ -12,6 +12,7 @@
 //   a paragraph       p                                       - item / 1. item  ul / ol
 //   > set apart       prayer (a text to say or learn)          ? question        questions
 //   ![alt](pic.png)   image, alone on its line                 [text](step:id)   link, alone on its line
+//   ![alt](pic.png "A line under it")   the same image, with that line shown under it as its caption
 //   **bold** *italic* kept; _x_ and __x__ become them; `code`, [text](url) and HTML tags become plain text.
 (function (root, make) {
   if (typeof module === "object" && module.exports) module.exports = make();
@@ -76,10 +77,10 @@
         continue;
       }
       if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); continue; }   // a rule: the space between blocks is enough
-      if ((m = line.match(/^\s*!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)\s*$/))) {
+      if ((m = line.match(/^\s*!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"([^"]*)")?\s*\)\s*$/))) {
         flush();
-        const src = resolve(base, m[2]);
-        if (src && IMAGES.test(src)) blocks.push({ t: "image", src, alt: inline(m[1], warn) });
+        const src = resolve(base, m[2]), cap = m[3] ? inline(m[3], warn) : "";
+        if (src && IMAGES.test(src)) blocks.push(Object.assign({ t: "image", src, alt: inline(m[1], warn) }, cap ? { caption: cap } : {}));
         else warn(`A picture that isn't in the cartridge was left out: ${m[2]}`);
         continue;
       }

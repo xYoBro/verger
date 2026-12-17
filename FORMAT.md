@@ -318,7 +318,7 @@ All text is plain text. Verger never renders HTML from a cartridge. Inside text,
 | `passage` | `ref`, `verses` | A reading. `verses` is a list of `[number, text]`; `null` leaves a gap between sections; a `null` number leaves the line unnumbered. |
 | `link` | `text`, `to` | `library:id` or `step:id`. |
 | `weekday` | `sets`, `today`, `heading` | Material that changes with the day of the week. Each set has `title`, `days` (0 = Sunday … 6 = Saturday), `when` and `items`. Today's set is shown first in a card; `today` is a pattern for its title, with `{}` standing for the set's title. |
-| `image` | `src`, `alt` | An image from the zip. |
+| `image` | `src`, `alt`, `caption` (optional) | An image from the zip. A caption is a short line shown under it. |
 | `file` | `src`, `title` | A document from the zip (PDF, text), opened on tap. |
 
 Verger ignores blocks it doesn't know, so a cartridge made for a later version still

@@ -168,6 +168,7 @@ body:has(#install:not(.hidden)) .wsticky{bottom:calc(var(--bot) + 131px)}
 .blocks .todaycard ol{margin:10px 0 0;color:var(--ink2)}
 .blocks .todaycard li{margin:0 0 4px}
 .blocks img{max-width:100%;border-radius:10px;display:block;margin:0 0 14px}
+.blocks .pg-fig{margin:0 0 18px}.blocks .pg-fig img{margin:0}.blocks .pg-fig figcaption{margin-top:7px;font-size:14px;line-height:1.4;color:var(--ink3)}
 .blocks .file{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:58px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:left;margin:0 0 14px}
 .step-blocks{margin-top:28px}
 .tools{display:flex;justify-content:flex-end;margin-top:10px}
@@ -680,7 +681,7 @@ function blocks(list) {
       case "questions": return `<ul class="qs">${b.items.map((x) => `<li>${inline(x)}</li>`).join("")}</ul>`;
       case "passage": return `<div class="passage">${b.ref ? `<h5>${esc(b.ref)}</h5>` : ""}${b.verses.map((v) => (v ? `<p>${v[0] != null ? `<sup>${esc(v[0])}</sup>` : ""}${inline(v[1])}</p>` : '<div class="gap"></div>')).join("")}</div>`;
       case "link": return `<p class="link"><a href="${target(b.to)}">${inline(b.text)}</a></p>`;
-      case "image": return `<img data-media="${esc(b.src)}" alt="${esc(b.alt || "")}">`;
+      case "image": return b.caption ? `<figure class="pg-fig"><img data-media="${esc(b.src)}" alt="${esc(b.alt || "")}"><figcaption>${inline(b.caption)}</figcaption></figure>` : `<img data-media="${esc(b.src)}" alt="${esc(b.alt || "")}">`;
       case "file": return `<button class="file" data-act="open" data-media="${esc(b.src)}"><span>${inline(b.title || b.src)}</span>${ICON.chev}</button>`;
       case "weekday": {
         const wd = new Date().getDay(), now = b.sets.find((x) => x.days.includes(wd));
