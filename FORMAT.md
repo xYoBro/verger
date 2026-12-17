@@ -205,7 +205,7 @@ any time, even on a `daily` cartridge. It gets its own tab, named by `word`.
 The tab lists the sections and their items, each with how much of it has been heard.
 It opens with **Continue** and the item and track last playing. Until anything has been played
 from the shelf, it opens instead with **Start here** (the first item of the first section, so put
-the best way in first) and folds the rest under **Choose another**; steps heard on the daily path
+the best way in first) and, on a short shelf, folds the rest under **Choose another**; steps heard on the daily path
 don't count. An item's page has
 **Play** (or **Resume** where it was left) and its tracks, each playable from there;
 heard ones are ticked. Playing an item goes on through its tracks with a Next button
@@ -221,6 +221,19 @@ its shelf, with no Today and no steps tab, only the shelf, the library if it has
 the Cartridges list it says where it carries on ("Continue: First snow") or where it begins, and it is
 never listed as finished.
 
+**Shelf words.** The *shelf* is everything in `collection`: items that play any time, never locked.
+A *section* is a heading that groups items (a year, a campaign, a book of the Bible). A *fold* is how a
+long shelf shows on the phone: each section is one row with how many it holds, and opens with a tap.
+A *door* is a switch at the top of a big shelf between two or more ways into it. Sections group,
+folds keep a long shelf to about one screen, doors choose. Folding needs nothing set: Verger folds a
+shelf by itself when it holds more than 12 items in two or more named sections, and shows a short
+shelf whole. Doors are set by the cartridge, and a shelf behind doors always folds.
+
+**Folding.** On a long shelf without doors, the tab shows Start here or Continue, then every section
+folded, each counted in the collection's `unit`/`units` words ("8 recordings"). Choose another isn't
+shown, since the folded sections already fit about one screen. Sections open closed, and an untitled
+section's items stay in view. One section, or 12 items or fewer, is one plain list, as above.
+
 A big shelf can stand behind **doors**: two or more ways into it, such as chosen readings and
 every book in order. Name them in `doors`, and give each section the `door` it stands behind:
 
@@ -234,8 +247,8 @@ With two or more doors in use, the tab shows Start here or Continue, then a two-
 doors, then that door's sections, each folded to one row that says how many it holds (in the door's
 `item`/`items` words) and opens with a tap. Verger remembers the door last used; sections open closed.
 Choose another isn't shown, since the folded sections already fit about one screen. A section that
-names no door, or one that isn't there, stands behind the first. With one door or none, the shelf is
-one plain list, as above.
+names no door, or one that isn't there, stands behind the first. With one door or none, the shelf
+folds or not by its length, as above.
 
 ## Library pages
 

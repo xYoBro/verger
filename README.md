@@ -22,7 +22,9 @@ showing where you are and what this step needs.
 - **A shelf beside the path.** A cartridge can also lay its recordings out as an
   open shelf (a Bible's books, a book's chapters) that plays any time, even when the
   daily path is locked, and remembers each item's place. A cartridge can also be a shelf
-  alone (family recordings by year, say), with each item's date under its name.
+  alone (family recordings by year, say), with each item's date under its name. A long shelf
+  (more than 12 items in two or more sections) folds each section to one row with how many it
+  holds; a big one can stand behind doors, a switch between ways in (the Bible: Selections, Every book).
 - **Never lost.** Every screen below the tabs has one back line at its top that names where it goes and
   goes there: the screen you came from, or, opened fresh, the place the screen belongs. The phone's own
   Back agrees with it. Coming back puts you where you were (how far down a list, which stage of the
@@ -104,7 +106,8 @@ unplayed shelf, and the daily reminder's calendar file.
 sections folded with their counts, chapters recorded in parts counted once, and a shelf without doors left as it was.
 
 `node test/shelfalone.test.js` (plain DOM) checks a cartridge that is a shelf alone: it passes the check, opens on its
-shelf with no Today or steps tab, shows each item's date, and says on Cartridges where it begins or carries on.
+shelf with no Today or steps tab, shows each item's date, and says on Cartridges where it begins or carries on. It
+also checks folding: a long shelf with no doors folds its sections with their counts, and a short one stays whole.
 
 `node test/replay.test.js` (plain DOM) checks hearing a finished day again: it can be dragged, it keeps the day it was
 first finished, and it doesn't hold back the day that's open today.

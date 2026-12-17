@@ -104,8 +104,9 @@ Any no means a new cartridge. When unsure, start a new one: two cartridges side 
 to live with, and splitting one later costs listeners their place.
 
 Within a shelf, **sections** do the grouping a new cartridge would otherwise do. A big shelf can
-put its sections behind two **doors** (the Bible: Selections, and Every book in order), each section
-folded to one row, so the whole shelf still fits about one screen. Examples:
+put its sections behind two **doors** (the Bible: Selections, and Every book in order). Any long
+shelf, doors or not, folds each section to one row, so the whole shelf still fits about one screen:
+sections group, folds keep it short, doors choose the way in. Examples:
 
 - More sessions of a game campaign join that campaign's section; a new campaign is a new section
   of the same "Game nights" cartridge.

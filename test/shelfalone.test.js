@@ -60,5 +60,31 @@ ok(/date "Dec 10"/.test(C.check(Object.assign(JSON.parse(JSON.stringify(shelf)),
   const all = [...w.document.querySelectorAll("#app .row")].map((r) => r.textContent.replace(/\s+/g, " ").trim());
   ok(all.some((r) => /^Home life.*Continue: Grace before dinner/.test(r)), "Cartridges says Continue, never Finished: " + all.join(" | "));
   ok(all.some((r) => /^A Course.*Begins with Day 1/.test(r)), "the course is described as before");
+
+  // a long shelf (more than 12 items in two or more named sections) folds each section to one row with its count,
+  // doors or not; Start here stays on top and Choose another goes, since the folded rows fit one screen
+  const long = JSON.parse(JSON.stringify(shelf)); long.id = "game-nights"; long.title = "Game nights"; long.tracks = []; long.collection.sections = [];
+  for (const [t, n] of [["The Sunken Keep", 8], ["Ashfall", 6]]) {
+    const sec = { title: t, items: [] }; long.collection.sections.push(sec);
+    for (let i = 1; i <= n; i++) { const id = `g-${t.length}-${i}`; long.tracks.push(T(id, `${t}, session ${i}`, 600)); sec.items.push({ id: "i-" + id, title: `Session ${i}`, tracks: [id] }); }
+  }
+  ok(C.check(long).errors.length === 0, "the long shelf passes the check");
+  w = await phone([manifest(long)], { current: "game-nights", prog: {}, durs: {} });
+  let grp = [...w.document.querySelectorAll('#app [data-act="grp"]')].map((r) => r.textContent.replace(/\s+/g, " ").trim());
+  ok(grp.length === 2 && /The Sunken Keep ?8 recordings/.test(grp[0]) && /Ashfall ?6 recordings/.test(grp[1]), "a long shelf folds, each section one row with its count: " + grp.join(" | "));
+  ok(/Start here/.test(text(w, ".contcard")) && /Session 1/.test(text(w, ".contcard")), "Start here stays on top of a folded shelf");
+  ok(!w.document.querySelector('[data-act="allitems"]') && !w.document.querySelector("#app a.row"), "no Choose another, and no item shows until a section is opened");
+  w.document.querySelector('#app [data-act="grp"][data-k="1"]').click(); await wait(80);
+  ok(w.document.querySelectorAll("#app .grpitems a.row").length === 6 && w.document.querySelector('[data-k="1"]').getAttribute("aria-expanded") === "true", "a press opens that section's items");
+  // the short shelf above (3 items) stays one plain list behind Choose another
+  w = await phone([manifest(shelf)], { current: "home-life", prog: {}, durs: {} });
+  ok(!w.document.querySelector('[data-act="grp"]') && w.document.querySelector('[data-act="allitems"]'), "a short shelf doesn't fold");
+  // exactly 12 items is still short; one named section of 20 stays open too (nothing to fold between)
+  const twelve = JSON.parse(JSON.stringify(long)); twelve.collection.sections[0].items.splice(6); twelve.id = "twelve";
+  w = await phone([manifest(twelve)], { current: "twelve", prog: {}, durs: {} });
+  ok(!w.document.querySelector('[data-act="grp"]'), "12 items stays open");
+  const one = JSON.parse(JSON.stringify(long)); one.id = "one"; one.collection.sections = [{ title: "All", items: long.collection.sections.flatMap((x) => x.items) }];
+  w = await phone([manifest(one)], { current: "one", prog: {}, durs: {} });
+  ok(!w.document.querySelector('[data-act="grp"]'), "one section of 14 stays open");
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

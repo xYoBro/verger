@@ -1079,11 +1079,14 @@ function vPage(id) {
     ${pg.cue ? `<div class="tools"><button class="chip${cue ? " on" : ""}" data-act="cue">First letters</button></div>` : ""}
     <div class="blocks">${blocks(pg.blocks)}</div>`;
 }
+const LONG_SHELF = 12;   // about one phone screen of items
 function vColl() {
   const C = D.collection, c = cprog(), li = c.last && itemOf(c.last), at = li && c.at[c.last];
   // Doors: when the sections fall behind two or more doors (say Selections and Every book), one switch picks
-  // which, and each section folds to one row with how many it holds. Without doors, one plain list as before.
+  // which. A long shelf (more than a screen of items, in two or more named sections), doors or not, folds each
+  // section to one row with how many it holds; a short one is one plain list, every item in view.
   const doors = (C.doors || []).filter((d) => C.sections.some((sec) => doorOf(sec, C) === d.id)), byDoor = doors.length > 1;
+  const fold = byDoor || (C.sections.filter((sec) => sec.title && (sec.items || []).length).length > 1 && C.sections.reduce((a, sec) => a + (sec.items || []).length, 0) > LONG_SHELF);
   let cont = "";
   // Nothing played from the shelf yet: one obvious place to start (its first item), the whole shelf one tap away.
   const first = !c.last && !Object.keys(c.at).length && C.sections.flatMap((sec) => sec.items || []).find((it) => it.tracks.length && trackOf(it.tracks[0]));
@@ -1092,7 +1095,7 @@ function vColl() {
   const head = `${top}<h1 class="big" style="margin:14px 0 18px">${esc(C.word)}</h1>`;
   if (first) {
     cont = `<div class="contcard"><div class="l"><div class="eyebrow">Start here</div><b>${esc(first.title)}</b><span>${esc(under(first, first.tracks[0]))}</span></div><button data-act="book" data-id="${esc(first.id)}" aria-label="Start ${esc(first.title)}">${ICON.play}</button></div>`;
-    if (!byDoor) {
+    if (!fold) {
       cont += `<div style="margin-top:22px;border-top:1px solid var(--line)"><button class="row" data-act="allitems" aria-expanded="${showAll}"><span class="l">Choose another</span><span class="r">${showAll ? "Hide" : "Show"}</span></button></div>`;
       if (!showAll) return head + cont;
     }
@@ -1103,14 +1106,15 @@ function vColl() {
     const r = h === n ? "Heard" : h ? `${h} of ${n} heard` : `${n} ${n === 1 ? C.unit : C.units}`;
     return `<a class="row" href="#/c/${encodeURIComponent(it.id)}"><span class="l">${esc(it.title)}${it.date ? `<small>${esc(dayName(it.date))}</small>` : ""}</span><span class="r">${esc(r)}${ICON.chev}</span></a>`;
   };
-  if (!byDoor) return head + cont + C.sections.map((sec) => `${sec.title ? `<div class="sect">${esc(sec.title)}</div>` : ""}<div class="glist" style="border-top:1px solid var(--line)">${(sec.items || []).map(row).join("")}</div>`).join("");
-  const door = doors.find((d) => d.id === c.door) || doors[0];
-  const sw = `<div class="doors" role="tablist">${doors.map((d) => `<button role="tab" data-act="door" data-id="${esc(d.id)}" aria-selected="${d === door}"${d === door ? ' class="on"' : ""}>${esc(d.title)}</button>`).join("")}</div>`;
+  if (!fold) return head + cont + C.sections.map((sec) => `${sec.title ? `<div class="sect">${esc(sec.title)}</div>` : ""}<div class="glist" style="border-top:1px solid var(--line)">${(sec.items || []).map(row).join("")}</div>`).join("");
+  const door = byDoor ? doors.find((d) => d.id === c.door) || doors[0] : null;
+  const sw = !byDoor ? "" : `<div class="doors" role="tablist">${doors.map((d) => `<button role="tab" data-act="door" data-id="${esc(d.id)}" aria-selected="${d === door}"${d === door ? ' class="on"' : ""}>${esc(d.title)}</button>`).join("")}</div>`;
   const grps = C.sections.map((sec, k) => {
-    if (doorOf(sec, C) !== door.id || !(sec.items || []).length) return "";
+    if ((door && doorOf(sec, C) !== door.id) || !(sec.items || []).length) return "";
     if (!sec.title) return (sec.items || []).map(row).join("");
     const open = openGrp.has(`${D.id}|${k}`), n = sec.items.length;
-    const count = door.items ? `${n} ${n === 1 ? door.item || door.items : door.items}` : String(n);
+    const u = door ? 0 : sec.items.reduce((a, it) => a + unitsOf(it).length, 0);
+    const count = door ? (door.items ? `${n} ${n === 1 ? door.item || door.items : door.items}` : String(n)) : `${u} ${u === 1 ? C.unit : C.units}`;
     return `<button class="row grp" data-act="grp" data-k="${k}" aria-expanded="${open}"><span class="l">${esc(sec.title)}</span><span class="r">${esc(count)}${ICON.chev}</span></button>${open ? `<div class="glist grpitems">${sec.items.map(row).join("")}</div>` : ""}`;
   }).join("");
   return head + cont + sw + `<div style="border-top:1px solid var(--line)">${grps}</div>`;
