@@ -42,5 +42,11 @@ const disc = { verger: 1, id: "bib", title: "The Bible", pace: "daily",
   ok(st().prog.bib.done.D1 === yesterday, "it keeps the day it was first finished");
   w.location.hash = "#/"; await wait(150);
   ok(!/opens tomorrow/.test($("#app").textContent) && /Genesis 3/.test($("#app").textContent), "and Day 2 is still open today");
+  w.location.hash = "#/details"; await wait(100);
+  $('#app [data-act="restart"]').click(); await wait(100);
+  ok(!st().prog.bib.done.D1 && st().journeys.bib[0].progress.done.D1 === yesterday, "another journey keeps the previous place");
+  w.location.hash = "#/details"; await wait(100);
+  $('#app [data-act="restoreJourney"]').click(); await wait(100);
+  ok(st().prog.bib.done.D1 === yesterday, "resume restores the original completion date");
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
