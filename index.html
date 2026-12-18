@@ -1299,7 +1299,7 @@ function vMade() {
     })();
   }
   return `${backLink("#/shelf", "Cartridges")}
-    <h2 class="page-title" style="margin-top:3vh">How this was made</h2>
+    <h2 class="page-title" style="margin-top:3vh">How ${esc(D.title)} was made</h2>
     <div class="blocks made" id="made">${made.html || '<p class="checked">Checking the record…</p>'}</div>`;
 }
 function reminderFile(at) {
@@ -1364,7 +1364,7 @@ function vShelf() {
     <div style="margin-top:18px">${rows}${rec}</div>
     <button class="btn quiet" data-act="disc" style="margin-top:34px">Load a cartridge</button>
     ${D ? '<a class="textlink" href="#/move">Move my place to another device</a><a class="textlink" style="margin-top:0" href="#/remind">Remind me daily</a>' : ""}
-    ${hasRecord() ? '<a class="textlink" style="margin-top:0" href="#/made">How this was made</a>' : ""}
+    ${hasRecord() ? `<a class="textlink" style="margin-top:0" href="#/made">How ${esc(D.title)} was made</a>` : ""}
     ${pendingNote()}`;
 }
 

@@ -342,7 +342,7 @@ A cartridge may carry a folder `Made by hand/` with a signed record of how its r
 Sacristan writes it as each take is recorded; its README describes each line.
 
 Verger plays the cartridge the same with or without it. When the record is there,
-**Cartridges → How this was made** checks every line and signature on the phone and says what the
+**Cartridges → How {title} was made** (the cartridge's own title, such as How The Bible was made) checks every line and signature on the phone and says what the
 record shows and what it can't. Matching each recording to its line needs every file hashed, so that
 is done on a computer at xyobro.github.io/sacristy/check.
 
@@ -397,7 +397,7 @@ the collection if the cartridge has one (e.g. Books), the library if it has one,
 on this device: the one in use first, then the others by when they were last
 used, then ones not begun, then finished ones. Each row says what comes next.
 Tap a row to switch to that cartridge. Below the list: recordings still missing from
-the cartridge in use, **Load a cartridge**, moving your place, **Remind me daily**, and **How this was made**
+the cartridge in use, **Load a cartridge**, moving your place, **Remind me daily**, and **How {title} was made**
 when the cartridge carries that record.
 The reminder is opt-in and needs no server: the listener picks a time and Verger hands the phone
 one calendar file (`Verger reminder.ics`) with a single event, named only "Verger", repeating daily

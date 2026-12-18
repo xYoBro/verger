@@ -56,16 +56,17 @@ const go = async (w, h) => { w.location.hash = h; await wait(400); return text(w
   const R = await record(3), key = R.id.toUpperCase().replace(/(.{4})(?=.)/g, "$1 ");
 
   let w = await open(null);
-  ok(!/How this was made/.test(await go(w, "#/shelf")), "no record: Cartridges shows no How this was made line");
-  ok(!/How this was made/.test(await go(w, "#/made")), "no record: the page isn't there either");
+  ok(!/was made/.test(await go(w, "#/shelf")), "no record: Cartridges shows no How … was made line");
+  ok(!/was made/.test(await go(w, "#/made")), "no record: the page isn't there either");
 
   w = await open(R.text);
   const today = await go(w, "#/");
-  ok(!/How this was made|record/i.test(today), "Today is unchanged");
+  ok(!/was made|record/i.test(today), "Today is unchanged");
   const sh = await go(w, "#/shelf");
-  ok(/Remind me daily\s*How this was made/.test(sh), "with a record: the line sits under Remind me daily");
+  ok(/Remind me daily\s*How A Course was made/.test(sh), "with a record: the line names the cartridge and sits under Remind me daily");
   ok(w.document.querySelector('a.textlink[href="#/made"]'), "it's a text link like the two above it");
   const t = await go(w, "#/made");
+  ok(/^\s*\S*\s*Cartridges\s*How A Course was made/.test(t) || /How A Course was made/.test(w.document.querySelector("#app h2.page-title").textContent), "the page's title names the cartridge too");
   ok(/This phone checked the record: every line is signed and unchanged\./.test(t), "the phone checks the record and says so");
   ok(/3 takes were read aloud live through a microphone \(Test Mic\), from December 18, 2026 to December 20, 2026\. About 15 minutes of reading in all\./.test(t), "it says how many takes, through what, when and how long");
   ok(/Finish cleaned each recording the same way every time\. Nothing else was changed\./.test(t), "it says what Finish did");
@@ -90,7 +91,7 @@ const go = async (w, h) => { w.location.hash = h; await wait(400); return text(w
   else ok(true, "(this DOM always has WebCrypto; skipped)");
 
   // Back from the page lands on Cartridges, the screen as it was.
-  ok(/Load a cartridge/.test(await go((w = await open(R.text), w), "#/shelf")) && /How this was made/.test(await go(w, "#/made")) && /Load a cartridge/.test(await go(w, "#/shelf")), "back and forth between Cartridges and the page");
+  ok(/Load a cartridge/.test(await go((w = await open(R.text), w), "#/shelf")) && /How A Course was made/.test(await go(w, "#/made")) && /Load a cartridge/.test(await go(w, "#/shelf")), "back and forth between Cartridges and the page");
 
   console.log(fail ? `\n${fail} failed` : "\nAll passed");
   process.exit(fail ? 1 : 0);
