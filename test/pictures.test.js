@@ -40,8 +40,13 @@ const ok = (c, name, got) => { n++; if (!c) fails++; console.log(`${c ? "PASS" :
   await page.click('[data-act="close"]'); await go("#/c/b-1");
   ok(!(await page.$("figure.plate")), "and a book's page has no picture");
 
+  // Import another cartridge before the previous confirmation expires.
+  await page.setInputFiles("#pickDisc", plain);
+  await page.waitForFunction(() => document.querySelector("#toast").classList.contains("show"));
   // ---------- with pictures ----------
-  await page.setInputFiles("#pickDisc", pics); await page.click(".edition .btn"); await page.waitForSelector("h1.big"); await go("#/");
+  await page.setInputFiles("#pickDisc", pics); await page.waitForSelector(".edition .btn");
+  ok(!(await page.textContent("#toast")), "opening a new illustrated title clears the previous cartridge confirmation");
+  await page.click(".edition .btn"); await page.waitForSelector("h1.big"); await go("#/");
   await page.click('[data-act="play"]'); await playing();
   ok(await medal(), "the day's player shows a picture inside the ring");
   ok((await medalSrc()) === "pictures/book-one-square.jpg", "Day 1 reads Book One, so it is Book One's picture, cut square", await medalSrc());
