@@ -50,8 +50,8 @@ Answer these before anything is written. They are also the top of the LLM prompt
 - **Pattern:** one of the six above, or what differs from the nearest.
 - **Length and pace:** how many steps, how long each, daily or free.
 - **Words:** what a step and a group are called (Day, Stage, Session, Chapter).
-- **Shelf:** Faith, Training, Family or Stories, exactly (FORMAT.md, Shelf names), so it sits with its kind
-  once a phone holds many. A new shelf only when none fits, and it goes into that list first.
+- **Shelf:** a word or two for its kind, so it sits with its kind once a phone holds many: one of the starters
+  (Family, Stories, Training, Faith) or one already in use, and a new one only when none fits (FORMAT.md, Shelf names).
 - **Main action:** recorded, read on screen, or both.
 - **Around each step:** what comes before it (aim, a reading), what comes after (questions,
   a line to carry), and what is returned to (library pages).

@@ -52,7 +52,7 @@ Zip rules:
 | `end` | | What Today shows once every step is done. |
 | `pictures` | | Art the cartridge carries, one picture to a book or part, with where each came from. See Pictures. |
 | `cover` | | The `id` of the picture for the whole cartridge: shown while anything plays that has no picture of its own. |
-| `shelf` | | A word for the kind of cartridge, one of `Faith`, `Training`, `Family` or `Stories` (see Shelf names). Once a phone holds cartridges on two or more shelves, Cartridges shows the ones begun on top, the rest under their shelf's name (`Other` for none), and finished ones folded into one row. With one shelf or none, it stays one list. |
+| `shelf` | | A word or two for the kind of cartridge, like `Family`, `Stories`, `Training` or `Faith` (see Shelf names). Once a phone holds cartridges on two or more shelves, Cartridges shows the ones begun on top, the rest under their shelf's name (`Other` for none), and finished ones folded into one row. With one shelf or none, it stays one list. |
 
 ## Steps
 
@@ -255,12 +255,19 @@ folds or not by its length, as above.
 ## Pictures
 
 A cartridge can carry pictures: one for each book of a shelf, part of a course or recording, and one for
-the whole cartridge. They show in three places only, so the rest of Verger stays as it is:
+the whole cartridge. They show quietly, in five places, so the rest of Verger stays as it is:
 
 - **The player**: the picture of what is playing sits inside the ring, a circle under the play button.
   On a day of several tracks, it changes with each track's picture.
 - **The lock screen**: the same picture, in place of Verger's icon.
-- **An item's page on the shelf**: the item's picture across the top, with its title, artist and year under it.
+- **An item's page on the shelf**: the item's picture, whole, at the top, with its title, artist and year under it.
+- **Today, only when the picture is new**: the day a book or group brings its picture (Exodus after weeks
+  of Genesis), that picture sits whole above the day, with a small line, "Exodus begins". A step's own picture
+  shows on its day. Every other day stays text, and the cover alone never shows here.
+- **The Cartridges screen**: each cartridge's cover, its `square` version, small beside its name.
+
+A picture shown large is never cut: a tall portrait, a wide photo and a square engraving each keep their shape.
+Books, Days and every list stay text, so they read like a table of contents.
 
 ```json
 "pictures": [ { "id": "gen", "src": "pictures/gen.jpg", "square": "pictures/gen-square.jpg",
@@ -272,8 +279,8 @@ the whole cartridge. They show in three places only, so the rest of Verger stays
 | Field | | |
 |---|---|---|
 | `id` | required | Unique among pictures. |
-| `src` | required | The picture in the zip (JPEG), about 1200 pixels on its long side. Shown on the item's page. |
-| `square` | | A square version (about 600 by 600) for the ring and the lock screen. Without it, the ring cuts `src` to a square around `focus`, and the lock screen gets `src` as it is. |
+| `src` | required | The picture in the zip (JPEG), about 1200 pixels on its long side. Shown whole on the item's page and on Today. |
+| `square` | | A square version (about 600 by 600) for the ring, the lock screen and the cover on the Cartridges screen. Without it, the ring cuts `src` to a square around `focus`, and the lock screen gets `src` as it is. |
 | `title`, `artist`, `year` | | The line under the picture on an item's page: "The Great Wave off Kanagawa · Katsushika Hokusai, 1831". |
 | `alt` | | What the picture shows, for VoiceOver. Defaults to `title`. |
 | `focus` | | `[across, down]`, each 0 to 100: the point to keep in view when the picture is cut to fit. Default `[50, 35]` on the page, the middle in the ring. |
@@ -408,15 +415,18 @@ link to Cartridges.
 
 ## Shelf names
 
-Every cartridge on a phone sits on one of four shelves. Use these words exactly, so one shelf never splits in two
-("Faith" on one cartridge and "Prayer" on the next would make two shelves):
+A shelf is a word or two for the kind of cartridge. Verger takes any name, and sorts the shelves by it. Four are
+the starters, and most cartridges fit one of them:
 
 | Shelf | For |
 |---|---|
-| `Faith` | Prayer, sacred texts, teaching and readings, in any tradition |
-| `Training` | Workouts and other practice of the body |
 | `Family` | Home life, game nights, recordings of and for the family |
 | `Stories` | Books and stories read aloud |
+| `Training` | Workouts and other practice of the body |
+| `Faith` | Prayer, sacred texts, teaching and readings, in any tradition |
 
-Add a fifth only when none of the four fits, and write it into this list first.
+Make a new one when none of these fits, like `Courses` or `Music`. Spell it the same way on every cartridge that
+sits on it: "Courses" on one and "Lessons" on the next make two shelves. Sacristan's shelf box helps with this. It
+offers the starters and every shelf a cartridge there already sits on, and a new name that differs from one of
+them only in capitals or spaces goes onto that one. Keep to a few: a phone with many shelves is harder to read.
 

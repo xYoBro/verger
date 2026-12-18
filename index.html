@@ -49,6 +49,7 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .play .wait p{margin:0;font:400 20px/1.35 var(--serif);color:var(--ink2)}
 .carry{margin:6px 0 34px;padding-left:16px;border-left:2px solid var(--accent)}
 .carry p{margin:8px 0 0;font:italic 400 22px/1.35 var(--serif);color:var(--ink)}
+.pvnone{margin:0;color:var(--soft);font-size:15px}
 .play button.pill{height:56px;padding:0 30px;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-weight:600}
 .play .len{color:var(--ink3);font-size:16px}
 .rows{margin-top:56px;border-top:1px solid var(--line)}
@@ -89,7 +90,16 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 /* Pages and blocks */
 .page-title{font:400 32px/1.15 var(--serif);margin:6px 0 0}
 .plate{margin:3vh 0 0}
-.plate img{display:block;width:100%;height:36vh;object-fit:cover;border-radius:4px;background:var(--soft)}
+.plate img{display:block;max-width:100%;max-height:36vh;width:auto;height:auto;border-radius:3px}
+.front{margin:0 0 2.6vh}
+.front img{display:block;max-width:100%;max-height:19vh;width:auto;height:auto;border-radius:3px}
+.front figcaption{margin-top:8px;font-size:12px;line-height:1.35;color:var(--ink3)}
+.front figcaption span{display:block}
+.front .begins{font:600 11px/1.4 var(--sans,inherit);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+.row.withc{justify-content:flex-start;gap:14px}
+.row.withc .l{flex:1}
+.row .cov{width:46px;height:46px;border-radius:5px;object-fit:cover;flex:none;display:block;background:var(--soft)}
+.row i.cov.none{border:1px solid var(--line);background:none}
 .plate figcaption{margin-top:8px;font-size:13px;line-height:1.35;color:var(--ink3)}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;height:56px;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-weight:600;margin-top:40px}
 .btn.quiet{background:var(--soft);color:var(--accent)}
@@ -334,8 +344,12 @@ const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").re
 
 /* ---------- storage: everything stays on this device ---------- */
 const KEY = "verger.v1";
-const S = Object.assign({ current: null, prog: {}, durs: {}, used: {}, noInstall: false }, JSON.parse(localStorage.getItem(KEY) || "{}"));
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+/* Preview (index.html?preview): the studio's page on this same site shows a cartridge inside its own phone. Nothing is
+   kept: places live in memory, and the cartridge and its files come from that page (window.parent.vergerPreview) as
+   they're asked for. Opened any other way, a preview shows nothing, so it can never touch a listener's cartridges. */
+const PV = (() => { if (!/[?&]preview(&|=|$)/.test(location.search)) return null; try { return (window.parent !== window && window.parent.vergerPreview) || false; } catch (e) { return false; } })();
+const S = Object.assign({ current: null, prog: {}, durs: {}, used: {}, noInstall: false }, PV == null ? JSON.parse(localStorage.getItem(KEY) || "{}") : {});
+const save = () => { if (PV == null) localStorage.setItem(KEY, JSON.stringify(S)); };
 const touch = (id) => { S.used = S.used || {}; S.used[id] = Date.now(); };
 let dbp;
 const db = () => dbp || (dbp = new Promise((res, rej) => {
@@ -343,7 +357,17 @@ const db = () => dbp || (dbp = new Promise((res, rej) => {
   r.onupgradeneeded = () => { r.result.createObjectStore("discs"); r.result.createObjectStore("media"); };
   r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
 }));
-const tx = async (store, mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(store, mode); const r = fn(t.objectStore(store)); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+// In a preview the two stores are kept in memory, and a file not given yet is asked of the studio's page.
+const mem = { discs: new Map(), media: new Map() }, inR = (r, k) => (r && typeof r.includes === "function" ? r.includes(k) : r === k);
+const memStore = (name) => ({
+  getAll: () => ({ result: [...mem[name].values()] }),
+  getAllKeys: (r) => ({ result: [...new Set([...mem[name].keys(), ...(name === "media" && D0() ? PV.names().map((n) => D0() + "/" + n) : [])])].filter((k) => inR(r, k)) }),
+  get: (k) => ({ result: mem[name].has(k) ? mem[name].get(k) : name === "media" && D0() && k.startsWith(D0() + "/") ? Promise.resolve(PV.media(k.slice(D0().length + 1))).then((b) => (b ? new Blob([b], { type: typeOf(k) }) : undefined), () => undefined) : undefined }),
+  put: (v, k) => { mem[name].set(k, v); return { result: k }; },
+  delete: (r) => { for (const k of [...mem[name].keys()]) if (inR(r, k)) mem[name].delete(k); return { result: undefined }; },
+});
+let pvId = null; const D0 = () => pvId;   // the previewed cartridge's id
+const tx = PV ? async (store, mode, fn) => { const r = fn(memStore(store)); return r && r.result; } : async (store, mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(store, mode); const r = fn(t.objectStore(store)); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
 
 let D = null;          // the current cartridge's manifest
 let discs = [];        // [{id, title, steps}] on this device
@@ -453,7 +477,7 @@ async function loadDisc(file, quiet) {
     }
     await tx("discs", "readwrite", (s) => s.put({ manifest: m, file: file.name, loaded: Date.now() }, m.id));
     for (const [k, c] of picCache) if (k.startsWith(m.id + "/")) { URL.revokeObjectURL(c.url); picCache.delete(k); }   // a new copy may carry new pictures
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    if (PV == null && navigator.storage && navigator.storage.persist) navigator.storage.persist();
     S.current = m.id; touch(m.id); save();
     const moved = S.pending && S.pending[m.id] ? applyPlace(S.pending[m.id]) : null;
     await loadState();
@@ -549,7 +573,7 @@ async function addMedia(files) {
     delete S.durs[s.key]; n++;
   }
   save();
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  if (PV == null && navigator.storage && navigator.storage.persist) navigator.storage.persist();
   await loadState();
   toast(n ? (n === 1 ? "Recording added" : `${n} recordings added`) : "No recordings for this cartridge in that pick");
   route();
@@ -634,7 +658,7 @@ const target = (to) => { // "library:id" or "step:id"
 const mediaURLs = [];
 async function hydrate(root) { // fill images and files from the cartridge
   for (const el of root.querySelectorAll("[data-media]")) {
-    const b = await tx("media", "readonly", (s) => s.get(D.id + "/" + el.dataset.media));
+    const b = await tx("media", "readonly", (s) => s.get((el.dataset.disc || (D && D.id)) + "/" + el.dataset.media));
     if (!b) continue;
     const u = URL.createObjectURL(b); mediaURLs.push(u);
     if (el.tagName === "IMG") el.src = u; else el.dataset.url = u;
@@ -663,6 +687,33 @@ function plate(id) {   // the picture at the top of a shelf item's page
   const p = pictureOf(id); if (!p) return "";
   const f = Array.isArray(p.focus) ? p.focus : [50, 35];
   return `<figure class="plate"><img data-media="${esc(p.src)}" alt="${esc(p.alt || p.title || "")}" style="object-position:${+f[0] || 50}% ${+f[1] || 35}%">${plateLine(p) ? `<figcaption>${esc(plateLine(p))}</figcaption>` : ""}</figure>`;
+}
+
+// A picture is shown whole wherever it is shown large (a step's frontispiece, a title card, an item's plate), so a photo
+// keeps its people and a tall or square picture keeps its shape. Only a cover beside a cartridge's name is cut, to its square.
+const picIn = (m, id) => (id && m && m.pictures ? m.pictures.find((p) => p.id === id) || null : null);
+function stepArt(i) {   // a step's picture and where it comes from: its own, its first track's, its group's, the cover
+  const s = D.steps[i]; if (!s || !D.pictures || !D.pictures.length) return null;
+  const t = (s.tracks || []).map((id) => trackOf(id)).find((x) => x && pictureOf(x.picture)), g = D.groups.find((x) => x.id === s.group);
+  if (pictureOf(s.picture)) return { p: pictureOf(s.picture), from: "step" };
+  if (t) return { p: pictureOf(t.picture), from: "track", track: t };
+  if (g && pictureOf(g.picture)) return { p: pictureOf(g.picture), from: "group", group: g };
+  return pictureOf(D.cover) ? { p: pictureOf(D.cover), from: "cover" } : null;
+}
+// Today shows a picture only when it is new: the day a book or section brings its picture, like the large first
+// letter that marks a new book in an old Bible, or a day's own picture. Other days stay text. The cover alone never
+// shows here; it sits on the Cartridges screen and in the player.
+function front(i) {
+  const a = stepArt(i); if (!a || a.from === "cover") return "";
+  const b = i > 0 ? stepArt(i - 1) : null; if (b && b.p === a.p) return "";
+  const begins = a.from === "step" ? "" : beginsName(a);
+  return `<figure class="front"><img data-media="${esc(a.p.src)}" alt="${esc(a.p.alt || a.p.title || "")}"><figcaption>${begins ? `<span class="begins">${esc(begins)} begins</span>` : ""}${plateLine(a.p) ? `<span>${esc(plateLine(a.p))}</span>` : ""}</figcaption></figure>`;
+}
+function beginsName(a) {   // the book or section a picture belongs to
+  if (a.from === "group") return a.group.title;
+  // the largest shelf item that holds the track: the whole book, not a reading picked from it
+  const it = D.collection && D.collection.sections.flatMap((sec) => sec.items || []).filter((x) => (x.tracks || []).includes(a.track.id)).sort((x, y) => y.tracks.length - x.tracks.length)[0];
+  return it ? it.title : a.track.title || "";
 }
 
 /* ---------- blocks: the cartridge's content, drawn the same way everywhere ---------- */
@@ -746,7 +797,7 @@ function stepCard(i, opts = {}) {
   const wait = waitDays(i) > 0;
   if (wait) action = `<div class="wait"><p>${esc(waitLine(i))}</p></div>`;
   else if (hasAudio(s)) action = `<button class="go" data-act="play" data-i="${i}" aria-label="Play ${esc(s.label)}">${ICON.play}</button><span class="len">${esc(lenLabel(s))}${p.pos[s.id] ? " · resume" : ""}</span>`;
-  else if (wantsAudio(s)) action = `<button class="pill" data-act="media">${s.tracks && s.tracks.length > 1 ? "Add recordings" : "Add recording"}</button>`;
+  else if (wantsAudio(s)) action = PV ? `<p class="pvnone">Not recorded yet</p>` : `<button class="pill" data-act="media">${s.tracks && s.tracks.length > 1 ? "Add recordings" : "Add recording"}</button>`;
   else if (p.done[s.id]) action = "";
   else if (startPanel(s)) { const sp = startPanel(s), w = p.w; action = `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(sp.id)}">${w && w.key === s.id + "/" + sp.id && w.day === today() && w.k > 0 ? "Carry on" : "Start"}</a>`; }
   else action = afterPanel(s) ? `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(afterPanel(s).id)}">Done</a>` : `<button class="pill" data-act="done" data-i="${i}">Done</button>`;
@@ -754,7 +805,7 @@ function stepCard(i, opts = {}) {
   const rows = wait ? [] : (s.panels || []).filter((pn) => !hide.includes(pn.id)).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
   if (!wait) for (const l of s.links || []) rows.push(`<a class="row" href="${target(l.to)}"><span class="l">${esc(l.text)}</span><span class="r">${ICON.chev}</span></a>`);
   return `
-    ${trail(i)}
+    ${front(i)}${trail(i)}
     <div class="dayno">${opts.eyebrow ? `<span style="color:var(--accent)">${esc(opts.eyebrow)}</span> · ` : ""}${esc(s.label || `${D.words.step} ${i + 1}`)}${p.done[s.id] && !opts.hideDone ? ` · <span style="color:var(--accent)">done</span>` : ""}</div>
     <h1 class="big">${esc(s.title)}</h1>
     ${s.aim ? `<p class="aim">${inline(s.aim)}</p>` : ""}
@@ -1186,7 +1237,7 @@ function vItem(id) {
   const C = D.collection, it = itemOf(id);
   if (!it) return vColl();
   const c = cprog(), at = c.at[id], ok = it.tracks.every((t) => have.has(trackOf(t).src));
-  const btn = !ok ? `<button class="btn quiet" data-act="media">Add recordings</button>`
+  const btn = !ok ? (PV ? `<p class="pvnone">Not recorded yet</p>` : `<button class="btn quiet" data-act="media">Add recordings</button>`)
     : `<button class="btn" data-act="book" data-id="${esc(id)}">${at ? `Resume · ${esc(trackOf(it.tracks[at.k]).title)}` : "Play"}</button>`;
   const rows = it.tracks.map((tid, k) => {
     const t = trackOf(tid), here = at && at.k === k, secs = trackSecs(t);
@@ -1336,9 +1387,10 @@ function vShelf() {
   };
   const list = discs.map((m) => ({ m, ...info(m), cur: D && m.id === D.id }))
     .sort((x, y) => (y.cur - x.cur) || (x.rank - y.rank) || (x.rank === 1 ? ((S.used || {})[y.m.id] || 0) - ((S.used || {})[x.m.id] || 0) : x.m.title.localeCompare(y.m.title)));
+  const anyCover = discs.some((m) => picIn(m, m.cover)), cov = (m) => { if (!anyCover) return ""; const p = picIn(m, m.cover); return p ? `<img class="cov" data-media="${esc(p.square || p.src)}" data-disc="${esc(m.id)}" alt="">` : '<i class="cov none"></i>'; };
   const row = ({ m, line, cur }) => editing
-    ? `<div class="row"><span class="l">${esc(m.title)}<small>${esc(line)}</small></span><button class="rm" data-act="remove" data-id="${esc(m.id)}">Remove</button></div>`
-    : `<a class="row" href="#/" data-act="use" data-id="${esc(m.id)}"><span class="l">${esc(m.title)}<small>${esc(line)}</small></span><span class="r${cur ? " now" : ""}">${cur ? "Playing" : ICON.chev}</span></a>`;
+    ? `<div class="row${anyCover ? " withc" : ""}">${cov(m)}<span class="l">${esc(m.title)}<small>${esc(line)}</small></span><button class="rm" data-act="remove" data-id="${esc(m.id)}">Remove</button></div>`
+    : `<a class="row${anyCover ? " withc" : ""}" href="#/" data-act="use" data-id="${esc(m.id)}">${cov(m)}<span class="l">${esc(m.title)}<small>${esc(line)}</small></span><span class="r${cur ? " now" : ""}">${cur ? "Playing" : ICON.chev}</span></a>`;
   // Shelves, once the cartridges name two or more (verger.json "shelf"): the ones begun stay on top as above, the
   // others sit under their shelf's name, and finished ones fold into one row. With one shelf or none, one plain list.
   const shelfOf = (m) => m.shelf || "Other", names = [...new Set(discs.filter((m) => m.shelf).map((m) => m.shelf))];
@@ -1358,7 +1410,7 @@ function vShelf() {
   let rec = "";
   if (D && !editing) {
     const want = new Set(D.steps.flatMap(srcsOf).concat(D.tracks.map((t) => t.src))), got = [...want].filter((x) => have.has(x)).length;
-    if (got < want.size) rec = `<button class="row" data-act="media"><span class="l">Recordings for ${esc(D.title)}<small>${got} of ${want.size} on this device</small></span><span class="r">Add${ICON.chev}</span></button>`;
+    if (got < want.size && !PV) rec = `<button class="row" data-act="media"><span class="l">Recordings for ${esc(D.title)}<small>${got} of ${want.size} on this device</small></span><span class="r">Add${ICON.chev}</span></button>`;
   }
   return `<div class="titlerow"><h2 class="page-title" style="margin:0">Cartridges</h2>${discs.length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
     <div style="margin-top:18px">${rows}${rec}</div>
@@ -1726,8 +1778,8 @@ window.addEventListener("hashchange", () => {
 /* ---------- start ---------- */
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-if (ios && !standalone && !S.noInstall) $("#install").classList.remove("hidden");
-if ("serviceWorker" in navigator && isSecureContext) {
+if (ios && !standalone && !S.noInstall && PV == null) $("#install").classList.remove("hidden");
+if ("serviceWorker" in navigator && isSecureContext && PV == null) {
   const hadSW = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register("sw.js").then((reg) => document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); })).catch(() => {});   // no service worker (a file:// copy, private mode): Verger still works, just not offline
   // a new build took over: reload when nothing is playing, so the phone never runs yesterday's player
@@ -1735,7 +1787,22 @@ if ("serviceWorker" in navigator && isSecureContext) {
   const reloadWhenIdle = () => { if (!hadSW || fresh) return; if (!audio.paused || !P.classList.contains("hidden")) { setTimeout(reloadWhenIdle, 5000); return; } fresh = true; location.reload(); };
   navigator.serviceWorker.addEventListener("controllerchange", reloadWhenIdle);
 }
-loadState().then(() => { walk(location.hash || "#/"); route(); }).catch(() => { app.textContent = "This browser can't store cartridges. Open Verger in Safari or Chrome."; });
+// A preview: the cartridge as the studio has it now, opened where the studio last left this phone.
+async function pvLoad() {
+  const m = checkManifest(JSON.parse(JSON.stringify(await PV.disc())));
+  if (pvId && pvId !== m.id) mem.discs.delete(pvId);
+  for (const [k, c] of picCache) { URL.revokeObjectURL(c.url); picCache.delete(k); }
+  pvId = m.id; mem.discs.set(m.id, { manifest: m, file: "", loaded: Date.now() }); S.current = m.id;
+  await loadState();
+}
+if (PV === false) app.textContent = "";
+else if (PV) {
+  document.documentElement.classList.add("preview");
+  window.addEventListener("hashchange", () => { try { PV.hash(location.hash); } catch (e) {} });
+  window.vergerRefresh = () => pvLoad().then(() => route(true));
+  pvLoad().then(() => { walk(location.hash || "#/"); route(); PV.ready(); }).catch((e) => { try { PV.failed((e && e.message) || String(e)); } catch (e2) {} });
+}
+else loadState().then(() => { walk(location.hash || "#/"); route(); }).catch(() => { app.textContent = "This browser can't store cartridges. Open Verger in Safari or Chrome."; });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && P.classList.contains("hidden")) route(true); });
 })();
 </script>
