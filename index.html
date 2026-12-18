@@ -16,7 +16,7 @@
 <link rel="icon" href="icon-192.png?v=2">
 <style>
 :root{
-  --bg:#F6F2EB; --ink:#1F1C19; --ink2:#5C554D; --ink3:#756C63; --line:rgba(31,28,25,.10);
+  --scene-text:#61554a;--bg:#F6F2EB; --ink:#1F1C19; --ink2:#5C554D; --ink3:#756C63; --line:rgba(31,28,25,.10);
   --accent:#7A2E2E; --accent-ink:#FBF7F2; --soft:rgba(122,46,46,.08); --card:#FFFDF9;
   --serif:"New York",ui-serif,"Iowan Old Style","Palatino",Georgia,serif;
   --sans:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;
@@ -25,7 +25,7 @@
 </style>
 <style id="night" media="(prefers-color-scheme:dark)">
 :root{
-  --bg:#121110; --ink:#ECE6DC; --ink2:#B2A99D; --ink3:#988F84; --line:rgba(236,230,220,.12);
+  --scene-text:#d4c8ba;--bg:#121110; --ink:#ECE6DC; --ink2:#B2A99D; --ink3:#988F84; --line:rgba(236,230,220,.12);
   --accent:#D8A48C; --accent-ink:#1A1412; --soft:rgba(216,164,140,.10); --card:#1A1817;
 }
 </style>
@@ -82,12 +82,6 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .ring.seek:focus-visible{outline:2px solid #D8A48C;outline-offset:6px;border-radius:50%}
 .ring .pp{position:absolute;inset:0;margin:auto;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;color:#ECE6DC}
 .ring .pp svg{width:40px;height:40px;transform:none}
-/* A cartridge with pictures (see FORMAT.md, Pictures): the one now playing sits inside the ring, under a dimmed play button */
-.ring .medal{position:absolute;left:7%;top:7%;width:86%;height:86%;border-radius:50%;object-fit:cover;opacity:0;transition:opacity .8s}
-.ring .medal.on{opacity:.92}
-.ring.art .pp{background:rgba(14,13,12,.5);transition:opacity .6s ease}
-.ring.art.calm .pp{opacity:0}
-.ring.art.calm .medal.on{opacity:1}
 #player .under{display:flex;align-items:center;justify-content:space-between;width:min(72vw,280px);color:#9C948A;font-size:15px;font-variant-numeric:tabular-nums}
 #player .under button{min-height:44px;min-width:44px;color:#9C948A}
 #player .stop{margin-top:14px;height:36px;padding:0 16px;border-radius:18px;border:1px solid rgba(236,230,220,.18);color:#9C948A;font-size:15px}
@@ -338,12 +332,6 @@ h1.big,.page-title,#player h2,.shr h3,.edition h1{text-wrap:balance;overflow-wra
 .plate img:focus-visible,.front img:focus-visible{outline-offset:-5px}
 @media(min-width:561px){.plate,.front{mask-image:radial-gradient(ellipse 54% 117% at 50% 40%,black 48%,#000c 70%,transparent 94%)}}
 #player{isolation:isolate}
-#player .ambience{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-#player .ambience img{width:100%;height:100%;object-fit:cover;transform:scale(1.14);filter:blur(16px) saturate(.48);opacity:.26;mask-image:linear-gradient(transparent,#000 48%,#000 66%,transparent)}
-.ring.art .medal{mask-image:radial-gradient(circle closest-side,#000 64%,#0009 87%,transparent);filter:saturate(.78)}
-.edition .plate figcaption{display:none}
-.edition .by{font:italic 18px/1.45 var(--serif);margin:10px 0;color:var(--ink2)}
-.edition .stat{font-size:15px;color:var(--ink2);margin:14px 0 20px}
 .plate{text-align:center}.plate img{margin-inline:auto}
 .plate img,.front img,.pg-fig img,.blocks img{cursor:zoom-in}
 .art-view{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:none;background:#121110;color:#f6f2eb}
@@ -355,7 +343,6 @@ h1.big,.page-title,#player h2,.shr h3,.edition h1{text-wrap:balance;overflow-wra
 .art-view p{text-align:center;font:16px/1.5 var(--serif);margin:14px 22px calc(16px + env(safe-area-inset-bottom))}
 body:has(.art-view[open]){overflow:hidden}
 .stage .sh{position:relative;isolation:isolate}
-.stage-art{position:absolute;inset:-30px -28px auto auto;width:105%;height:calc(100% + 94px);object-fit:cover;object-position:50% 38%;opacity:.26;filter:saturate(.4);mask-image:radial-gradient(ellipse 44% 39% at 54% 54%,black 12%,transparent);z-index:-1;pointer-events:none}
 .stage.is-current .sh .eyebrow{color:var(--accent)}
 .blocks p{line-height:1.62;margin-bottom:18px}
 .blocks h3{margin-top:1.7em;margin-bottom:.6em}
@@ -385,28 +372,88 @@ body:has(.art-view[open]){overflow:hidden}
 .tw a.lb:not(.now){color:var(--ink2)}
 .tw a.lb.now{font-weight:600}
 .tw .done .nd{opacity:1}
-.stage .sh:has(.stage-art){padding-block:12px}
 @media(min-width:700px){
   .tw{max-width:550px;margin:12px auto 0}
   .tw a.lb{font-size:19px}
-  .stage .sh:has(.stage-art){padding-block:24px}
-  .stage-art{height:calc(100% + 130px);top:-40px}
   #player .ring{width:min(42vw,46vh,440px);max-height:46vh;min-height:0;flex-shrink:0}
   #player .ring circle{stroke-width:1.25}
   #player .ring .knob{r:2.3px}
   #player .t{margin-top:clamp(8px,3vh,38px)}
   #player{overflow-y:auto;gap:8px}
-  #player .ambience img{filter:blur(11px) saturate(.45);opacity:.22}
   #app>.plate img{height:min(44vh,420px)}
 }
 @media(min-width:561px){
   .hero:has(.front),#app:has(>.plate){isolation:isolate}
-  .wash{position:absolute;z-index:-1;pointer-events:none;top:0;left:50%;transform:translateX(-50%);width:min(100%,1040px);height:min(60vh,620px);object-fit:cover;opacity:.16;filter:blur(24px) saturate(.4);mask-image:radial-gradient(ellipse closest-side at center,#000 20%,transparent)}
 }
-@media(max-width:560px){.wash{display:none}}
+/* Keep the artwork continuous. The page colour supplies the shadow or paper wash. */
+body{isolation:isolate}
+#scene,.ambience{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:var(--bg)}
+#scene img,.ambience img{display:block;width:100%;height:100%;object-fit:cover;opacity:.85;filter:saturate(.72)}
+#scene::after,.ambience::after{content:"";position:absolute;inset:0;background:var(--bg)}
+#scene[data-mode=feature]::after{mask-image:linear-gradient(var(--cap,#0005),transparent calc(var(--edge)*.48),#000c var(--edge),#000f calc(var(--edge) + 120px))}
+#scene[data-mode=journey]::after{mask-image:linear-gradient(#000f,#000b calc(var(--edge)*.4),#0005 calc(var(--edge)*.66),#000e var(--edge),black calc(var(--edge) + 260px))}
+#scene[data-mode=quiet]::after{opacity:.94}
+#scene::before{content:"";position:absolute;inset:0;background:var(--bg);z-index:1;opacity:var(--veil,0)}
+body:has(#app>.back) #scene{--cap:#000f}
+#app[data-scene]>.back{color:var(--ink);text-shadow:0 1px 4px var(--bg)}
+#app[data-scene]{--ink3:var(--scene-text)}
+#app[data-scene=feature] :is(.front,.plate) img{opacity:0;mask-image:none}
+#app[data-scene=feature] :is(.front,.plate):focus-within{outline:2px solid var(--accent);outline-offset:-6px}
+#app[data-scene=feature] .front img{height:43svh}
+#app[data-scene=feature].compact .front img{max-height:26svh}
+#app[data-scene=feature].small-art .front img{max-height:16svh}
+#app[data-scene=feature].tiny-art .front img{max-height:72px}
+#app[data-scene=feature] .plate img{height:42svh}
+#app[data-scene=feature] .plate figcaption{margin-top:8px}
+#app[data-scene=feature] .edition h1{margin-top:0}
+#app[data-scene=journey] .sh{padding:15svh 0 12px}
+#app[data-scene=journey] .ov svg{--line:color-mix(in srgb,var(--ink) 32%,transparent)}
+#app[data-scene=journey] .ov i{border-color:var(--ink3)}
+#app[data-scene=journey] .ov .on i{border-color:var(--accent)}
+#player .ambience{position:absolute;--bg:#100e0c}
+.ambience::after{mask-image:linear-gradient(#000f,#000e 24%,#0002 43%,#000a 62%,#000f 92%)}
+#player[data-scene]{overflow-y:auto;gap:6px}
+#player[data-scene] .t{margin-top:0}
+#player[data-scene] .ring{width:min(54vw,28svh);flex:none;margin:auto 0 4svh;background:#100d0b66;border-radius:50%}
+#player[data-scene] .pp{background:#100d0b77}
+#player[data-scene] :is(.tc,.nowt,.eyebrow,.x,.under,.under button,.stop){color:#d6cbbd}
+@media(max-width:739px){
+  #player[data-scene] .t{text-shadow:0 1px 5px #100e0c}
+  .ambience img{height:75%;margin-top:18svh;mask-image:linear-gradient(transparent,#000 28%,#000 65%,transparent)}
+}
+@media(min-width:740px){
+  #scene[data-mode]::after,.ambience::after{opacity:1;mask-image:radial-gradient(ellipse 75% 140% at 14% 38%,#000f,#000e 30%,#000c 50%,#0006 72%,#0001),linear-gradient(#0004,transparent 25%,#000c 95%)}
+  #scene[data-mode=quiet]::after{mask-image:linear-gradient(100deg,#000f,#000e 52%,#0006)}
+  #app[data-scene]{margin-left:5vw;max-width:min(53vw,620px)}
+  #app[data-scene=journey] .sh{padding-block:24px}
+  #app[data-scene=feature] :is(.front,.plate) img{height:22svh}
+  #app[data-scene=feature] .edition{text-align:left}
+  #app[data-scene=feature] :is(.front,.plate){mask-image:none}
+  #app[data-scene=feature] .plate figcaption{text-align:left}
+  #player[data-scene]{padding-right:48vw}
+  #player[data-scene] .t{max-width:100%;overflow-wrap:anywhere}
+  #player[data-scene] .ring{width:min(34vh,36vw);margin:auto 0}
+}
+/* Extend the colours behind the main image without stretching its subjects. */
+#scene.preserve .extension,.ambience.preserve .extension{
+  position:absolute;inset:0;width:100%;height:100%;margin:0;mask-image:none;
+  transform:scale(1.16);filter:blur(32px) saturate(.6);opacity:.48
+}
+.preserve .subject{position:absolute;inset:0}
+@media(max-width:739px){
+  #scene.preserve .subject{height:auto;max-height:75svh;mask-image:linear-gradient(black 67%,transparent)}
+  #scene.preserve[data-mode=journey] .subject{height:min(56svh,122vw)}
+  .ambience.preserve .subject{margin-top:23svh;height:min(58svh,130vw);mask-image:linear-gradient(transparent,black 16%,black 65%,transparent)}
+}
+@media(min-width:740px){
+  #scene.preserve .subject,.ambience.preserve .subject{
+    left:auto;width:min(55vw,78vh);height:100%;mask-image:radial-gradient(ellipse 91% 145% at 86% 38%,black 55%,#000b 80%,transparent 95%)
+  }
+}
 </style>
 </head>
 <body>
+<div id="scene" aria-hidden="true"></div>
 <main id="app"></main>
 <nav class="tabs hidden" id="tabs"><div></div></nav>
 <div id="player" class="hidden"></div>
@@ -826,12 +873,7 @@ async function hydrate(root) { // fill images and files from the cartridge
     if (!el.isConnected) { URL.revokeObjectURL(mediaURLs.pop()); continue; }
     if (el.tagName !== "IMG") { el.dataset.url = u; continue; }
     el.src = u;
-    if (el.matches(".cov,.stage-art")) continue;
-    if (el.matches(".hero>.front img,#app>.plate img")) {
-      const wash = document.createElement("img");
-      wash.className = "wash"; wash.alt = ""; wash.src = u;
-      (el.closest(".hero") || root).append(wash);
-    }
+    if (el.matches(".cov")) continue;
     if (el.closest(".front,.plate")) el.onload = () => {
       el.classList.toggle("portrait", el.naturalHeight > el.naturalWidth);
       if (el.naturalWidth < el.clientWidth * .75) el.style.filter = "saturate(.5) sepia(.12) blur(1.5px)";
@@ -857,7 +899,19 @@ const picCache = new Map();   // "disc/src" → { url, data } while the cartridg
 async function picFile(src, data) {
   const key = D.id + "/" + src;
   let c = picCache.get(key);
-  if (!c) { const b = await tx("media", "readonly", (st) => st.get(key)).catch(() => null); if (!b) return null; c = { blob: b, url: URL.createObjectURL(b) }; picCache.set(key, c); }
+  if (!c) {
+    const b = await tx("media", "readonly", st => st.get(key)).catch(() => null);
+    if (!b) return null;
+    c = picCache.get(key) || { blob:b, url:URL.createObjectURL(b) };
+    picCache.set(key,c);
+    // Keep memory bounded when browsing long illustrated plans.
+    if (picCache.size > 12) {
+      const active = [$("#scene")?.dataset.key, $(".ambience",P)?.dataset.key, key];
+      for (const [id, entry] of picCache) if (!active.includes(id)) {
+        URL.revokeObjectURL(entry.url); picCache.delete(id); break;
+      }
+    }
+  }
   if (data && !c.data) c.data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(c.blob); });
   return data ? c.data : c.url;
 }
@@ -925,8 +979,9 @@ function fitFront() {
   if (over() > 0 && aim) { act.after(aim); aim.dataset.moved = "1"; }
   if (over() > 0) app.classList.add("small-art");
   if (over() > 0) app.classList.add("tiny-art");
+  shadeScene();
 }
-addEventListener("resize", () => fitFront());
+addEventListener("resize", fitFront);
 function beginsName(a) {   // the book or section a picture belongs to
   if (a.from === "group") return a.group.title;
   // the largest shelf item that holds the track: the whole book, not a reading picked from it
@@ -1357,7 +1412,7 @@ function vSteps() {
     const next = P[k + 1];
     const first = pn.steps[0];
     const art = pictureOf(D.groups[pn.num - 1]?.picture) || (first && stepArt(idx(first.id))?.p);
-    return `<section class="stage${k === nowK ? " is-current" : ""}" aria-label="${esc(pn.title)}">${P.length > 1 ? `<div class="sh">${art ? `<img class="stage-art" data-media="${esc(art.src)}" alt="">` : ""}${pn.num ? `<span class="eyebrow">${esc(D.words.group)} ${pn.num} of ${D.groups.length}</span>` : ""}<div class="shr"><h3>${esc(pn.title)}</h3><span>${c === pn.steps.length ? "Done" : `${c} of ${pn.steps.length}`}</span></div></div>` : ""}
+    return `<section data-art="${esc(art?.id || "")}" class="stage${k === nowK ? " is-current" : ""}" aria-label="${esc(pn.title)}">${P.length > 1 ? `<div class="sh">${pn.num ? `<span class="eyebrow">${esc(D.words.group)} ${pn.num} of ${D.groups.length}</span>` : ""}<div class="shr"><h3>${esc(pn.title)}</h3><span>${c === pn.steps.length ? "Done" : `${c} of ${pn.steps.length}`}</span></div></div>` : ""}
       ${trail2(pn.steps, `${D.id}/${k}/${pn.title}`, nx, p)}
       ${next ? `<button class="nextstage" data-act="stage" data-to="${k + 1}">${esc(next.title)}${ICON.chev}</button>` : ""}</section>`;
   }).join("");
@@ -1381,9 +1436,10 @@ function setupStages() {
   const pips = [...app.querySelectorAll(".ov button")];
   let last = null;
   const mark = () => {
-    const k = Math.round(box.scrollLeft / box.clientWidth);
+    const k = box.clientWidth ? Math.max(0,Math.min(box.children.length-1,Math.round(box.scrollLeft / box.clientWidth))) : Number(box.dataset.now);
     // a new stage starts at its own top, not halfway down the last one's trail
     if (last != null && k !== last) { const top = box.getBoundingClientRect().top + scrollY - 140; if (scrollY > top + 4) window.scrollTo({ top: Math.max(0, top), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+    if (box.isConnected && k !== last) setScene($("#scene"), pictureOf(box.children[k]?.dataset.art), "journey");
     last = k; stageView = k; pips.forEach((b, j) => { b.classList.toggle("on", j === k); b.setAttribute("aria-current", j === k ? "true" : "false"); }); };
   const fresh = stageView == null, k = fresh ? Number(box.dataset.now) : stageView;
   box.scrollLeft = k * box.clientWidth; mark();
@@ -1761,58 +1817,90 @@ function head() { // the words over the ring, for the track now playing
   if (q.mode === "book") { if (h) h.textContent = t.title; if (n) n.textContent = `${q.k + 1} of ${q.list.length}`; }
   else if (n && q.list.length > 1) n.textContent = `${t.title} · ${q.k + 1} of ${q.list.length}`;
   bindNumbers(h);
-  medal();
+  setScene($(".ambience", P), pictureFor(q), "playing");
 }
-async function medal() {   // the picture inside the ring follows the track playing (a day of three books shows each in turn)
-  const img = $(".ring .medal", P), p = pictureFor(playing); if (!img) return;
-  const glow = $(".ambience img",P);
-  if (!p) glow.removeAttribute("src");
-  if (!p) { delete img.dataset.src; img.classList.remove("on"); return; }
-  if (img.dataset.src === (p.square || p.src)) return;
-  const old = img.classList.contains("on") ? img.cloneNode() : null;
-  img.dataset.src = p.square || p.src;
-  if (old) { old.removeAttribute("data-src"); img.after(old); }
-  img.classList.remove("on");
-  const u = await picFile(p.square || p.src); if (!u || img.dataset.src !== (p.square || p.src)) { old?.remove(); return; }
-  glow.src = u;
-  const f = Array.isArray(p.focus) && !p.square ? p.focus : [50, 50];
-  img.style.objectPosition = `${Number.isFinite(f[0]) ? f[0] : 50}% ${Number.isFinite(f[1]) ? f[1] : 50}%`; img.src = u;
-  const reveal = () => {
-    if (img.dataset.src === (p.square || p.src)) img.classList.add("on");
-    if (old) { old.classList.remove("on"); setTimeout(() => old.remove(), 850); }
+// A portrait with colour often has faces or lettering near its edges. Preserve its width.
+// Low-saturation engravings can extend across the entire landscape viewport.
+function colourPortrait(img) {
+  if (img.naturalWidth >= img.naturalHeight) return false;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 24;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img,0,0,24,24);
+  const pixels = ctx.getImageData(0,0,24,24).data;
+  let coloured = 0;
+  for (let i=0;i<pixels.length;i+=4) {
+    const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+    if (Math.max(r,g,b)-Math.min(r,g,b)>36) coloured++;
+  }
+  return coloured > 36;
+}
+// One full-resolution picture per surface. Ignore late reads from an earlier step or cartridge.
+async function setScene(layer, art, mode) {
+  if (!layer) return;
+  const key = art ? D.id + "/" + art.src : "";
+  if (key && layer.firstChild && layer.dataset.key === key && layer.dataset.mode === mode && layer.firstChild.src === picCache.get(key)?.url) return;
+  layer.dataset.key = key;
+  layer.dataset.mode = mode;
+  const host = layer.id === "scene" ? app : P;
+  host.removeAttribute("data-scene");
+  layer.replaceChildren();
+  if (!art) return;
+  const src = await picFile(art.src);
+  if (!src || !layer.isConnected || layer.dataset.key !== key || layer.dataset.mode !== mode) return;
+  const img = new Image();
+  img.alt = "";
+  const focus = Array.isArray(art.focus) ? art.focus : [];
+  const point = (v, fallback) => Number.isFinite(v) ? Math.min(100,Math.max(0,v)) : fallback;
+  img.style.objectPosition = point(focus[0],50)+"% "+point(focus[1],30)+"%";
+  img.onload = () => {
+    if (!layer.isConnected || layer.dataset.key !== key || layer.dataset.mode !== mode) return;
+    const portrait = colourPortrait(img);
+    layer.classList.toggle("preserve",portrait);
+    if (portrait) {
+      const fill = img.cloneNode();
+      fill.className = "extension";
+      img.className = "subject";
+      layer.replaceChildren(fill,img);
+    } else layer.replaceChildren(img);
+    host.dataset.scene = mode;
+    if (host === app) { fitFront(); shadeScene(); }
   };
-  if (img.complete) reveal(); else img.onload = reveal;
+  img.src = src;
+}
+function shadeScene() {
+  const layer = $("#scene");
+  if (!app.dataset.scene) return;
+  const stop = app.querySelector(".front img, .plate img");
+  const edge = stop ? stop.getBoundingClientRect().bottom : app.dataset.scene === "journey" ? innerHeight*.39-scrollY : 0;
+  layer.style.setProperty("--edge", Math.max(0,edge)+"px");
+  layer.style.setProperty("--veil", String(Math.min(.86,Math.max(0,scrollY)/280)));
+}
+window.addEventListener("scroll",shadeScene,{passive:true});
+window.addEventListener("resize",shadeScene);
+function pageScene(view, i) {
+  const layer = $("#scene");
+  const header = app.querySelector(".front img, .plate img");
+  const illustration = D?.pictures?.find(p => p.src === header?.dataset.media);
+  const art = illustration || (view === "p" && stepArt(i)?.p) || pictureOf(D?.cover);
+  setScene(layer, art, header ? "feature" : "quiet");
+  shadeScene();
 }
 function draw() {
   const q = playing, s = q.mode === "step" ? D.steps[q.i] : null, it = q.mode === "book" ? itemOf(q.item) : null;
   const top = s ? `<div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2>${q.list.length > 1 ? '<p class="nowt"></p>' : ""}${trail(q.i, true)}`
     : `<div class="eyebrow">${esc(it.title)}</div><h2></h2><p class="nowt"></p>`;
   const free = canSeek(q), right = it && free ? `<button data-act="skip" aria-label="Next">${ICON.next}</button>` : '<span style="width:44px"></span>';
-  P.innerHTML = `<div class="ambience" aria-hidden="true"><img alt=""></div><button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
+  P.innerHTML = `<div class="ambience" aria-hidden="true"></div><button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
     <div class="t">${top}</div>
-    <div class="ring${free ? " seek" : ""}${pictureFor(q) ? " art" : ""}"${free ? ' role="slider" tabindex="0" aria-label="Place in the recording"' : ""}>${pictureFor(q) ? '<img class="medal" alt="">' : ""}<svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/>${free ? '<circle class="knob" cx="97" cy="50" r="3"/>' : ""}</svg>
+    <div class="ring${free ? " seek" : ""}${pictureFor(q) ? " art" : ""}"${free ? ' role="slider" tabindex="0" aria-label="Place in the recording"' : ""}><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/>${free ? '<circle class="knob" cx="97" cy="50" r="3"/>' : ""}</svg>
       <button class="pp" data-act="toggle" aria-label="Pause">${ICON.pause}</button></div>
     <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(s ? lenLabel(s) : "")}</span>${right}</div>${it && q.list.length > 1 ? `<button class="stop${q.stopAfter ? " on" : ""}" data-act="stopafter" aria-pressed="${q.stopAfter ? "true" : "false"}">Stop after this ${esc(D.collection.unit)}</button>` : ""}`;
   P.classList.remove("hidden"); $("#tabs").classList.add("hidden"); $("#toast").classList.remove("show"); noted = false;
   bindNumbers(P.querySelector("h2"));
   if (free) ringSeek($(".ring", P));
   else $(".ring", P).addEventListener("pointerdown", (e) => { if (!e.target.closest(".pp") && playing) throughNote(playing); });
-  calmRing();
   head();
-}
-// Leave the centre actionable while the control fades.
-let calmT = 0;
-function stir() {
-  const r = $(".ring.art", P); clearTimeout(calmT); if (!r) return;
-  r.classList.remove("calm");
-  if (!audio.paused) calmT = setTimeout(() => { const n = $(".ring.art", P); if (n && !audio.paused && !n.contains(document.activeElement)) n.classList.add("calm"); }, 3000);
-}
-function calmRing() {
-  const r = $(".ring.art", P); if (!r) return;
-  r.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") stir(); });
-  r.addEventListener("pointerdown", stir, true);
-  r.addEventListener("focusin", stir);
-  stir();
 }
 async function openPlayer(i) {
   if (waitDays(i) > 0) { toast(waitLine(i)); return; }
@@ -1933,9 +2021,9 @@ audio.addEventListener("timeupdate", () => { paint(); if (Date.now() - lastSave 
 audio.addEventListener("play", () => {
   // After a long pause the player backs up a few seconds, so the listener finds the thread again.
   if (pausedAt && playing && !isRest() && Date.now() - pausedAt >= LONG_PAUSE && audio.currentTime > 0) audio.currentTime = Math.max(0, audio.currentTime - BACKUP);
-  pausedAt = 0; paint(); stir();
+  pausedAt = 0; paint();
 });
-audio.addEventListener("pause", () => { paint(); stir(); if (!audio.ended) { keepPos(); if (playing && !isRest()) pausedAt = Date.now(); } });
+audio.addEventListener("pause", () => { paint(); if (!audio.ended) { keepPos(); if (playing && !isRest()) pausedAt = Date.now(); } });
 audio.addEventListener("loadedmetadata", () => {
   if (curId && isFinite(audio.duration)) {
     S.durs[curId] = audio.duration; save();
@@ -2063,14 +2151,14 @@ function route(keep) {
   while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
   app.classList.remove("compact","small-art","tiny-art");
   app.innerHTML = html;
-  for (const title of app.querySelectorAll("h1.big, .page-title")) bindNumbers(title);
+  for (const title of app.querySelectorAll("h1.big, .page-title, .tw .lb")) bindNumbers(title);
   if (WC) { wakeOn(); wTicker(!!app.querySelector(".wring")); if (arrived) wResume(); } else { wTicker(false); wakeOff(); restStop(); }
   if (D) hydrate(app).then(fitFront);
   tabs(tab);
   if (!keep || h !== lastHash) {
     window.scrollTo(0, 0);
   }
-  if (view === "steps") setupStages();
+  if (D && view === "steps") setupStages(); else pageScene(view,i);
   const step = D?.steps[i];
   const readKey = view === "lib" && a1 ? "lib/" + a1 :
     (view === "p" || view === "step") && step && !waitDays(i) && !WC ? JSON.stringify([step.id, a2 || ""]) : null;

@@ -26,8 +26,8 @@ const ok = (c, name, got) => { n++; if (!c) fails++; console.log(`${c ? "PASS" :
   const shot = async (name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await wait(400); await page.screenshot({ path: path.join(SHOTS, name + ".png") }); };
   const playing = async () => { await page.waitForFunction(() => !document.querySelector("#audio").paused && document.querySelector("#audio").duration > 0);
     await page.evaluate(() => { const a = document.querySelector("#audio"); a.pause(); a.currentTime = 0; a.dispatchEvent(new Event("timeupdate")); }); };
-  const medal = () => page.waitForFunction(() => { const i = document.querySelector("#player .ring .medal"); return i && i.classList.contains("on") && i.naturalWidth > 0; }, null, { timeout: 5000 }).then(() => true, () => false);
-  const medalSrc = () => page.evaluate(() => (document.querySelector("#player .ring .medal") || {}).dataset?.src || "");
+  const backdrop = () => page.waitForFunction(() => { const i = document.querySelector("#player .ambience img"); return i && i.naturalWidth > 0; }, null, { timeout: 5000 }).then(() => true, () => false);
+  const backdropSrc = () => page.evaluate(() => (document.querySelector("#player .ambience") || {}).dataset?.key?.split("/").slice(1).join("/") || "");
   const art = () => page.evaluate(() => { const m = navigator.mediaSession && navigator.mediaSession.metadata; return m && m.artwork && m.artwork[0] ? m.artwork[0].src.slice(0, 15) : ""; });
 
   await page.goto(URL0); await page.waitForSelector(".wordmark"); await page.click('[data-act="noinstall"]');
@@ -35,7 +35,7 @@ const ok = (c, name, got) => { n++; if (!c) fails++; console.log(`${c ? "PASS" :
 
   // ---------- with none, nothing changes ----------
   await go("#/"); await page.click('[data-act="play"]'); await playing();
-  ok(!(await page.$("#player .ring .medal")) && !(await page.$("#player .ring.art")), "a cartridge with no pictures keeps the plain ring");
+  ok(!(await page.$("#player .ambience img")) && !(await page.$("#player .ring.art")), "a cartridge with no pictures keeps the plain ring");
   ok((await page.evaluate(() => navigator.mediaSession.metadata.artwork[0].src)).endsWith("icon-512.png"), "and the lock screen shows Verger's icon");
   await page.click('[data-act="close"]'); await go("#/c/b-1");
   ok(!(await page.$("figure.plate")), "and a book's page has no picture");
@@ -48,20 +48,19 @@ const ok = (c, name, got) => { n++; if (!c) fails++; console.log(`${c ? "PASS" :
   ok(!(await page.textContent("#toast")), "opening a new illustrated title clears the previous cartridge confirmation");
   await page.click(".edition .btn"); await page.waitForSelector("h1.big"); await go("#/");
   await page.click('[data-act="play"]'); await playing();
-  ok(await medal(), "the day's player shows a picture inside the ring");
-  ok((await medalSrc()) === "pictures/book-one-square.jpg", "Day 1 reads Book One, so it is Book One's picture, cut square", await medalSrc());
+  ok(await page.$eval("#scene img", img => img.naturalWidth > 0 && img.clientWidth === innerWidth), "Today uses a full-width image");
+  ok(await backdrop(), "the day's player shows a picture behind the controls");
+  ok((await backdropSrc()) === "pictures/book-one.jpg", "Day 1 reads Book One, so it is Book One's picture, full size", await backdropSrc());
   await page.waitForFunction(() => /^data:image/.test(navigator.mediaSession.metadata.artwork[0].src), null, { timeout: 5000 }).catch(() => {});
   ok((await art()).startsWith("data:image"), "the lock screen shows the picture", await art());
   ok(await page.$eval("#player .ring", (r) => getComputedStyle(r.querySelector("svg .bar")).display !== "none"), "the ring still shows how far along it is");
   await shot("after-day-player");
-  // While it plays, the play button fades so the picture shows; a tap pauses immediately.
-  ok(!(await page.$("#player .ring.calm")), "paused, the play button shows");
   await page.evaluate(() => { const a = document.querySelector("#audio"); a.loop = true; a.play(); });
-  await page.waitForFunction(() => document.querySelector("#player .ring.calm"), null, { timeout: 6000 }).catch(() => {});
-  ok(!!(await page.$("#player .ring.calm")) && await page.$eval("#player .ring .pp", (b) => getComputedStyle(b).opacity === "0"), "a few seconds into playing, the play button fades away");
-  await shot("after-day-player-calm");
+  await wait(3200);
+  ok(await page.$eval("#player .ring .pp", b => getComputedStyle(b).opacity === "1"), "Pause stays visible over the artwork");
+  ok(await page.$eval("#player .ambience img", i => i.clientWidth === innerWidth), "artwork spans the phone");
   await page.tap("#player .ring .pp"); await wait(200);
-  ok(await page.$eval("#audio", (a) => a.paused) && !(await page.$("#player .ring.calm")), "a single tap pauses, and paused it stays shown");
+  ok(await page.$eval("#audio", (a) => a.paused), "a single tap pauses, and paused it stays shown");
   await page.evaluate(() => { document.querySelector("#audio").loop = false; });
   await page.click('[data-act="close"]');
 
@@ -73,14 +72,14 @@ const ok = (c, name, got) => { n++; if (!c) fails++; console.log(`${c ? "PASS" :
   ok(await page.$eval("figure.plate img", (i) => i.alt) === "The Garden", "and words for a screen reader");
   await shot("after-book-page");
   await page.click('button.btn[data-act="book"]'); await playing();
-  ok(await medal() && (await medalSrc()) === "pictures/book-one-square.jpg", "playing the book shows its picture in the ring");
+  ok(await backdrop() && (await backdropSrc()) === "pictures/book-one.jpg", "playing the book shows its picture full screen");
   await shot("after-book-player");
   await page.click('[data-act="close"]');
 
   await go("#/c/b-2"); await wait();
   ok(!(await page.$("figure.plate")), "Book Two has no picture of its own, so its page has none");
   await page.click('button.btn[data-act="book"]'); await playing();
-  ok(await medal() && (await medalSrc()) === "pictures/cartridge-square.jpg", "and its player shows the cartridge's cover", await medalSrc());
+  ok(await backdrop() && (await backdropSrc()) === "pictures/cartridge.jpg", "and its player shows the cartridge's cover", await backdropSrc());
   await page.click('[data-act="close"]');
 
   ok(!errors.length, "no errors on the page", errors.join(" | "));

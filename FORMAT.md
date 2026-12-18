@@ -255,21 +255,14 @@ folds or not by its length, as above.
 ## Pictures
 
 A cartridge can carry pictures: one for each book of a shelf, part of a course or recording, and one for
-the whole cartridge. They show quietly, in five places, so the rest of Verger stays as it is:
+the whole cartridge. Verger uses the full image as a background and shades the areas behind text.
+On phones, the subject sits above the main controls. On wider screens, the text moves to the left.
 
-- **The player**: the picture of what is playing sits inside the ring, a circle under the play button.
-  On a day of several tracks, it changes with each track's picture.
-- **The lock screen**: the same picture, in place of Verger's icon.
-- **An item's page on the shelf**: the item's picture, whole, at the top, with its title, artist and year under it.
-- **Today, only when the picture is new**: the day a book or group brings its picture (Exodus after weeks
-  of Genesis), that picture sits whole above the day, centred, with a small line, "Exodus begins". A step's own
-  picture shows on its day. Every other day stays text, and the cover alone never shows here. The picture
-  takes up to the full width and a third of the screen's height; on a long day or a small phone it gives way,
-  down to a fifth, so the play button stays in view. A picture is never shown larger than its own size.
-- **The Cartridges screen**: each cartridge's cover, its `square` version, small beside its name.
-
-A picture shown large is never cut: a tall portrait, a wide photo and a square engraving each keep their shape.
-Books, Days and every list stay text, so they read like a table of contents.
+- **Today and book pages** show the illustration for the step or book. Tap the artwork to see it whole and zoom in.
+- **Days** shows the current period’s illustration or the picture for its opening step.
+- **The player** follows the track as it changes. Pause remains visible over the artwork.
+- **The lock screen and cartridge list** use square artwork when available.
+- **Other pages** use a quieter cover behind the text. Cartridges without pictures retain the plain background.
 
 ```json
 "pictures": [ { "id": "gen", "src": "pictures/gen.jpg", "square": "pictures/gen-square.jpg",
@@ -281,11 +274,11 @@ Books, Days and every list stay text, so they read like a table of contents.
 | Field | | |
 |---|---|---|
 | `id` | required | Unique among pictures. |
-| `src` | required | The picture in the zip (JPEG), about 1200 pixels on its long side. Shown whole on the item's page and on Today. |
-| `square` | | A square version (about 600 by 600) for the ring, the lock screen and the cover on the Cartridges screen. Without it, the ring cuts `src` to a square around `focus`, and the lock screen gets `src` as it is. |
+| `src` | required | The picture in the zip (JPEG), about 1200 pixels on its long side. Used for full-screen artwork and the full picture viewer. |
+| `square` | | Optional square artwork for the lock screen and cartridge list. |
 | `title`, `artist`, `year` | | The line under the picture on an item's page: "The Great Wave off Kanagawa · Katsushika Hokusai, 1831". |
 | `alt` | | What the picture shows, for VoiceOver. Defaults to `title`. |
-| `focus` | | `[across, down]`, each 0 to 100: the point to keep in view when the picture is cut to fit. Default `[50, 35]` on the page, the middle in the ring. |
+| `focus` | | Horizontal and vertical percentages that position the image when cropped. The default is `[50, 30]` for the background. |
 | `source` | required by the check | Where the picture came from: its page (for art, its Wikimedia Commons page) or "Own picture". |
 | `licence` | required by the check | Under what terms it may be shared: "Public domain", "CC0" or the like. |
 
