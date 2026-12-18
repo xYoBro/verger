@@ -33,11 +33,11 @@ showing where you are and what this step needs.
   event in the phone's own calendar, so a nudge comes with no server. A shelf nothing has been
   played from opens on one **Start here**.
 - **A shelf beside the path.** A cartridge can also lay its recordings out as an
-  open shelf (a Bible's books, a book's chapters) that plays any time, even when the
+  open shelf (a series' books, a book's chapters) that plays any time, even when the
   daily path is locked, and remembers each item's place. A cartridge can also be a shelf
   alone (family recordings by year, say), with each item's date under its name. A long shelf
   (more than 12 items in two or more sections) folds each section to one row with how many it
-  holds; a big one can stand behind doors, a switch between ways in (the Bible: Selections, Every book).
+  holds; a big one can stand behind doors, a switch between ways in (a long work: Selections, Every book).
 - **Never lost.** Every screen below the tabs has one back line at its top that names where it goes and
   goes there: the screen you came from, or, opened fresh, the place the screen belongs. The phone's own
   Back agrees with it. Coming back puts you where you were (how far down a list, which stage of the
@@ -112,7 +112,7 @@ Sacristan's cartridge tests run it on every cartridge. Its test: `node test/chec
 
 #### The look lock
 
-`node test/look.test.js` photographs every screen (46) of a 90-day-style course and a Bible-style plan
+`node test/look.test.js` photographs every screen (46) of a 90-day-style course and a book-a-year reading plan
 (made from `test/fixtures.js`) and compares them with the approved pictures in `test/look/`.
 If anything on those screens changes, even by a pixel or a word, it fails, puts the new pictures in
 `test/look/new/` and lists the changed words. Run it before and after every change to Verger. Only the

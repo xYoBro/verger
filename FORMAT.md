@@ -46,9 +46,9 @@ Zip rules:
 | `words` | | What this cartridge calls things. Defaults: Step, Steps, Part, Library. `libraryTitle` is the small line above the library list. |
 | `groups` | | Optional sections (stages, weeks, chapters), in order. |
 | `steps` | required | The sequence, in order. At least one, unless the cartridge is a shelf alone (see Collections). |
-| `library` | | Reference pages that sit beside the sequence (prayers, glossary, how-tos). |
+| `library` | | Reference pages that sit beside the sequence (set texts, glossary, how-tos). |
 | `tracks` | | Recordings that steps play in a row, or that a collection lays out. See Tracks. |
-| `collection` | | A free shelf of tracks beside the sequence (books of the Bible, chapters of a book). See Collections. |
+| `collection` | | A free shelf of tracks beside the sequence (the books of a long work, chapters of a book). See Collections. |
 | `end` | | What Today shows once every step is done. |
 | `pictures` | | Art the cartridge carries, one picture to a book or part, with where each came from. See Pictures. |
 | `cover` | | The `id` of the picture for the whole cartridge: shown while anything plays that has no picture of its own. |
@@ -178,16 +178,16 @@ year and again on the shelf of its book), list it once in `tracks` and point to 
 by id:
 
 ```json
-"tracks": [ { "id": "BIB-01-001", "src": "audio/BIB-01-001.mp3", "title": "Genesis 1", "seconds": 412.3 } ]
+"tracks": [ { "id": "MD-01-001", "src": "audio/MD-01-001.mp3", "title": "Moby-Dick 1", "seconds": 412.3 } ]
 ```
 
 | Field | | |
 |---|---|---|
 | `id` | required | Unique among tracks. Loose audio files are matched to tracks by id, like steps. |
 | `src` | required | Path of the recording inside the zip. |
-| `title` | | Shown in the player while it plays ("Genesis 2 · 2 of 3"). Defaults to the id. |
+| `title` | | Shown in the player while it plays ("Moby-Dick 2 · 2 of 3"). Defaults to the id. |
 | `seconds` | | Its length. Give it: a step's place across several tracks is one number of seconds, and Verger uses these to find the track and the point to resume at. |
-| `unit` | | The chapter (or other whole) it is part of, when one is recorded in more than one track ("Psalm 119" on both halves). The shelf counts tracks that share a `unit` once, and counts it heard when every part is. Leave it off a track that is a whole chapter by itself. |
+| `unit` | | The chapter (or other whole) it is part of, when one is recorded in more than one track ("Moby-Dick 32" on both halves). The shelf counts tracks that share a `unit` once, and counts it heard when every part is. Leave it off a track that is a whole chapter by itself. |
 
 A step with `tracks` plays them in order with no gap and no tap between them, also
 with the screen off, and counts as done when the last one ends. The ring and the time
@@ -201,7 +201,7 @@ any time, even on a `daily` cartridge. It gets its own tab, named by `word`.
 ```json
 "collection": { "word": "Books", "title": "Every book, any time", "unit": "chapter", "units": "chapters",
   "sections": [ { "title": "The Pentateuch", "items": [
-    { "id": "BIB-B01", "title": "Genesis", "tracks": ["BIB-01-001", "BIB-01-002"], "note": "" } ] } ] }
+    { "id": "MD-B01", "title": "Moby-Dick", "tracks": ["MD-01-001", "MD-01-002"], "note": "" } ] } ] }
 ```
 
 The tab lists the sections and their items, each with how much of it has been heard.
@@ -224,7 +224,7 @@ the Cartridges list it says where it carries on ("Continue: First snow") or wher
 never listed as finished.
 
 **Shelf words.** The *shelf* is everything in `collection`: items that play any time, never locked.
-A *section* is a heading that groups items (a year, a campaign, a book of the Bible). A *fold* is how a
+A *section* is a heading that groups items (a year, a campaign, a book of a series). A *fold* is how a
 long shelf shows on the phone: each section is one row with how many it holds, and opens with a tap.
 A *door* is a switch at the top of a big shelf between two or more ways into it. Sections group,
 folds keep a long shelf to about one screen, doors choose. Folding needs nothing set: Verger folds a
@@ -264,7 +264,7 @@ the whole cartridge. They show in three places only, so the rest of Verger stays
 
 ```json
 "pictures": [ { "id": "gen", "src": "pictures/gen.jpg", "square": "pictures/gen-square.jpg",
-  "title": "The Creation of Light", "artist": "Gustave Doré", "year": "1866", "focus": [50, 30],
+  "title": "The Great Wave off Kanagawa", "artist": "Katsushika Hokusai", "year": "1831", "focus": [50, 30],
   "source": "https://commons.wikimedia.org/wiki/File:001.The_Creation_of_Light.jpg", "licence": "Public domain" } ],
 "cover": "ezra"
 ```
@@ -274,7 +274,7 @@ the whole cartridge. They show in three places only, so the rest of Verger stays
 | `id` | required | Unique among pictures. |
 | `src` | required | The picture in the zip (JPEG), about 1200 pixels on its long side. Shown on the item's page. |
 | `square` | | A square version (about 600 by 600) for the ring and the lock screen. Without it, the ring cuts `src` to a square around `focus`, and the lock screen gets `src` as it is. |
-| `title`, `artist`, `year` | | The line under the picture on an item's page: "The Creation of Light · Gustave Doré, 1866". |
+| `title`, `artist`, `year` | | The line under the picture on an item's page: "The Great Wave off Kanagawa · Katsushika Hokusai, 1831". |
 | `alt` | | What the picture shows, for VoiceOver. Defaults to `title`. |
 | `focus` | | `[across, down]`, each 0 to 100: the point to keep in view when the picture is cut to fit. Default `[50, 35]` on the page, the middle in the ring. |
 | `source` | required by the check | Where the picture came from: its page (for art, its Wikimedia Commons page) or "Own picture". |
@@ -285,8 +285,8 @@ Name a picture with `"picture": "<id>"` on a collection item, a track, a step or
 - on the shelf: the item's picture, then the playing track's, then `cover`;
 - on a step: the step's picture, then the playing track's, then its group's, then `cover`.
 
-So a reading plan that gives each track its book's picture shows Genesis while Genesis plays and the
-Psalms when the day turns to a psalm. A cartridge with no pictures looks exactly as before. On the
+So a reading plan that gives each track its book's picture shows Moby-Dick while Moby-Dick plays and
+Walden when the day turns to Walden. A cartridge with no pictures looks exactly as before. On the
 phone, a picture whose file is missing, or a name that points at no picture, is left out. The check makes a missing
 file one to fix, and notes a name that points at nothing.
 Keep to one artist or one kind of picture in a cartridge, so the pictures belong together.
@@ -409,11 +409,11 @@ link to Cartridges.
 ## Shelf names
 
 Every cartridge on a phone sits on one of four shelves. Use these words exactly, so one shelf never splits in two
-("Faith" on one cartridge and "Catholic" on the next would make two shelves):
+("Faith" on one cartridge and "Prayer" on the next would make two shelves):
 
 | Shelf | For |
 |---|---|
-| `Faith` | Prayer, Scripture, courses and readings on the faith |
+| `Faith` | Prayer, sacred texts, teaching and readings, in any tradition |
 | `Training` | Workouts and other practice of the body |
 | `Family` | Home life, game nights, recordings of and for the family |
 | `Stories` | Books and stories read aloud |

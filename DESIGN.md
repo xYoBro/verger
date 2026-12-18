@@ -24,7 +24,7 @@ when a draft helps.
 3. **Around the step.** Everything that frames it: the `aim` (why this step), `blocks` on the
    step, `panels` (a reading, a guided set of moves like Read, Stay, Speak, Rest), the `after`
    panel (questions once it's done), `carry` (the line to sit with until tomorrow), the `library`
-   (pages returned to: prayers, how-tos, a glossary) and `links` to them.
+   (pages returned to: set texts, how-tos, a glossary) and `links` to them.
 
 Every field is in [FORMAT.md](FORMAT.md). Verger ignores what it doesn't know, so a cartridge can
 carry more than today's player shows.
@@ -112,7 +112,7 @@ The Markdown subset, one piece to one block:
 | `## Heading` | A heading |
 | A paragraph (two spaces at a line's end break the line) | A paragraph |
 | `- item` or `1. item` | A list |
-| `> text` | Text set apart, to say or learn (a prayer, a verse) |
+| `> text` | Text set apart, to say or learn (a poem, a pledge, a prayer) |
 | `? question` | Questions for reflection |
 | `![words](picture.png)` alone on a line | The picture, from inside the cartridge |
 | `![words](picture.png "A line")` alone on a line | The picture, with that line under it |

@@ -23,9 +23,9 @@ one of them on purpose.
 - **Verger** speaks only in the cartridge's words. Every word a listener reads (Day, Stage,
   Books, prompts, closing lines) comes from the cartridge.
 - **Sacristan** reads everything from the cartridge's `cartridge.json`: title, narrator, words,
-  prompts, prayers, plan. Its built-in defaults are plain, and anything particular lives in the
+  prompts, set texts, plan. Its built-in defaults are plain, and anything particular lives in the
   cartridge.
-- **Cartridges** carry everything personal: the voice, the names, the faith, the dedication. They
+- **Cartridges** carry everything personal: the voice, the names, the beliefs, the dedication. They
   stay with the people they were made for.
 - **The Sacristy folder** is the reader's own. Studio is theirs alone; Cartridges is the part they
   share. No app lives in it, so an app update never touches it.
@@ -107,7 +107,7 @@ Any no means a new cartridge. When unsure, start a new one: two cartridges side 
 to live with, and splitting one later costs listeners their place.
 
 Within a shelf, **sections** do the grouping a new cartridge would otherwise do. A big shelf can
-put its sections behind two **doors** (the Bible: Selections, and Every book in order). Any long
+put its sections behind two **doors** (a long work: Selections, and Every book in order). Any long
 shelf, doors or not, folds each section to one row, so the whole shelf still fits about one screen:
 sections group, folds keep it short, doors choose the way in. Examples:
 
@@ -134,7 +134,7 @@ sections group, folds keep it short, doors choose the way in. Examples:
 
 **Live**
 - Verger: daily and free paths; a shelf beside the path or alone, with its own place per item,
-  lists that open it (Wisdom, Parables, Stories), big shelves behind doors with their sections
+  lists that open it (Favourites, Short reads, Stories), big shelves behind doors with their sections
   folded, and dates on items; dragging around the ring where the cartridge allows it; resuming a
   paused chapter; workouts (one move per screen, timed rests with a bell); pictures for each part of
   a cartridge, in the player and on the lock screen; shelves on the Cartridges tab once a phone holds
