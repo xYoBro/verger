@@ -1552,10 +1552,14 @@ function vDetails() {
     <a class="textlink" href="#/move">Move my place to another device</a>
     ${shelfOnly() ? "" : '<a class="textlink" href="#/remind">Remind me daily</a>'}
     ${hasRecord() ? `<a class="textlink" href="#/made">How ${esc(D.title)} was made</a>` : ""}
-    <button class="btn quiet" data-act="restart">Start a new journey</button>
+    ${journeyAsk ? `<div class="blocks"><p>Start again from the beginning? Your place now is kept here, so you can go back to it.</p></div>
+    <button class="btn" data-act="restartyes">Start again</button><button class="btn quiet" data-act="restartno">Keep my place</button>` : '<button class="btn quiet" data-act="restart">Start a new journey</button>'}
     ${past.map((p, i) => `<button class="row" data-act="restoreJourney" data-i="${i}"><span class="l">Resume ${esc(new Date(p.at).toLocaleString())}<small>${Object.keys(p.progress.done).length} done</small></span>${ICON.chev}</button>`).join("")}`;
 }
+// Starting again asks first: one stray tap shouldn't send a listener back to the beginning.
+let journeyAsk = false;
 function switchJourney(index) {
+  journeyAsk = false;
   if (!P.classList.contains("hidden")) return toast("Close the player before changing journeys.");
   if (playing) { playing = null; curId = null; audio.pause(); pausedAt = 0; }
   const old = prog(), list = (S.journeys ||= {})[D.id] ||= [], before = list.slice();
@@ -2069,7 +2073,9 @@ document.addEventListener("click", async (e) => {
   else if (a === "media") $("#pickMedia").click();
   else if (a === "sample") trySample();
   else if (a === "sendplace") sendPlace();
-  else if (a === "restart") switchJourney();
+  else if (a === "restart") { journeyAsk = true; route(true); }
+  else if (a === "restartno") { journeyAsk = false; route(true); }
+  else if (a === "restartyes") switchJourney();
   else if (a === "restoreJourney") switchJourney(i);
   else if (a === "edit") { editing = !editing; route(true); }
   else if (a === "finished") { showDone = !showDone; route(true); }
@@ -2125,6 +2131,7 @@ function route(keep) {
   const parts = h.slice(2).split("/").map(decodeURIComponent);
   const [view, a1, a2] = parts;
   const arrived = h !== lastHash, was = arrived && popped ? navMemo[h] : null;   // was: this screen as you left it, when coming back
+  if (arrived) journeyAsk = false;
   if (arrived) { guidedStep = was ? was.g : 0; cue = was ? was.cue : false; if (view !== "shelf") editing = false; if (view === "steps") stageView = was ? was.sv : a1 ? Number(a1) || 0 : null; }
   popped = false;
   let html, tab = "";

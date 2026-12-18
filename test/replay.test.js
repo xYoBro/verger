@@ -44,6 +44,11 @@ const disc = { verger: 1, id: "bib", title: "The Bible", pace: "daily",
   ok(!/opens tomorrow/.test($("#app").textContent) && /Genesis 3/.test($("#app").textContent), "and Day 2 is still open today");
   w.location.hash = "#/details"; await wait(100);
   $('#app [data-act="restart"]').click(); await wait(100);
+  ok(st().prog.bib.done.D1 === yesterday && /Start again from the beginning\?/.test($("#app").textContent) && !!$('#app [data-act="restartno"]'), "Start a new journey asks first, and nothing changes yet");
+  $('#app [data-act="restartno"]').click(); await wait(100);
+  ok(st().prog.bib.done.D1 === yesterday && !$('#app [data-act="restartyes"]') && !!$('#app [data-act="restart"]'), "Keep my place leaves the place as it was");
+  $('#app [data-act="restart"]').click(); await wait(100);
+  $('#app [data-act="restartyes"]').click(); await wait(100);
   ok(!st().prog.bib.done.D1 && st().journeys.bib[0].progress.done.D1 === yesterday, "another journey keeps the previous place");
   w.location.hash = "#/details"; await wait(100);
   $('#app [data-act="restoreJourney"]').click(); await wait(100);

@@ -65,7 +65,7 @@ device, so add them again there. No server is involved.
 
 ## Cartridge details and journeys
 
-Open Cartridges, then Cartridge details and journeys. Check the version, recording count and size of the imported media. Start a new journey to save the current one on this device. Select a dated entry to resume it. Send my place exports the active journey, including the scroll position on long pages. Start a separate journey before importing another place if you want to keep them apart.
+Open Cartridges, then Cartridge details and journeys. Check the version, recording count and size of the imported media. Start a new journey, then Start again, to save the current one on this device. Select a dated entry to resume it. Send my place exports the active journey, including the scroll position on long pages. Start a separate journey before importing another place if you want to keep them apart.
 
 A replacement ZIP is checked and staged locally before switching editions. Keep enough free space for a second copy while loading. If a file is damaged, get a fresh ZIP. The earlier edition stays installed.
 
