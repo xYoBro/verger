@@ -262,8 +262,10 @@ the whole cartridge. They show quietly, in five places, so the rest of Verger st
 - **The lock screen**: the same picture, in place of Verger's icon.
 - **An item's page on the shelf**: the item's picture, whole, at the top, with its title, artist and year under it.
 - **Today, only when the picture is new**: the day a book or group brings its picture (Exodus after weeks
-  of Genesis), that picture sits whole above the day, with a small line, "Exodus begins". A step's own picture
-  shows on its day. Every other day stays text, and the cover alone never shows here.
+  of Genesis), that picture sits whole above the day, centred, with a small line, "Exodus begins". A step's own
+  picture shows on its day. Every other day stays text, and the cover alone never shows here. The picture
+  takes up to the full width and a third of the screen's height; on a long day or a small phone it gives way,
+  down to a fifth, so the play button stays in view. A picture is never shown larger than its own size.
 - **The Cartridges screen**: each cartridge's cover, its `square` version, small beside its name.
 
 A picture shown large is never cut: a tall portrait, a wide photo and a square engraving each keep their shape.

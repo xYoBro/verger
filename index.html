@@ -43,6 +43,7 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .done-line{display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:15px;margin-bottom:34px}
 .done-line svg{width:16px;height:16px;color:var(--accent)}
 .hero{padding-top:12vh}
+.hero:has(.front){padding-top:4vh}
 .play{margin:44px 0 0;display:flex;align-items:center;gap:18px}
 .play button.go{width:84px;height:84px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 8px 24px -10px var(--accent)}
 .play button.go svg{width:30px;height:30px;margin-left:4px}
@@ -91,11 +92,10 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .page-title{font:400 32px/1.15 var(--serif);margin:6px 0 0}
 .plate{margin:3vh 0 0}
 .plate img{display:block;max-width:100%;max-height:36vh;width:auto;height:auto;border-radius:3px}
-.front{margin:0 0 2.6vh}
-.front img{display:block;max-width:100%;max-height:19vh;width:auto;height:auto;border-radius:3px}
-.front figcaption{margin-top:8px;font-size:12px;line-height:1.35;color:var(--ink3)}
-.front figcaption span{display:block}
-.front .begins{font:600 11px/1.4 var(--sans,inherit);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+.front{margin:0 0 2.6vh;text-align:center}
+.front img{display:block;margin:0 auto;max-width:100%;max-height:33vh;width:auto;height:auto;border-radius:3px}
+.front figcaption{margin-top:10px}
+.front .begins{display:block;font:600 11px/1.4 var(--sans,inherit);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
 .row.withc{justify-content:flex-start;gap:14px}
 .row.withc .l{flex:1}
 .row .cov{width:46px;height:46px;border-radius:5px;object-fit:cover;flex:none;display:block;background:var(--soft)}
@@ -689,7 +689,7 @@ function plate(id) {   // the picture at the top of a shelf item's page
   return `<figure class="plate"><img data-media="${esc(p.src)}" alt="${esc(p.alt || p.title || "")}" style="object-position:${+f[0] || 50}% ${+f[1] || 35}%">${plateLine(p) ? `<figcaption>${esc(plateLine(p))}</figcaption>` : ""}</figure>`;
 }
 
-// A picture is shown whole wherever it is shown large (a step's frontispiece, a title card, an item's plate), so a photo
+// A picture is shown whole wherever it is shown large (on Today the day it begins, and on an item's page), so a photo
 // keeps its people and a tall or square picture keeps its shape. Only a cover beside a cartridge's name is cut, to its square.
 const picIn = (m, id) => (id && m && m.pictures ? m.pictures.find((p) => p.id === id) || null : null);
 function stepArt(i) {   // a step's picture and where it comes from: its own, its first track's, its group's, the cover
@@ -702,13 +702,25 @@ function stepArt(i) {   // a step's picture and where it comes from: its own, it
 }
 // Today shows a picture only when it is new: the day a book or section brings its picture, like the large first
 // letter that marks a new book in an old Bible, or a day's own picture. Other days stay text. The cover alone never
-// shows here; it sits on the Cartridges screen and in the player.
+// shows here; it sits on the Cartridges screen and in the player. Any size or shape fits: the picture is shown whole,
+// centred, inside a frame as wide as the screen and a third of its height; the title and artist stay on the item page.
 function front(i) {
   const a = stepArt(i); if (!a || a.from === "cover") return "";
   const b = i > 0 ? stepArt(i - 1) : null; if (b && b.p === a.p) return "";
   const begins = a.from === "step" ? "" : beginsName(a);
-  return `<figure class="front"><img data-media="${esc(a.p.src)}" alt="${esc(a.p.alt || a.p.title || "")}"><figcaption>${begins ? `<span class="begins">${esc(begins)} begins</span>` : ""}${plateLine(a.p) ? `<span>${esc(plateLine(a.p))}</span>` : ""}</figcaption></figure>`;
+  return `<figure class="front"><img data-media="${esc(a.p.src)}" alt="${esc(a.p.alt || a.p.title || "")}">${begins ? `<figcaption><span class="begins">${esc(begins)} begins</span></figcaption>` : ""}</figure>`;
 }
+// The picture takes the room the day leaves, up to a third of the screen: on a short screen or a long day it gives way,
+// down to a fifth, so the play button stays in view above the tabs.
+function fitFront() {
+  const img = app.querySelector(".front img"), act = app.querySelector(".play"); if (!img || !act) return;
+  if (!img.complete) { img.addEventListener("load", fitFront, { once: true }); return; }
+  img.style.maxHeight = "";
+  const t = document.getElementById("tabs"), floor = t && !t.classList.contains("hidden") ? t.getBoundingClientRect().top : innerHeight;
+  const over = act.getBoundingClientRect().bottom + window.scrollY + 14 - floor;
+  if (over > 0) img.style.maxHeight = Math.max(innerHeight * 0.2, img.getBoundingClientRect().height - over) + "px";
+}
+addEventListener("resize", () => fitFront());
 function beginsName(a) {   // the book or section a picture belongs to
   if (a.from === "group") return a.group.title;
   // the largest shelf item that holds the track: the whole book, not a reading picked from it
@@ -1761,7 +1773,7 @@ function route(keep) {
   while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
   app.innerHTML = html;
   if (WC) { wakeOn(); wTicker(!!app.querySelector(".wring")); if (arrived) wResume(); } else { wTicker(false); wakeOff(); restStop(); }
-  if (D) hydrate(app);
+  if (D) hydrate(app).then(fitFront);
   tabs(tab);
   if (!keep || h !== lastHash) {
     window.scrollTo(0, 0);
