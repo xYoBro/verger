@@ -83,7 +83,9 @@ const text = (w) => w.document.querySelector("#app").textContent.replace(/\s+/g,
   w = await open([mk("a", "daily")], { a: { done: {}, pos: {} } }, "a");
   ok(!/Remind me daily/.test(text(w)), "Today says nothing about reminders");
   w.location.hash = "#/shelf"; await wait(100);
-  ok(/Remind me daily/.test(text(w)), "Cartridges has a quiet Remind me daily link");
+  ok(/About this cartridge/.test(text(w)), "Cartridges links to details");
+  w.location.hash = "#/details"; await wait(100);
+  ok(/Remind me daily/.test(text(w)), "Details has a Remind me daily link");
   w.location.hash = "#/remind"; await wait(100);
   t = text(w);
   ok(/Remind me daily/.test(t) && /Add to my calendar/.test(t) && /To change or stop it/.test(t) && w.document.querySelector("#remindAt").value === "08:00", "the reminder page: a time, one button, how to change or stop it");

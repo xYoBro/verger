@@ -364,7 +364,7 @@ place stays, so loading the cartridge again picks up where it left off.
 
 ## Moving your place
 
-**Cartridges**, then **Move my place to another device**, then **Send my place** makes one small
+**Cartridges**, then **About this cartridge**, then **Move my place to another device**, then **Send my place** makes one small
 file, `<cartridge title> - my place.json`, and hands it to the system share sheet
 (AirDrop, Messages, Save to Files) or downloads it where sharing files isn't
 offered. It holds only progress, never the cartridge. (Its `disc` field is the cartridge's
@@ -406,7 +406,7 @@ the collection if the cartridge has one (e.g. Books), the library if it has one,
 on this device: the one in use first, then the others by when they were last
 used, then ones not begun, then finished ones. Each row says what comes next.
 Tap a row to switch to that cartridge. Below the list: recordings still missing from
-the cartridge in use, **Load a cartridge**, moving your place, **Remind me daily**, and **How {title} was made**
+the cartridge in use, **Load a cartridge** and **About this cartridge**. Open About for moving your place, **Remind me daily**, and **How {title} was made**
 when the cartridge carries that record.
 The reminder is opt-in and needs no server: the listener picks a time and Verger hands the phone
 one calendar file (`Verger reminder.ics`) with a single event, named only "Verger", repeating daily

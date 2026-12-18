@@ -24,13 +24,13 @@ const mk = (id, title, n, extra = {}) => ({ verger: 1, id, title, words: { step:
   w.location.hash = "#/shelf"; await wait(200);
   const rows = [...w.document.querySelectorAll("#app .row")].map((r) => r.textContent.replace(/\s+/g, " ").trim());
   console.log(rows.join("\n"));
-  ok(/^Course/.test(rows[0]) && /Playing/.test(rows[0]), "the disc in use first");
+  ok(/^Course/.test(rows[0]) && /Current/.test(rows[0]), "the disc in use first");
   ok(/^Bible year.*Next: Day 2 · Title 2, opens tomorrow/.test(rows[1]), "then started discs by last use, a daily one saying tomorrow");
   ok(/^Alpha.*Next: Day 2/.test(rows[2]), "Alpha next");
   ok(/^Zebra book.*Begins with Day 1/.test(rows[3]), "then not begun");
   ok(/^Finished one.*Finished/.test(rows[4]), "finished last");
   ok(/Recordings for Course.*0 of 2/.test(rows[5] || ""), "recordings row only while missing");
-  ok(!/Also opens a place file/.test($("#app").textContent) && /Move my place/.test($("#app").textContent), "move link, no extra note");
+  ok(!/Also opens a place file/.test($("#app").textContent) && /About this cartridge/.test($("#app").textContent), "move link, no extra note");
   w.document.querySelectorAll("#app .row")[2].click(); await wait(300);
   ok(JSON.parse(w.localStorage.getItem("verger.v1")).current === "a", "tapping a row switches to that cartridge");
   w.location.hash = "#/shelf"; await wait(200);

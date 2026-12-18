@@ -41,7 +41,7 @@ const ok = (c, name, got) => { n++; if (!c) fails++; console.log(`${c ? "PASS" :
   ok(!(await page.$("figure.plate")), "and a book's page has no picture");
 
   // ---------- with pictures ----------
-  await page.setInputFiles("#pickDisc", pics); await page.waitForSelector("h1.big"); await go("#/");
+  await page.setInputFiles("#pickDisc", pics); await page.click(".edition .btn"); await page.waitForSelector("h1.big"); await go("#/");
   await page.click('[data-act="play"]'); await playing();
   ok(await medal(), "the day's player shows a picture inside the ring");
   ok((await medalSrc()) === "pictures/book-one-square.jpg", "Day 1 reads Book One, so it is Book One's picture, cut square", await medalSrc());
@@ -49,16 +49,14 @@ const ok = (c, name, got) => { n++; if (!c) fails++; console.log(`${c ? "PASS" :
   ok((await art()).startsWith("data:image"), "the lock screen shows the picture", await art());
   ok(await page.$eval("#player .ring", (r) => getComputedStyle(r.querySelector("svg .bar")).display !== "none"), "the ring still shows how far along it is");
   await shot("after-day-player");
-  // While it plays, the play button fades so the picture shows; a tap brings it back without pausing.
+  // While it plays, the play button fades so the picture shows; a tap pauses immediately.
   ok(!(await page.$("#player .ring.calm")), "paused, the play button shows");
   await page.evaluate(() => { const a = document.querySelector("#audio"); a.loop = true; a.play(); });
   await page.waitForFunction(() => document.querySelector("#player .ring.calm"), null, { timeout: 6000 }).catch(() => {});
   ok(!!(await page.$("#player .ring.calm")) && await page.$eval("#player .ring .pp", (b) => getComputedStyle(b).opacity === "0"), "a few seconds into playing, the play button fades away");
   await shot("after-day-player-calm");
   await page.tap("#player .ring .pp"); await wait(200);
-  ok(!(await page.$("#player .ring.calm")) && await page.$eval("#audio", (a) => !a.paused), "a tap brings it back and doesn't pause");
-  await page.tap("#player .ring .pp"); await wait(200);
-  ok(await page.$eval("#audio", (a) => a.paused) && !(await page.$("#player .ring.calm")), "a second tap pauses, and paused it stays shown");
+  ok(await page.$eval("#audio", (a) => a.paused) && !(await page.$("#player .ring.calm")), "a single tap pauses, and paused it stays shown");
   await page.evaluate(() => { document.querySelector("#audio").loop = false; });
   await page.click('[data-act="close"]');
 

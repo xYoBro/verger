@@ -16,16 +16,20 @@
 <link rel="icon" href="icon-192.png?v=2">
 <style>
 :root{
-  --bg:#F6F2EB; --ink:#1F1C19; --ink2:#5C554D; --ink3:#968D83; --line:rgba(31,28,25,.10);
+  --bg:#F6F2EB; --ink:#1F1C19; --ink2:#5C554D; --ink3:#756C63; --line:rgba(31,28,25,.10);
   --accent:#7A2E2E; --accent-ink:#FBF7F2; --soft:rgba(122,46,46,.08); --card:#FFFDF9;
   --serif:"New York",ui-serif,"Iowan Old Style","Palatino",Georgia,serif;
   --sans:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;
   --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px);
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#121110; --ink:#ECE6DC; --ink2:#B2A99D; --ink3:#7B746B; --line:rgba(236,230,220,.12);
+</style>
+<style id="night" media="(prefers-color-scheme:dark)">
+:root{
+  --bg:#121110; --ink:#ECE6DC; --ink2:#B2A99D; --ink3:#988F84; --line:rgba(236,230,220,.12);
   --accent:#D8A48C; --accent-ink:#1A1412; --soft:rgba(216,164,140,.10); --card:#1A1817;
-}}
+}
+</style>
+<style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--sans);-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -50,7 +54,7 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .play .wait p{margin:0;font:400 20px/1.35 var(--serif);color:var(--ink2)}
 .carry{margin:6px 0 34px;padding-left:16px;border-left:2px solid var(--accent)}
 .carry p{margin:8px 0 0;font:italic 400 22px/1.35 var(--serif);color:var(--ink)}
-.pvnone{margin:0;color:var(--soft);font-size:15px}
+.pvnone{margin:0;color:var(--ink2);font-size:15px}
 .play button.pill{height:56px;padding:0 30px;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-weight:600}
 .play .len{color:var(--ink3);font-size:16px}
 .rows{margin-top:56px;border-top:1px solid var(--line)}
@@ -65,12 +69,12 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 #player .x{align-self:flex-start;width:44px;height:44px;display:grid;place-items:center;color:#9C948A}
 #player .x svg{width:22px;height:22px}
 #player .t{margin-top:6vh;text-align:center}
-#player .t .eyebrow{color:#7B746B}
+#player .t .eyebrow{color:#988F84}
 #player h2{font:400 30px/1.2 var(--serif);margin:12px 0 0}
 .ring{position:relative;width:min(72vw,280px);aspect-ratio:1;margin:auto 0}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:2}
-.ring .trk{stroke:rgba(236,230,220,.10)}
+.ring .trk{stroke:rgba(236,230,220,.23)}
 .ring .bar{stroke:#D8A48C;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
 .ring.seek{touch-action:none;cursor:pointer}
 .ring .knob{fill:#D8A48C;stroke:none;transition:cx .5s linear,cy .5s linear}
@@ -90,11 +94,19 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 #player .stop.on{background:rgba(216,164,140,.14);border-color:transparent;color:#D8A48C}
 /* Pages and blocks */
 .page-title{font:400 32px/1.15 var(--serif);margin:6px 0 0}
-.plate{margin:3vh 0 0}
-.plate img{display:block;max-width:100%;max-height:36vh;width:auto;height:auto;border-radius:3px}
-.front{margin:0 0 2.6vh;text-align:center}
-.front img{display:block;margin:0 auto;max-width:100%;max-height:33vh;width:auto;height:auto;border-radius:3px}
-.front figcaption{margin-top:10px}
+.plate,.front{margin:0 -28px 2vh;position:relative;text-align:center}
+.plate img,.front img{display:block;width:100%;height:clamp(152px,31vh,350px);object-fit:cover;filter:saturate(.56) sepia(.12);opacity:.82;
+  -webkit-mask-image:linear-gradient(transparent,#000 27%,#000 48%,transparent 100%);
+  mask-image:linear-gradient(transparent,#000 27%,#000 48%,transparent 100%)}
+.plate figcaption,.front figcaption{margin:-2vh 28px 0;position:relative;pointer-events:none}
+.hero:has(.front),.hero:has(>.plate){padding-top:0}
+.hero>.front:first-child,.hero>.plate:first-child,#app>.edition:first-child>.plate{margin-top:calc(-20px - var(--top))}
+.hero>.front:first-child img,.hero>.plate:first-child img,#app>.edition:first-child>.plate img{
+  -webkit-mask-image:linear-gradient(#000 0%,#000 58%,transparent 100%);
+  mask-image:linear-gradient(#000 0%,#000 58%,transparent 100%)}
+.hero>.front+.switch{position:relative;color:var(--ink2);margin:-8px 0 4px}
+.front img.portrait{height:min(42vh,112vw,440px)}
+.front.repeat img{height:clamp(136px,24vh,240px);opacity:.57}
 .front .begins{display:block;font:600 11px/1.4 var(--sans,inherit);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
 .row.withc{justify-content:flex-start;gap:14px}
 .row.withc .l{flex:1}
@@ -212,10 +224,10 @@ body:has(#install:not(.hidden)) .wsticky{bottom:calc(var(--bot) + 131px)}
 #player .trail{width:min(72vw,280px);margin:22px auto 0}
 #player .trail .tb::before{background:rgba(236,230,220,.14)}
 #player .trail .tb .fill{background:#D8A48C}
-#player .trail .tb i{background:#0E0D0C;border-color:#7B746B}
+#player .trail .tb i{background:#0E0D0C;border-color:#988F84}
 #player .trail .tb i.d{background:#D8A48C;border-color:#D8A48C}
 #player .trail .tb i.now{border-color:#D8A48C;background:#0E0D0C;box-shadow:0 0 0 5px rgba(216,164,140,.14)}
-#player .trail .tc{color:#7B746B}
+#player .trail .tc{color:#988F84}
 /* Days: one stage per screen as a winding trail, the whole course above it */
 .dhead{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-top:2vh}
 .dhead .disc-title{margin:0}
@@ -306,6 +318,62 @@ body:has(#install:not(.hidden)) #toast{bottom:calc(var(--bot) + 170px)}
 #install button{margin-left:auto;width:32px;height:32px;color:var(--ink3);flex:none}
 #busy{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 80%,transparent);color:var(--ink2);font-size:16px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Editions and illustrations */
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+h1.big,.page-title,#player h2,.shr h3,.edition h1{text-wrap:balance;overflow-wrap:anywhere}
+.shr h3{min-width:0;line-height:1.18}
+.shr>span{flex:none}
+.row .l,.trail .tc span:first-child{min-width:0;overflow-wrap:anywhere}
+.row.withc{padding-block:13px}
+.row .cov{width:58px;height:58px;border-radius:4px}
+.monogram{display:grid;place-items:center;background:var(--soft);color:var(--accent);font:400 23px var(--serif);border:1px solid var(--line);box-shadow:inset 4px 0 var(--line)}
+.row .cov.monogram{display:grid}.cov.monogram::before{content:attr(data-mark)}
+.row.current .l{color:var(--accent)}
+.edition{text-align:center;padding:3vh 0 16px}
+.edition h1{font:400 clamp(32px,8vw,42px)/1.12 var(--serif);margin:20px auto 10px}
+.edition .monogram{width:106px;height:136px;margin:0 auto;font-size:36px;border-radius:4px}
+#app>.edition:first-child:has(.plate){padding-top:0}
+.edition .plate img{height:min(48vh,480px)}
+.edition .plate+h1{margin-top:-4vh;position:relative;pointer-events:none}
+.plate img:focus-visible,.front img:focus-visible{outline-offset:-5px}
+@media(min-width:561px){.plate,.front{mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent)}}
+#player{isolation:isolate}
+#player .ambience{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#player .ambience img{width:100%;height:100%;object-fit:cover;transform:scale(1.14);filter:blur(26px) saturate(.55);opacity:.24;mask-image:linear-gradient(transparent,#000 48%,#000 66%,transparent)}
+.ring.art .medal{mask-image:radial-gradient(circle closest-side,#000 64%,#0009 87%,transparent);filter:saturate(.78)}
+.edition .plate figcaption{display:none}
+.edition .by{font:italic 18px/1.45 var(--serif);margin:10px 0;color:var(--ink2)}
+.edition .stat{font-size:15px;color:var(--ink2);margin:14px 0 20px}
+.plate{text-align:center}.plate img{margin-inline:auto}
+.plate img,.front img,.pg-fig img,.blocks img{cursor:zoom-in}
+.art-view{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:none;background:#121110;color:#f6f2eb}
+.art-view[open]{display:flex;flex-direction:column}
+.art-view header{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 8px}
+.art-view button{color:inherit;min-width:44px;min-height:44px}
+.art-view .canvas{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain}
+.art-view img{width:100%;height:100%;display:block;object-fit:contain}
+.art-view p{text-align:center;font:16px/1.5 var(--serif);margin:14px 22px calc(16px + env(safe-area-inset-bottom))}
+body:has(.art-view[open]){overflow:hidden}
+.stage .sh{position:relative;isolation:isolate}
+.stage-art{position:absolute;inset:-16px -28px auto auto;width:90%;height:130%;object-fit:cover;opacity:.21;filter:saturate(.5);mask-image:radial-gradient(ellipse 75% 64% at 75% 48%,black,transparent);z-index:-1}
+.stage.is-current .sh .eyebrow{color:var(--accent)}
+.blocks p{line-height:1.62;margin-bottom:18px}
+.blocks h3{margin-top:1.7em;margin-bottom:.6em}
+.blocks blockquote{margin:1.25em 0;padding-left:18px;border-left:2px solid var(--accent);font:italic 21px/1.55 var(--serif)}
+.blocks blockquote cite{display:block;font:14px/1.5 var(--sans);color:var(--ink2);margin-top:8px}
+.blocks figure figcaption,.plate figcaption{font-size:14px;line-height:1.45;color:var(--ink2)}
+#app.compact .hero:not(:has(.front)){padding-top:1.5vh}
+#app.compact .trail{margin-bottom:14px}
+#app.compact .play{margin-top:18px}
+#app.compact .front{margin-bottom:12px}
+#app.compact h1.big{font-size:clamp(28px,7.8vw,36px)}
+#app.compact .front img{max-height:18vh}
+#app.small-art .front img{max-height:68px}
+#app.small-art .front figcaption{margin-top:5px}
+#app.tiny-art .front{height:44px;margin-bottom:0}
+#app.tiny-art .front img{max-height:84px;opacity:.3;position:absolute;inset:-22px 0 auto}
+#app.tiny-art .front figcaption{display:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -527,11 +595,13 @@ async function importDisc(file, quiet, prefix) {
     for (const key of Object.keys(S.durs)) if (key.startsWith(m.id + "/")) delete S.durs[key];
     for (const [k, c] of picCache) if (k.startsWith(m.id + "/")) { URL.revokeObjectURL(c.url); picCache.delete(k); }   // a new copy may carry new pictures
     if (PV == null && navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    const first = !discs.some(x => x.id === m.id) && !S.prog[m.id];
     S.current = m.id; touch(m.id); save();
     const moved = S.pending && S.pending[m.id] ? applyPlace(S.pending[m.id]) : null;
     await loadState();
     busy();
     if (!quiet) { toast(moved ? placeLine() : `${m.title} loaded`); location.hash = "#/"; route(); }
+    if (first && !moved && (m.cover || m.dedication)) openingId = m.id;
     if (moved) m.moved = true;
     return m;
   } catch (err) {
@@ -609,8 +679,9 @@ async function openFiles(files) {
   await loadState();
   if (moved || (last && last.moved)) toast(placeLine());
   else if (waiting) toast(`Place kept. Now load ${waiting.title}.`);
-  else if (last) toast(`${last.title} loaded`);
-  location.hash = "#/"; route();
+  else if (last && openingId !== D?.id) toast(`${last.title} loaded`);
+  location.hash = !moved && D && openingId === D.id ? "#/title" : "#/";
+  openingId = null; route();
 }
 // Loose media: a file whose name holds a step's id fills that step's audio.
 async function addMedia(files) {
@@ -662,6 +733,7 @@ const doneToday = () => D.steps.filter((s) => prog().done[s.id] === today());
 // Daily pace: the next step opens the day after the last one was done, later steps a day apart.
 // waitDays is 0 when step i is open, or how many days until it opens.
 const waitDays = (i) => {
+  if (PV && PV.step === i) return 0;
   if (D.pace !== "daily" || prog().done[D.steps[i].id]) return 0;
   const nx = nextIdx(); if (nx < 0) return 0;
   const ahead = D.steps.slice(nx, i).filter((x) => !prog().done[x.id]).length;
@@ -715,7 +787,19 @@ async function hydrate(root) { // fill images and files from the cartridge
     const b = await tx("media", "readonly", (s) => s.get((el.dataset.disc || (D && D.id)) + "/" + el.dataset.media));
     if (!b) continue;
     const u = URL.createObjectURL(b); mediaURLs.push(u);
-    if (el.tagName === "IMG") el.src = u; else el.dataset.url = u;
+    if (!el.isConnected) { URL.revokeObjectURL(mediaURLs.pop()); continue; }
+    if (el.tagName !== "IMG") { el.dataset.url = u; continue; }
+    el.src = u;
+    if (el.matches(".cov,.stage-art")) continue;
+    if (el.closest(".front,.plate")) el.onload = () => {
+      el.classList.toggle("portrait", el.naturalHeight > el.naturalWidth);
+      if (el.naturalWidth < el.clientWidth * .75) el.style.filter = "saturate(.5) sepia(.12) blur(1.5px)";
+    };
+    const art = D.pictures?.find(p => p.src === el.dataset.media);
+    el.tabIndex = 0; el.setAttribute("role","button");
+    el.setAttribute("aria-label", "Enlarge " + (el.alt || "picture"));
+    el.onclick = () => showArt(el, art);
+    el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } };
   }
 }
 
@@ -737,14 +821,32 @@ async function picFile(src, data) {
   return data ? c.data : c.url;
 }
 const plateLine = (p) => [p.title, [p.artist, p.year].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+function showArt(img, art) {
+  const panel = document.createElement("dialog");
+  panel.className = "art-view";
+  panel.setAttribute("aria-label", img.alt || "Picture");
+  panel.innerHTML = '<header><button autofocus>Close</button><div><button aria-label="Zoom out">−</button><button aria-label="Reset zoom">100%</button><button aria-label="Zoom in">+</button></div></header><div class="canvas"><img alt=""></div><p></p>';
+  const photo = panel.querySelector("img"), [close, out, reset, plus] = panel.querySelectorAll("button");
+  photo.src = img.src; photo.alt = img.alt;
+  panel.querySelector("p").textContent = art ? [plateLine(art), art.description].filter(Boolean).join(" · ") : img.closest("figure")?.querySelector("figcaption")?.textContent || img.alt;
+  let zoom = 1;
+  function scale(factor) {
+    zoom = Math.min(5, Math.max(1,factor));
+    photo.style.width = photo.style.height = reset.textContent = Math.round(zoom*100) + "%";
+    out.disabled = zoom === 1; plus.disabled = zoom === 5;
+  }
+  out.onclick = () => scale(zoom / 1.5); plus.onclick = () => scale(zoom * 1.5);
+  reset.onclick = () => scale(1); close.onclick = () => panel.close();
+  panel.onclose = () => { panel.remove(); img.focus({preventScroll:true}); };
+  document.body.append(panel); scale(1); panel.showModal();
+}
 function plate(id) {   // the picture at the top of a shelf item's page
   const p = pictureOf(id); if (!p) return "";
   const f = Array.isArray(p.focus) ? p.focus : [50, 35];
-  return `<figure class="plate"><img data-media="${esc(p.src)}" alt="${esc(p.alt || p.title || "")}" style="object-position:${+f[0] || 50}% ${+f[1] || 35}%">${plateLine(p) ? `<figcaption>${esc(plateLine(p))}</figcaption>` : ""}</figure>`;
+  return `<figure class="plate"><img data-media="${esc(p.src)}" alt="${esc(p.alt || p.title || "")}" style="object-position:${Number.isFinite(f[0]) ? f[0] : 50}% ${Number.isFinite(f[1]) ? f[1] : 35}%">${plateLine(p) ? `<figcaption>${esc(plateLine(p))}</figcaption>` : ""}</figure>`;
 }
 
-// A picture is shown whole wherever it is shown large (on Today the day it begins, and on an item's page), so a photo
-// keeps its people and a tall or square picture keeps its shape. Only a cover beside a cartridge's name is cut, to its square.
+// Headers use the selected focus. Opening a header always shows the whole picture.
 const picIn = (m, id) => (id && m && m.pictures ? m.pictures.find((p) => p.id === id) || null : null);
 function stepArt(i) {   // a step's picture and where it comes from: its own, its first track's, its group's, the cover
   const s = D.steps[i]; if (!s || !D.pictures || !D.pictures.length) return null;
@@ -754,25 +856,34 @@ function stepArt(i) {   // a step's picture and where it comes from: its own, it
   if (g && pictureOf(g.picture)) return { p: pictureOf(g.picture), from: "group", group: g };
   return pictureOf(D.cover) ? { p: pictureOf(D.cover), from: "cover" } : null;
 }
-// Today shows a picture only when it is new: the day a book or section brings its picture, like the large first
-// letter that marks a new book in an old Bible, or a day's own picture. Other days stay text. The cover alone never
-// shows here; it sits on the Cartridges screen and in the player. Any size or shape fits: the picture is shown whole,
-// centred, inside a frame as wide as the screen and a third of its height; the title and artist stay on the item page.
+// Let the first day of a book announce it. Keep a lighter impression on later days.
 function front(i) {
-  const a = stepArt(i); if (!a || a.from === "cover") return "";
-  const b = i > 0 ? stepArt(i - 1) : null; if (b && b.p === a.p) return "";
-  const begins = a.from === "step" ? "" : beginsName(a);
-  return `<figure class="front"><img data-media="${esc(a.p.src)}" alt="${esc(a.p.alt || a.p.title || "")}">${begins ? `<figcaption><span class="begins">${esc(begins)} begins</span></figcaption>` : ""}</figure>`;
+  const a = stepArt(i); if (!a) return "";
+  const previous = i > 0 ? stepArt(i - 1) : null;
+  const repeat = a.from === "cover" || previous?.p === a.p;
+  const begins = repeat || a.from === "step" ? "" : beginsName(a);
+  const [x,y] = Array.isArray(a.p.focus) ? a.p.focus : [50,35];
+  return `<figure class="front${repeat ? " repeat" : ""}"><img data-media="${esc(a.p.src)}" alt="${esc(a.p.alt || a.p.title || "")}" style="object-position:${Number.isFinite(x)?x:50}% ${Number.isFinite(y)?y:35}%">${begins ? `<figcaption><span class="begins">${esc(begins)} begins</span></figcaption>` : ""}</figure>`;
 }
 // The picture takes the room the day leaves, up to a third of the screen: on a short screen or a long day it gives way,
 // down to a fifth, so the play button stays in view above the tabs.
 function fitFront() {
-  const img = app.querySelector(".front img"), act = app.querySelector(".play"); if (!img || !act) return;
-  if (!img.complete) { img.addEventListener("load", fitFront, { once: true }); return; }
-  img.style.maxHeight = "";
-  const t = document.getElementById("tabs"), floor = t && !t.classList.contains("hidden") ? t.getBoundingClientRect().top : innerHeight;
-  const over = act.getBoundingClientRect().bottom + window.scrollY + 14 - floor;
-  if (over > 0) img.style.maxHeight = Math.max(innerHeight * 0.2, img.getBoundingClientRect().height - over) + "px";
+  const act = app.querySelector(".play"), button = act?.querySelector("button.go,.pill");
+  if (!button || !button.getBoundingClientRect().height || act.parentElement.querySelector(".step-blocks")) return;
+  const img = app.querySelector(".front img");
+  if (img && !img.complete) { img.addEventListener("load", fitFront, { once:true }); return; }
+  app.classList.remove("compact","small-art","tiny-art");
+  const aim = act.parentElement.querySelector(":scope > .aim");
+  if (aim?.dataset.moved) { act.before(aim); delete aim.dataset.moved; }
+  const tabs = document.getElementById("tabs");
+  const limit = (tabs && !tabs.classList.contains("hidden") ? tabs.getBoundingClientRect().top : innerHeight) - 14;
+  const over = () => act.getBoundingClientRect().bottom + scrollY - limit;
+  if (img) img.style.maxHeight = "";
+  if (over() > 0 && img) img.style.maxHeight = Math.max(innerHeight * .21, img.getBoundingClientRect().height - over()) + "px";
+  if (over() > 0) { app.classList.add("compact"); if (img) img.style.maxHeight = ""; }
+  if (over() > 0 && aim) { act.after(aim); aim.dataset.moved = "1"; }
+  if (over() > 0) app.classList.add("small-art");
+  if (over() > 0) app.classList.add("tiny-art");
 }
 addEventListener("resize", () => fitFront());
 function beginsName(a) {   // the book or section a picture belongs to
@@ -791,6 +902,7 @@ function blocks(list) {
       case "h": return `<h3>${inline(b.text)}</h3>`;
       case "p": return `<p>${inline(b.text)}</p>`;
       case "lead": return `<p class="lead">${inline(b.text)}</p>`;
+      case "quote": return `<blockquote>${inline(b.text)}${b.source ? `<cite>${inline(b.source)}</cite>` : ""}</blockquote>`;
       case "note": return `<p class="note">${inline(b.text)}</p>`;
       case "source": return `<p class="src">${inline(b.text)}</p>`;
       case "prayer": {
@@ -839,6 +951,7 @@ function nameOf(h) {
   if (v === "p") { const pn = s && (s.panels || []).find((x) => x.id === a2); return pn ? pn.title : ""; }
   if (v === "lib") { if (!a1) return D.words.library; const pg = D.library.find((x) => x.id === a1); return pg ? pg.title : ""; }
   if (v === "c" && D.collection) { if (!a1) return D.collection.word; const it = itemOf(a1); return it ? it.title : ""; }
+  if (v === "details") return "About this cartridge";
   if (v === "shelf") return "Cartridges";
   return "";
 }
@@ -871,7 +984,7 @@ function stepCard(i, opts = {}) {
   const rows = wait ? [] : (s.panels || []).filter((pn) => !hide.includes(pn.id)).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
   if (!wait) for (const l of s.links || []) rows.push(`<a class="row" href="${target(l.to)}"><span class="l">${esc(l.text)}</span><span class="r">${ICON.chev}</span></a>`);
   return `
-    ${front(i)}${trail(i)}
+    ${front(i)}${opts.afterArt || ""}${trail(i)}
     <div class="dayno">${opts.eyebrow ? `<span style="color:var(--accent)">${esc(opts.eyebrow)}</span> · ` : ""}${esc(s.label || `${D.words.step} ${i + 1}`)}${p.done[s.id] && !opts.hideDone ? ` · <span style="color:var(--accent)">done</span>` : ""}</div>
     <h1 class="big">${esc(s.title)}</h1>
     ${s.aim ? `<p class="aim">${inline(s.aim)}</p>` : ""}
@@ -932,15 +1045,16 @@ function vToday() {
   const sw = discs.length > 1 ? `<a class="switch" href="#/shelf">${esc(D.title)}${ICON.chev}</a>` : "";
   if (n < 0) {
     const e = D.end || {};
-    return `<div class="hero">${sw || `<div class="eyebrow">${esc(D.title)}</div>`}<h1 class="big" style="margin-top:14px">${esc(e.title || "All done.")}</h1>
-      <p class="aim">${inline(e.text || `Every ${D.words.step.toLowerCase()} is still here.`)}</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a>${alsoToday()}</div>`;
+    return `<div class="hero">${D.cover ? plate(D.cover) : ""}${sw || `<div class="eyebrow">${esc(D.title)}</div>`}<h1 class="big" style="margin-top:14px">${esc(e.title || "All done.")}</h1>
+      <p class="aim">${inline(e.text || `Every ${D.words.step.toLowerCase()} is still here.`)}</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a><a class="textlink" href="#/details">Revisit this journey</a>${alsoToday()}</div>`;
   }
   const last = dt[dt.length - 1];
   // Back after a day or more away: one warm line. No count of days, no "behind"; the lock is a speed limit, never a schedule.
   const back = !last && D.pace === "daily" && awayDays() > 0 ? `<div class="done-line"><span>Welcome back. ${esc(D.steps[n].label || `${D.words.step} ${n + 1}`)} is ready.</span></div>` : "";
   const top = back || (last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>${D.pace === "daily" && carryOf(last) ? `<div class="carry"><div class="eyebrow">Sit with this until tomorrow</div><p>${inline(carryOf(last))}</p></div>` : ""}` : "");
   const eyebrow = last ? (D.pace === "daily" ? "Tomorrow" : "Next") : null;
-  return `<div class="hero">${sw}${top}${stepCard(n, { eyebrow })}${alsoToday()}</div>`;
+  const illustrated = !!stepArt(n);
+  return `<div class="hero">${illustrated ? "" : sw + top}${stepCard(n, { eyebrow, afterArt: illustrated ? sw + top : "" })}${alsoToday()}</div>`;
 }
 function vStep(i) { return `${backLink("#/steps", D.words.steps)}<div style="padding-top:4vh">${stepCard(i)}</div>`; }
 function vPanel(i, pid) {
@@ -952,6 +1066,7 @@ function vPanel(i, pid) {
     const mv = pn.guided.moves, k = Math.min(guidedStep, mv.length - 1), last = k === mv.length - 1;
     return `${head}<h2 class="page-title">${esc(pn.heading || s.title)}</h2>
       <div class="steps4">${mv.map((_, j) => `<i class="${j <= k ? "on" : ""}"></i>`).join("")}</div>
+      ${mv.length > 4 ? `<p class="eyebrow">${k + 1} of ${mv.length}</p>` : ""}
       <div class="stepname">${esc(mv[k][0])}</div><p class="stepline">${inline(mv[k][1] || "")}</p>
       <div class="blocks guided${last && pn.guided.dimLast ? " dim" : ""}">${blocks(pn.blocks)}</div>
       <div class="sticky">${!last ? `<button class="btn" style="margin-top:0" data-act="gnext">${esc(mv[k + 1][0])}</button>` : `<button class="btn quiet" style="margin-top:0" data-act="gend" data-i="${i}">${esc(pn.guided.end || "Done")}</button>`}</div>`;
@@ -1198,7 +1313,8 @@ function vSteps() {
   const panels = P.map((pn, k) => {
     const c = pn.steps.filter((s) => p.done[s.id]).length;
     const next = P[k + 1];
-    return `<section class="stage" aria-label="${esc(pn.title)}">${P.length > 1 ? `<div class="sh">${pn.num ? `<span class="eyebrow">${esc(D.words.group)} ${pn.num} of ${D.groups.length}</span>` : ""}<div class="shr"><h3>${esc(pn.title)}</h3><span>${c === pn.steps.length ? "Done" : `${c} of ${pn.steps.length}`}</span></div></div>` : ""}
+    const art = pictureOf(D.groups[pn.num - 1]?.picture);
+    return `<section class="stage${k === nowK ? " is-current" : ""}" aria-label="${esc(pn.title)}">${P.length > 1 ? `<div class="sh">${art ? `<img class="stage-art" data-media="${esc(art.square || art.src)}" alt="${esc(art.alt || art.title || "")}">` : ""}${pn.num ? `<span class="eyebrow">${esc(D.words.group)} ${pn.num} of ${D.groups.length}</span>` : ""}<div class="shr"><h3>${esc(pn.title)}</h3><span>${c === pn.steps.length ? "Done" : `${c} of ${pn.steps.length}`}</span></div></div>` : ""}
       ${trail2(pn.steps, `${D.id}/${k}/${pn.title}`, nx, p)}
       ${next ? `<button class="nextstage" data-act="stage" data-to="${k + 1}">${esc(next.title)}${ICON.chev}</button>` : ""}</section>`;
   }).join("");
@@ -1314,15 +1430,29 @@ function vItem(id) {
   return `${backLink("#/c", C.word)}${pl}<h2 class="page-title" style="margin-top:${pl ? "22px" : "3vh"}">${esc(it.title)}</h2>
     ${it.date ? `<div class="eyebrow" style="margin-top:8px">${esc(dayName(it.date))}</div>` : ""}${it.note ? `<p class="aim">${inline(it.note)}</p>` : ""}${btn}<div style="margin-top:30px;border-top:1px solid var(--line)">${rows}</div>`;
 }
+let openingId = null;
+const initials = m => esc((m.title || m.id).trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join("").toUpperCase());
+function bookplate(details = false) {
+  const art = plate(D.cover) || `<span class="monogram" aria-hidden="true">${initials(D)}</span>`;
+  const credit = D.meta?.narrator;
+  const count = D.steps.length ? `${D.steps.length} ${esc(D.steps.length === 1 ? D.words.step : D.words.steps)}` : `${D.tracks.length} recordings`;
+  return `<div class="edition">${art}<h1>${esc(D.title)}</h1>
+    ${credit ? `<p class="by">Read by ${esc(credit)}</p>` : ""}
+    ${D.dedication ? `<p class="by">${esc(D.dedication)}</p>` : ""}
+    <div class="stat">${count}${D.groups.length > 1 ? " · " + D.groups.length + " " + esc(D.words.groups || "sections") : ""}</div>
+    ${details ? "" : `<a class="btn" href="#/">${shelfOnly() ? "Open" : "Begin"}</a>`}</div>`;
+}
 function vDetails() {
   const wanted = new Set(D.steps.flatMap(srcsOf).concat(D.tracks.map(t => t.src)));
   const count = [...wanted].filter(name => have.has(name)).length;
   const past = S.journeys?.[D.id] || [];
-  return `${backLink("#/shelf", "Cartridges")}<h2 class="page-title">${esc(D.title)}</h2>
+  return `${backLink("#/shelf", "Cartridges")}${bookplate(true)}
     <div class="blocks"><p>Version ${esc(String(D.version || "unspecified"))} · ${count} of ${wanted.size} recordings present</p>
     <p>${edition.bytes == null ? "Size unavailable for this edition" : (edition.bytes / 1048576).toFixed(1) + " MB of packed media"}${edition.loaded ? " · Loaded " + new Date(edition.loaded).toLocaleDateString() : ""}</p>
     <h3>Journeys</h3><p>Starting again saves this place on this device. Send a copy before changing phones.</p></div>
-    <a class="textlink" href="#/move">Send my place</a>
+    <a class="textlink" href="#/move">Move my place to another device</a>
+    ${shelfOnly() ? "" : '<a class="textlink" href="#/remind">Remind me daily</a>'}
+    ${hasRecord() ? `<a class="textlink" href="#/made">How ${esc(D.title)} was made</a>` : ""}
     <button class="btn quiet" data-act="restart">Start a new journey</button>
     ${past.map((p, i) => `<button class="row" data-act="restoreJourney" data-i="${i}"><span class="l">Resume ${esc(new Date(p.at).toLocaleString())}<small>${Object.keys(p.progress.done).length} done</small></span>${ICON.chev}</button>`).join("")}`;
 }
@@ -1338,7 +1468,7 @@ function switchJourney(index) {
     S.prog[D.id] = old;
     return toast("Could not save a new journey. Your place is unchanged.");
   }
-  location.hash = "#/";
+  location.hash = index == null ? "#/title" : "#/";
 }
 function vMove() {
   const n = D.steps.filter((s) => prog().done[s.id]).length;
@@ -1479,10 +1609,14 @@ function vShelf() {
   };
   const list = discs.map((m) => ({ m, ...info(m), cur: D && m.id === D.id }))
     .sort((x, y) => (y.cur - x.cur) || (x.rank - y.rank) || (x.rank === 1 ? ((S.used || {})[y.m.id] || 0) - ((S.used || {})[x.m.id] || 0) : x.m.title.localeCompare(y.m.title)));
-  const anyCover = discs.some((m) => picIn(m, m.cover)), cov = (m) => { if (!anyCover) return ""; const p = picIn(m, m.cover); return p ? `<img class="cov" data-media="${esc(p.square || p.src)}" data-disc="${esc(m.id)}" alt="">` : '<i class="cov none"></i>'; };
+  const cov = m => {
+    const p = picIn(m, m.cover);
+    return p ? `<img class="cov" data-media="${esc(p.square || p.src)}" data-disc="${esc(m.id)}" alt="">` :
+      `<span class="cov monogram" data-mark="${initials(m)}" aria-hidden="true"></span>`;
+  };
   const row = ({ m, line, cur }) => editing
-    ? `<div class="row${anyCover ? " withc" : ""}">${cov(m)}<span class="l">${esc(m.title)}<small>${esc(line)}</small></span><button class="rm" data-act="remove" data-id="${esc(m.id)}">Remove</button></div>`
-    : `<a class="row${anyCover ? " withc" : ""}" href="#/" data-act="use" data-id="${esc(m.id)}">${cov(m)}<span class="l">${esc(m.title)}<small>${esc(line)}</small></span><span class="r${cur ? " now" : ""}">${cur ? "Playing" : ICON.chev}</span></a>`;
+    ? `<div class="row withc">${cov(m)}<span class="l">${esc(m.title)}<small>${esc(line)}</small></span><button class="rm" data-act="remove" data-id="${esc(m.id)}">Remove</button></div>`
+    : `<a class="row withc${cur ? " current" : ""}" href="#/" data-act="use" data-id="${esc(m.id)}">${cov(m)}<span class="l">${esc(m.title)}<small>${esc(line)}</small></span><span class="r${cur ? " now" : ""}">${cur ? (playing?.disc === m.id && !audio.paused ? "Playing" : "Current") : ICON.chev}</span></a>`;
   // Shelves, once the cartridges name two or more (verger.json "shelf"): the ones begun stay on top as above, the
   // others sit under their shelf's name, and finished ones fold into one row. With one shelf or none, one plain list.
   const shelfOf = (m) => m.shelf || "Other", names = [...new Set(discs.filter((m) => m.shelf).map((m) => m.shelf))];
@@ -1507,9 +1641,7 @@ function vShelf() {
   return `<div class="titlerow"><h2 class="page-title" style="margin:0">Cartridges</h2>${discs.length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
     <div style="margin-top:18px">${rows}${rec}</div>
     <button class="btn quiet" data-act="disc" style="margin-top:34px">Load a cartridge</button>
-    ${D ? '<a class="textlink" href="#/move">Move my place to another device</a><a class="textlink" style="margin-top:0" href="#/remind">Remind me daily</a>' : ""}
-    ${hasRecord() ? `<a class="textlink" style="margin-top:0" href="#/made">How ${esc(D.title)} was made</a>` : ""}
-    ${D && !PV ? '<a class="textlink" style="margin-top:0" href="#/details">Cartridge details and journeys</a>' : ""}
+    ${D ? '<a class="textlink" href="#/details">About this cartridge</a>' : ""}
     ${pendingNote()}`;
 }
 
@@ -1570,42 +1702,63 @@ function session() {
   }
   try { navigator.mediaSession.setActionHandler("seekto", canSeek(q) ? (e) => { if (e && isFinite(e.seekTime)) audio.currentTime = e.seekTime; } : null); } catch (e) {}
 }
+function bindNumbers(title) {
+  if (!title) return;
+  for (const node of [...title.childNodes]) if (node.nodeType === 3) {
+    const pieces = node.textContent.split(/(\p{L}+ \d+(?::\d+)?)/gu);
+    if (pieces.length > 1) node.replaceWith(...pieces.map((part,i) => {
+      if (!(i%2)) return part;
+      const span = document.createElement("span"); span.style.whiteSpace = "nowrap"; span.textContent = part; return span;
+    }));
+  }
+}
 function head() { // the words over the ring, for the track now playing
   const q = playing; if (!q || P.classList.contains("hidden")) return;
   const t = q.list[q.k], n = $(".nowt", P), h = $("h2", P);
   if (q.mode === "book") { if (h) h.textContent = t.title; if (n) n.textContent = `${q.k + 1} of ${q.list.length}`; }
   else if (n && q.list.length > 1) n.textContent = `${t.title} · ${q.k + 1} of ${q.list.length}`;
+  bindNumbers(h);
   medal();
 }
 async function medal() {   // the picture inside the ring follows the track playing (a day of three books shows each in turn)
-  const img = $(".ring .medal", P), p = pictureFor(playing); if (!img || !p) return;
+  const img = $(".ring .medal", P), p = pictureFor(playing); if (!img) return;
+  const glow = $(".ambience img",P);
+  if (!p) glow.removeAttribute("src");
+  if (!p) { delete img.dataset.src; img.classList.remove("on"); return; }
   if (img.dataset.src === (p.square || p.src)) return;
-  img.dataset.src = p.square || p.src; img.classList.remove("on");
-  const u = await picFile(p.square || p.src); if (!u || img.dataset.src !== (p.square || p.src)) return;
+  const old = img.classList.contains("on") ? img.cloneNode() : null;
+  img.dataset.src = p.square || p.src;
+  if (old) { old.removeAttribute("data-src"); img.after(old); }
+  img.classList.remove("on");
+  const u = await picFile(p.square || p.src); if (!u || img.dataset.src !== (p.square || p.src)) { old?.remove(); return; }
+  glow.src = u;
   const f = Array.isArray(p.focus) && !p.square ? p.focus : [50, 50];
-  img.style.objectPosition = `${+f[0] || 50}% ${+f[1] || 50}%`; img.src = u;
-  if (img.complete) img.classList.add("on"); else img.onload = () => img.classList.add("on");
+  img.style.objectPosition = `${Number.isFinite(f[0]) ? f[0] : 50}% ${Number.isFinite(f[1]) ? f[1] : 50}%`; img.src = u;
+  const reveal = () => {
+    if (img.dataset.src === (p.square || p.src)) img.classList.add("on");
+    if (old) { old.classList.remove("on"); setTimeout(() => old.remove(), 850); }
+  };
+  if (img.complete) reveal(); else img.onload = reveal;
 }
 function draw() {
   const q = playing, s = q.mode === "step" ? D.steps[q.i] : null, it = q.mode === "book" ? itemOf(q.item) : null;
   const top = s ? `<div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2>${q.list.length > 1 ? '<p class="nowt"></p>' : ""}${trail(q.i, true)}`
     : `<div class="eyebrow">${esc(it.title)}</div><h2></h2><p class="nowt"></p>`;
   const free = canSeek(q), right = it && free ? `<button data-act="skip" aria-label="Next">${ICON.next}</button>` : '<span style="width:44px"></span>';
-  P.innerHTML = `<button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
+  P.innerHTML = `<div class="ambience" aria-hidden="true"><img alt=""></div><button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
     <div class="t">${top}</div>
     <div class="ring${free ? " seek" : ""}${pictureFor(q) ? " art" : ""}"${free ? ' role="slider" tabindex="0" aria-label="Place in the recording"' : ""}>${pictureFor(q) ? '<img class="medal" alt="">' : ""}<svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/>${free ? '<circle class="knob" cx="97" cy="50" r="3"/>' : ""}</svg>
       <button class="pp" data-act="toggle" aria-label="Pause">${ICON.pause}</button></div>
     <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(s ? lenLabel(s) : "")}</span>${right}</div>${it && q.list.length > 1 ? `<button class="stop${q.stopAfter ? " on" : ""}" data-act="stopafter" aria-pressed="${q.stopAfter ? "true" : "false"}">Stop after this ${esc(D.collection.unit)}</button>` : ""}`;
   P.classList.remove("hidden"); $("#tabs").classList.add("hidden"); $("#toast").classList.remove("show"); noted = false;
+  bindNumbers(P.querySelector("h2"));
   if (free) ringSeek($(".ring", P));
   else $(".ring", P).addEventListener("pointerdown", (e) => { if (!e.target.closest(".pp") && playing) throughNote(playing); });
   calmRing();
   head();
 }
-// With a picture, the play button shows, then fades a few seconds into playing so the picture can be seen.
-// It comes back when paused, when the pointer moves over the ring, or on a tap (a tap that only brings it back
-// doesn't also pause), and while the keyboard is on it.
-let calmT = 0, calmTap = false;
+// Leave the centre actionable while the control fades.
+let calmT = 0;
 function stir() {
   const r = $(".ring.art", P); clearTimeout(calmT); if (!r) return;
   r.classList.remove("calm");
@@ -1614,8 +1767,7 @@ function stir() {
 function calmRing() {
   const r = $(".ring.art", P); if (!r) return;
   r.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") stir(); });
-  r.addEventListener("pointerdown", (e) => { calmTap = r.classList.contains("calm") && e.pointerType !== "mouse" && !!e.target.closest(".pp"); stir(); }, true);
-  $(".pp", r).addEventListener("click", (e) => { if (calmTap) { calmTap = false; e.stopPropagation(); e.preventDefault(); } });
+  r.addEventListener("pointerdown", stir, true);
   r.addEventListener("focusin", stir);
   stir();
 }
@@ -1848,6 +2000,7 @@ function route(keep) {
   const i = Number(a1);
   WC = null; // set again by vWork when this view is a workout
   if (!D) html = view === "shelf" && discs.length ? vShelf() : vWelcome();
+  else if (view === "title") { html = bookplate(); tab = "today"; }
   else if (shelfOnly() && (!view || view === "step" || view === "p" || view === "steps" || (view === "c" && !a1))) { html = vColl(); tab = "coll"; }
   else if (!view) { html = vToday(); tab = "today"; }
   else if (view === "step" && D.steps[i]) { html = vStep(i); tab = rootTab("steps"); }
@@ -1865,7 +2018,9 @@ function route(keep) {
   else if (shelfOnly()) { html = vColl(); tab = "coll"; }
   else { html = vToday(); tab = "today"; }
   while (mediaURLs.length) URL.revokeObjectURL(mediaURLs.pop());
+  app.classList.remove("compact","small-art","tiny-art");
   app.innerHTML = html;
+  for (const title of app.querySelectorAll("h1.big, .page-title")) bindNumbers(title);
   if (WC) { wakeOn(); wTicker(!!app.querySelector(".wring")); if (arrived) wResume(); } else { wTicker(false); wakeOff(); restStop(); }
   if (D) hydrate(app).then(fitFront);
   tabs(tab);
@@ -1910,6 +2065,7 @@ async function pvLoad() {
 if (PV === false) app.textContent = "";
 else if (PV) {
   document.documentElement.classList.add("preview");
+  if (PV.theme) $("#night").media = PV.theme === "dark" ? "all" : "not all";
   window.addEventListener("hashchange", () => { try { PV.hash(location.hash); } catch (e) {} });
   window.vergerRefresh = () => pvLoad().then(() => route(true));
   pvLoad().then(() => { walk(location.hash || "#/"); route(); PV.ready(); }).catch((e) => { try { PV.failed((e && e.message) || String(e)); } catch (e2) {} });

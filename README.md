@@ -29,7 +29,7 @@ showing where you are and what this step needs.
 - **Each phone keeps its own place**, so several people can work through the
   same cartridge at their own pace.
 - **Easy to come back to.** Missing days is fine: the next step simply waits, and Today says
-  "Welcome back" with no count of days. **Remind me daily** (under Cartridges) puts one repeating
+  "Welcome back" with no count of days. **Remind me daily** (under Cartridges → About this cartridge) puts one repeating
   event in the phone's own calendar, so a nudge comes with no server. A shelf nothing has been
   played from opens on one **Start here**.
 - **A shelf beside the path.** A cartridge can also lay its recordings out as an
@@ -58,7 +58,7 @@ while any are missing), and pick the audio files. A file is matched to its step 
 Loading a newer version of the same cartridge (same `id`) keeps your place and any
 recordings you added.
 
-To carry on another device: **Cartridges**, then **Move my place to another device**, then
+To carry on another device: **Cartridges**, then **About this cartridge**, then **Move my place to another device**, then
 **Send my place** (AirDrop works well). On the new device tap **Load a cartridge** and
 pick the cartridge and the place file together. Recordings you added stay on each
 device, so add them again there. No server is involved.

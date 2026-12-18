@@ -62,7 +62,7 @@ const go = async (w, h) => { w.location.hash = h; await wait(400); return text(w
   w = await open(R.text);
   const today = await go(w, "#/");
   ok(!/was made|record/i.test(today), "Today is unchanged");
-  const sh = await go(w, "#/shelf");
+  const sh = await go(w, "#/details");
   ok(/Remind me daily\s*How A Course was made/.test(sh), "with a record: the line names the cartridge and sits under Remind me daily");
   ok(w.document.querySelector('a.textlink[href="#/made"]'), "it's a text link like the two above it");
   const t = await go(w, "#/made");
@@ -72,7 +72,7 @@ const go = async (w, h) => { w.location.hash = h; await wait(400); return text(w
   ok(/Finish cleaned each recording the same way every time\. Nothing else was changed\./.test(t), "it says what Finish did");
   ok(/What it can't show/i.test(t) && /can't prove whose voice it is/.test(t) && t.includes(key), "it says what it can't prove, and gives the key's number: " + key);
   ok(/xyobro\.github\.io\/sacristy\/check on a computer/.test(t), "it points to the check page for matching each recording");
-  ok(/Cartridges/.test(w.document.querySelector("#app a.back").textContent), "its back line goes to Cartridges");
+  ok(/About this cartridge/.test(w.document.querySelector("#app a.back").textContent), "its back line names the details page");
 
   // A changed line: the take's length doubled after it was signed.
   const bad = R.lines.map((l, i) => (i === 3 ? l.replace('"seconds":300', '"seconds":600') : l)).join("\n");

@@ -60,8 +60,8 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   const tabNames = await page.$$eval("nav.tabs a", (a) => a.map((x) => x.innerText.trim()));
   ok(tabNames.join(",") === "Today,Days,Notes,Cartridges", "tab bar: Today, Days, Notes, Cartridges, each with an icon (" + tabNames + ")");
   ok((await page.$$("nav.tabs a svg")).length === 4, "every tab has an icon");
-  t = await go('nav.tabs a:has-text("Cartridges")', /Move my place/);
-  ok(/Playing/i.test(t) && /A Short Pause/.test(t) && /Load a cartridge/.test(t), "Discs: the disc playing, moving, loading, all on one page");
+  t = await go('nav.tabs a:has-text("Cartridges")', /About this cartridge/);
+  ok(/Current/i.test(t) && /A Short Pause/.test(t) && /Load a cartridge/.test(t), "Discs: the disc playing, moving, loading, all on one page");
   ok(!(await page.isVisible('[data-act="remove"]')), "Discs: Remove stays hidden until Edit");
   await shot("15-discs"); await wide("Discs");
   await page.click('nav.tabs a:has-text("Today")'); await page.waitForSelector("h1.big");
@@ -126,7 +126,8 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
   // ---------- move to another device ----------
   const SAMPLE = __dirname + "/../samples/a-short-pause.zip", PLACE = "/tmp/verger-place-test.json";
-  t = await go('nav.tabs a:has-text("Cartridges")', /Move my place/);
+  t = await go('nav.tabs a:has-text("Cartridges")', /About this cartridge/);
+  await go('a[href="#/details"]', /Move my place/);
   t = await go('a.textlink:has-text("Move my place to another device")', /Send my place/);
   ok(/1 done/.test(t) && /Load a cartridge/.test(t), "move page: says what goes, one button, two steps for the other device");
   await shot("12-move"); await wide("move");
