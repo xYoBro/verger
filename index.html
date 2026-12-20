@@ -16,12 +16,17 @@
 <link rel="icon" href="icon-192.png?v=2">
 <style>
 :root{
-  --scene-text:#61554a;--bg:#F6F2EB; --ink:#1F1C19; --ink2:#5C554D; --ink3:#756C63; --line:rgba(31,28,25,.10);
+  --scene-text:#61554a;--bg:#F6F2EB; --ink:#1F1C19; --ink2:#5C554D; --ink3:#675F57; --line:rgba(31,28,25,.10);
   --accent:#7A2E2E; --accent-ink:#FBF7F2; --soft:rgba(122,46,46,.08); --card:#FFFDF9;
   --serif:"New York",ui-serif,"Iowan Old Style","Palatino",Georgia,serif;
   --sans:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;
   --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px);
 }
+button:focus-visible,a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+#player button,.row,.switch,.textlink{min-height:44px}
+#player button{min-width:44px}
+#app .aim,#app .btn{overflow-wrap:anywhere}
+#app a[data-next-item]{height:auto;padding:14px;white-space:normal}
 </style>
 <style id="night" media="(prefers-color-scheme:dark)">
 :root{
@@ -265,6 +270,17 @@ body:has(#install:not(.hidden)) .wsticky{bottom:calc(var(--bot) + 131px)}
 .foot{margin-top:26px;border-top:1px solid var(--line)}
 .glist .row .l{font:400 20px/1.3 var(--serif)}
 .glist .row .l small{font:400 14px/1.4 var(--sans);margin-top:2px}
+
+/* Recording-only shelves. Keep the reading and library type independent. */
+@supports (font: -apple-system-body) {
+  .contcard.memo,.row.memo {font:-apple-system-body}
+}
+.contcard.memo .l{overflow-wrap:anywhere}
+.contcard.memo .l b{font:400 1.294em/1.38 var(--serif)}
+.contcard.memo .l span{font:400 .94em/1.42 var(--sans);margin-top:5px;color:var(--ink2)}
+.row.memo{padding-block:.55em}
+.row.memo .l{font:400 1.06em/1.4 var(--sans)}
+.row.memo .l small{font:400 .86em/1.42 var(--sans);margin-top:3px}
 /* Shelf */
 .wordmark{font:400 52px/1 var(--serif);letter-spacing:-.01em;margin:0}
 .tagline{color:var(--ink3);font-size:17px;margin:12px 0 0}
@@ -310,6 +326,19 @@ body:has(#install:not(.hidden)) #toast{bottom:calc(var(--bot) + 170px)}
 #install{position:fixed;left:16px;right:16px;bottom:calc(var(--bot) + 72px);z-index:11;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px;font-size:15px;color:var(--ink2);box-shadow:0 10px 30px -18px rgba(0,0,0,.4);max-width:528px;margin:0 auto}
 #install svg{width:18px;height:18px;flex:none;color:var(--accent)}
 #install button{margin-left:auto;width:32px;height:32px;color:var(--ink3);flex:none}
+.row button.l{text-align:left;min-height:48px;overflow-wrap:anywhere}
+.openOptions button{min-height:44px}
+.openOptions .btn{margin-top:8px}
+.diskNote,#filePrompt{font-size:15px;line-height:1.45;color:var(--ink2);overflow-wrap:anywhere}
+#filePrompt{background:var(--bg);padding:calc(var(--top) + 12px) 20px 10px;text-align:center}
+#filePrompt button{display:block;margin:auto;min-height:44px;color:var(--accent);font-weight:600}
+#filePrompt[hidden],#openDirect[hidden]{display:none}
+#importProblem{position:relative;background:var(--bg);max-width:34rem;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 24px 16px;overflow-wrap:anywhere;border-bottom:1px solid var(--accent)}
+#importProblem p{white-space:pre-line;margin:8px 0}
+#importProblem code{display:block;user-select:all;-webkit-user-select:all;font-size:14px}
+#importProblem summary{padding:10px 0;cursor:pointer}
+#importProblem button{min-height:44px;padding:8px 12px;color:var(--accent);font-weight:600}
+#importProblem button:focus-visible{outline:2px solid currentColor}
 #busy{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 80%,transparent);color:var(--ink2);font-size:16px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Editions and illustrations */
@@ -454,12 +483,22 @@ body:has(#app>.back) #scene{--cap:#000f}
 </head>
 <body>
 <div id="scene" aria-hidden="true"></div>
+<section id="importProblem" class="hidden" aria-labelledby="importHeading" tabindex="-1">
+  <strong id="importHeading">Cartridge help</strong>
+  <p role="alert"></p>
+  <details><summary>Share error details without filenames</summary><code></code></details>
+  <button id="openDirect" hidden>Read this ZIP now</button><button id="retryImport">Choose file again</button><button id="dismissImport">Dismiss</button>
+</section>
+<div id="filePrompt" hidden><strong id="fileName"></strong> · File closed. Your place is saved.
+  <button data-act="resumeFile">Select the same ZIP to resume</button></div>
+<input hidden type="file" id="pickFile" accept=".zip,application/zip">
 <main id="app"></main>
 <nav class="tabs hidden" id="tabs"><div></div></nav>
 <div id="player" class="hidden"></div>
 <div id="toast" role="status"></div>
 <div id="busy" role="status" class="hidden"></div>
 <div id="install" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg><span>Keep your place: Share, then Add to Home Screen.</span><button aria-label="Close" data-act="noinstall">✕</button></div>
+<input type="file" hidden id="pickOffline" accept=".zip,application/zip" multiple>
 <input type="file" id="pickDisc" accept=".zip,.json,application/zip,application/json" multiple class="hidden">
 <input type="file" id="pickMedia" accept="audio/*,.mp3,.m4a" multiple class="hidden">
 <audio id="audio" preload="metadata"></audio>
@@ -492,9 +531,15 @@ const KEY = "verger.v1";
 /* Preview (index.html?preview): the studio's page on this same site shows a cartridge inside its own phone. Nothing is
    kept: places live in memory, and the cartridge and its files come from that page (window.parent.vergerPreview) as
    they're asked for. Opened any other way, a preview shows nothing, so it can never touch a listener's cartridges. */
+const fileOnly = new URLSearchParams(location.search).has("file");
 const PV = (() => { if (!/[?&]preview(&|=|$)/.test(location.search)) return null; try { return (window.parent !== window && window.parent.vergerPreview) || false; } catch (e) { return false; } })();
-const S = Object.assign({ current: null, prog: {}, durs: {}, used: {}, noInstall: false }, PV == null ? JSON.parse(localStorage.getItem(KEY) || "{}") : {});
-const save = () => { if (PV == null) localStorage.setItem(KEY, JSON.stringify(S)); };
+let storageFailure;
+function readProgress() {
+  try { return JSON.parse(localStorage.getItem(KEY) || "{}"); }
+  catch (error) { storageFailure = error; return {}; }
+}
+const S = Object.assign({ current: null, prog: {}, durs: {}, used: {}, noInstall: false }, PV == null ? readProgress() : {});
+const save = () => { if (PV == null && !storageFailure) localStorage.setItem(KEY, JSON.stringify(S)); };
 const touch = (id) => { S.used = S.used || {}; S.used[id] = Date.now(); };
 let dbp;
 const db = () => dbp || (dbp = new Promise((res, rej) => {
@@ -512,7 +557,16 @@ const memStore = (name) => ({
   delete: (r) => { for (const k of [...mem[name].keys()]) if (inR(r, k)) mem[name].delete(k); return { result: undefined }; },
 });
 let pvId = null; const D0 = () => pvId;   // the previewed cartridge's id
-const tx = PV ? async (store, mode, fn) => { const r = fn(memStore(store)); return r && r.result; } : async (store, mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(store, mode); const r = fn(t.objectStore(store)); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+const tx = PV ? async (store, mode, fn) => { const r = fn(memStore(store)); return r && r.result; } : async (store, mode, fn) => { const d = await db(); return new Promise((res, rej) => {
+  // A request error can fire before transaction.error has been populated.
+  const t = d.transaction(store, mode);
+  let cause, r;
+  t.oncomplete = () => res(r && r.result);
+  t.onerror = e => { cause ||= e.target.error; };
+  t.onabort = () => rej(cause || t.error || Error("Storage transaction cancelled"));
+  try { r = fn(t.objectStore(store)); }
+  catch (error) { cause = error; t.abort(); }
+}); };
 
 let D = null;          // the current cartridge's manifest
 let discs = [];        // [{id, title, steps}] on this device
@@ -522,9 +576,16 @@ const prog = () => (S.prog[D.id] = S.prog[D.id] || { done: {}, pos: {} });
 
 async function loadState() {
   const all = (await tx("discs", "readonly", (s) => s.getAll())) || [];
+  if(!disk && S.current?.startsWith("@zip-")){
+    history.replaceState(null,"","#/shelf");
+    S.current=null;
+  }
+  if(disk)all.push(disk);
+  filePrompt();
   discs = all.map((x) => Object.assign(x.manifest, { tracks: x.manifest.tracks || [] })); // stored before tracks existed
   const nextDisc = discs.find((m) => m.id === S.current) || discs[0] || null;
   if (D && D.id !== nextDisc?.id) {
+    if(playing?.disc===D.id)clearAudio();
     clearTimeout(toastT);
     $("#toast").classList.remove("show");
     $("#toast").textContent = "";
@@ -532,7 +593,8 @@ async function loadState() {
   D = nextDisc;
   edition = D && all.find(x => x.manifest.id === D.id);
   if (D && S.current !== D.id) { S.current = D.id; save(); }
-  if (D) {
+  if (D && fromDisk(D.id)) have = new Set(disk.packed);
+  else if (D) {
     const keys = (await tx("media", "readonly", (s) => s.getAllKeys(IDBKeyRange.bound(D.id + "/", D.id + "/￿")))) || [];
     have = new Set(keys.map((k) => k.slice(D.id.length + 1)));
   } else have = new Set();
@@ -548,6 +610,7 @@ async function readZip(file) {
   if (eocd < 0) throw new Error("That file isn't a cartridge.");
   const n = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
   if (cdOff === 0xffffffff || n === 0xffff) throw new Error("That cartridge is too large. Keep it under 4 GB.");
+  if(cdSize>33554432||cdOff+cdSize>size)throw Error("Invalid or oversized ZIP directory.");
   const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
   const dec = new TextDecoder(), out = Object.create(null);
   for (let i = 0, p = 0; i < n; i++) {
@@ -625,15 +688,36 @@ function checkManifest(m) {
 // Temporary keys cannot overlap a cartridge id. A single transaction promotes
 // the staged blobs and manifest, so an abort leaves the prior edition intact.
 const stagedRange = prefix => IDBKeyRange.bound(prefix, prefix + "\uffff");
+function editionAudio(m) {
+  return [...(m.tracks || []).map(t => ({key:"track/"+t.id,src:t.src,title:t.title || t.id})),
+    ...(m.steps || []).filter(s => s.audio).map(s => ({key:"step/"+s.id,src:s.audio,title:s.title || s.id}))];
+}
 async function installEdition(record, prefix, count) {
   const database = await db(), id = record.manifest.id;
   return new Promise((resolve, reject) => {
     const t = database.transaction(["discs", "media"], "readwrite");
     const media = t.objectStore("media"), discs = t.objectStore("discs");
     t.oncomplete = resolve;
-    t.onabort = () => reject(t.error || Error("Incomplete update. Previous edition kept."));
+    let missing, cause;
+    t.onerror = e => { cause ||= e.target.error; };
+    t.onabort = () => reject(missing || cause || t.error || Error("Incomplete update."));
     const old = discs.get(id);
     old.onsuccess = () => {
+      // Recheck inside the promotion transaction, including a loose repair or a renamed file.
+      // Only audio still referenced by the incoming edition can prevent an update.
+      const was = new Map(old.result ? editionAudio(old.result.manifest).map(t => [t.key,t.src]) : []);
+      const incoming = new Set(record.packed);
+      for (const track of editionAudio(record.manifest)) {
+        if (incoming.has(track.src)) continue;
+        for (const src of new Set([track.src,was.get(track.key)].filter(Boolean))) {
+          const exists = media.count(id + "/" + src);
+          exists.onsuccess = () => {
+            if (!exists.result || missing) return;
+            missing = Error(track.title + " is missing " + track.src + ". Load the complete ZIP.");
+            t.abort();
+          };
+        }
+      }
       // Keep loose recordings added independently. Remove retired archive entries.
       for (const name of old.result?.packed || []) media.delete(id + "/" + name);
       const scan = media.openCursor(stagedRange(prefix));
@@ -641,6 +725,7 @@ async function installEdition(record, prefix, count) {
         const row = scan.result;
         if (!row) {
           if (count !== 0) return t.abort();
+          if (prefix.startsWith("@temp/")) media.delete("@lease/" + prefix);
           discs.put(record, id);
           return;
         }
@@ -652,35 +737,388 @@ async function installEdition(record, prefix, count) {
     };
   });
 }
-async function loadDisc(file, quiet) {
-  if (!PV && navigator.locks) return navigator.locks.request("verger-import", async () => {
-    await tx("media", "readwrite", s => s.delete(stagedRange("@import/")));
-    return importDisc(file, quiet, "@import/");
+// Only the selected File and the ZIP directory live in this tab. A separate
+// progress key can never be the id of a Verger manifest accepted by checkManifest.
+// A bookmark is independent of permission. Never store the selected File here.
+const selectedHandles = new WeakMap();
+let reconnectId = null;
+const unavailable = new Set();
+const bookmarks = () => S.files || (S.filePlace ? [S.filePlace] : []);
+function handleStore(id, value) {
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open("verger-file-links",1);
+    open.onupgradeneeded=()=>open.result.createObjectStore("links");
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const database=open.result;
+      try{
+        const tx=database.transaction("links",value===undefined?"readonly":"readwrite");
+        const store=tx.objectStore("links");
+        const op=value===undefined?store.get(id):value===null?store.delete(id):store.put(value,id);
+        tx.oncomplete=()=>resolve(op.result);
+        tx.onabort=()=>reject(tx.error);
+      }catch(e){reject(e);}
+      finally{database.close();}
+    };
   });
-  return importDisc(file, quiet, "@temp/" + Math.random() + "/");
+}
+async function selectZIP(direct=false,resume=false){
+  const fallback=()=>direct?$("#pickFile").click():$("#pickDisc").click();
+  if(!window.showOpenFilePicker || PV)return fallback();
+  try{
+    const handles=await window.showOpenFilePicker({multiple:!direct,types:[{description:direct?"Verger ZIP":"Verger cartridges and places",accept:direct?{"application/zip":[".zip"]}:{"application/zip":[".zip"],"application/json":[".json"]}}]});
+    const files=await Promise.all(handles.map(async h=>{
+      const file=await h.getFile();
+      selectedHandles.set(file,h);
+      return file;
+    }));
+    if(!files.length)return;
+    if(direct)await mountFile(files[0],resume);
+    else await openFiles(files);
+  }catch(e){
+    if(e.name==="AbortError")return;
+    if(e.name==="SecurityError"||e.name==="NotSupportedError"||e.name==="TypeError")return fallback();
+    importProblem({name:"Selected ZIP"},e,"Opening file");
+  }
+}
+async function rememberedFile(id){
+  const entry=bookmarks().find(f=>f.id===id);
+  if(!entry?.linked)return null;
+  try{
+    const handle=await handleStore(id);
+    if(!handle||await handle.queryPermission({mode:"read"})!=="granted")return null;
+    const file=await handle.getFile();
+    selectedHandles.set(file,handle);
+    return file;
+  }catch{return null;}
+}
+async function reconnect(id){
+  reconnectId=id;
+  const file=await rememberedFile(id);
+  if(file&&!unavailable.has(id))return mountFile(file,true);
+  unavailable.add(id);pickFile(true);
+}
+async function restoreLibrary(){
+  const id=S.current;
+  if(id?.startsWith("@zip-")&&bookmarks().some(f=>f.id===id&&f.linked)){
+    busy("Checking saved ZIP…");
+    const file=await rememberedFile(id);
+    busy();
+    if(!file)unavailable.add(id);
+    if(file){
+      reconnectId=id;
+      await mountFile(file,true);
+      if(fromDisk(id))return;
+      unavailable.add(id);
+    }
+  }
+  await loadState();walk(location.hash||"#/");route();
+}
+function closedRows(){
+  if(PV)return "";
+  const closed=bookmarks().filter(f=>!fromDisk(f.id));
+  if(!closed.length)return "";
+  return '<h2 class="sect">Saved ZIPs</h2>'+closed.map(f=>{
+    const n=Object.keys(S.prog[f.id]?.done||{}).length;
+    const status=f.linked&&!unavailable.has(f.id)?"Open saved ZIP":"Reconnect ZIP";
+    const line=[f.version,f.name,n?n+" done":"",closed.some(g=>g.id!==f.id&&g.name===f.name&&g.title===f.title)?f.id.slice(-6):""].filter(Boolean).join(" · ");
+    return `<div class="row"><button class="l" data-act="reconnect" data-id="${esc(f.id)}">${esc(f.title)}<small>${esc(line)} · ${status}</small></button>
+      ${editing?`<button class="rm" data-act="unlink" data-id="${esc(f.id)}" aria-label="Forget link to ${esc(f.title)}">Forget link</button>`:""}</div>`;
+  }).join("");
+}
+// Only a matching cartridge ID, pacing, ordered references and unchanged
+// recording payloads allow a progress copy. Artwork, labels and prose may vary.
+async function continuityKey(m,entries){
+  const audio=editionAudio(m).map(t=>[t.key,entries[t.src].size,entries[t.src].crc]).sort((a,b)=>a[0].localeCompare(b[0]));
+  const steps=m.steps.map(s=>[s.id,s.tracks||[],!!s.audio]);
+  const items=(m.collection?.sections||[]).flatMap(s=>(s.items||[]).map(it=>[it.id,it.tracks]));
+  if(!audio.length||m.steps.some(s=>!s.tracks?.length&&!s.audio))return null;
+  const bytes=new TextEncoder().encode(JSON.stringify([m.id,m.pace,steps,items,audio]));
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
+}
+
+let quotaFile = null;
+let disk = null, resumeFile = false, openingFile = false;
+const fromDisk = id => !!disk && disk.manifest.id === id;
+const diskButton = () => PV ? "" : `
+  ${fileOnly?'<button class="btn quiet" data-act="disk">Read ZIP from disk</button>':editing?`
+    <div class="openOptions">
+      <button class="btn quiet" data-act="offline">Install offline</button>
+      <button class="btn quiet" data-act="disk">Read directly from ZIP</button>
+    </div>`:""}
+  ${disk ? '<button class="textlink" data-act="unmount">Close file</button>' : ""}`;
+function filePrompt(){
+  const el = $("#filePrompt");
+  el.hidden = !!PV || !!disk || !S.filePlace || (!!D && location.hash!=="#/shelf");
+  if (!el.hidden) $("#fileName").textContent = S.filePlace.title;
+}
+function pickFile(resume) {
+  quotaFile=null;
+  problem.classList.add("hidden");
+  resumeFile = resume;
+  if(!resume)reconnectId=null;
+  selectZIP(true,resume);
+}
+function releaseFile(){
+  if(!disk)return;
+  const id=disk.manifest.id;
+  disk = null;
+  for(const [key,pic] of picCache)if(key.startsWith(id+"/")){
+    URL.revokeObjectURL(pic.url);picCache.delete(key);
+  }
+  if(playing?.disc === id || curId?.startsWith(id+"/")) clearAudio();
+}
+function clearAudio(){
+  playing=null;
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
+  if(curURL)URL.revokeObjectURL(curURL);
+  if(nextURL)URL.revokeObjectURL(nextURL.url);
+  curURL=nextURL=curId=curCtx=null;
+  if("mediaSession" in navigator)navigator.mediaSession.metadata=null;
+}
+async function closeFile(){
+  if(!disk)return;
+  if(fromDisk(S.current))S.current = disk.previous;
+  releaseFile();save();await loadState();location.hash="#/shelf";route();
+}
+async function fileIndex(file){
+  const entries=await readZip(file), e=entries["verger.json"];
+  if(!e || e.size>33554432)throw Error("Choose a Verger ZIP with a readable manifest.");
+  const text=await (await entryBlob(file,"verger.json",e)).text();
+  const manifest=checkManifest(JSON.parse(text));
+  const names=Object.keys(entries).filter(n=>n!=="verger.json"&&!n.startsWith("__MACOSX/")).sort();
+  const table=names.map(n=>{
+    const a=entries[n];
+    if(![0,8].includes(a.method)||a.lho+30+a.csize>file.size||(!a.method&&a.size!==a.csize))throw Error("Unsupported or incomplete ZIP entry.");
+    return [n,a.size,a.crc];
+  });
+  const audioNames=new Set(editionAudio(manifest).map(t=>t.src));
+  const refs=[...audioNames,...manifest.pictures.flatMap(p=>[p.src,p.square])];
+  for(const x of [...manifest.steps,...manifest.library,...manifest.steps.flatMap(s=>s.panels||[])])
+    for(const b of x.blocks||[])if(["file","image"].includes(b.t)&&b.src?.startsWith("pages/"))refs.push(b.src);
+  if(refs.some(n=>n&&!entries[n]?.size))throw Error("This ZIP is missing referenced media. Choose a complete copy.");
+  // Exact manifest plus every indexed path, size and CRC. Validate the actual
+  // bytes of each requested entry too, since a directory can outlive damage.
+  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([text,table])));
+  const id="@zip-"+Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,"0")).join("");
+  const originalID=manifest.id;
+  const continuity=await continuityKey(manifest,entries);
+  manifest.id=id;
+  return {file,manifest,originalID,continuity,entries,audioNames,packed:names,bytes:table.reduce((sum,a)=>sum+a[1],0),pending:new Map()};
+}
+async function mountFile(file,resume){
+  if(openingFile)return;
+  quotaFile=null;
+  resumeFile=resume;
+  openingFile=true;
+  busy("Checking ZIP directory…");
+  problem.classList.add("hidden");delete problem.dataset.refresh;
+  try{
+    const rec=await fileIndex(file),id=rec.manifest.id;
+    if(resume&&id!==(reconnectId||S.filePlace?.id))throw Error("That is a different edition. Select the same ZIP to resume, or choose Load a cartridge to review it separately.");
+    rec.previous=fromDisk(S.current)?disk.previous:S.current;
+    const old={current:S.current,filePlace:S.filePlace,files:S.files};
+    const prior=bookmarks(),handle=selectedHandles.get(file);
+    const source=!S.prog[id] && rec.continuity && prior.find(f=>f.continuity===rec.continuity && S.prog[f.id]);
+    if(source){
+      const p=S.prog[source.id];
+      S.prog[id]=JSON.parse(JSON.stringify({done:p.done||{},pos:p.pos||{},c:p.c}));
+    }
+    const linked=handle ? await handleStore(id,handle).then(()=>true,()=>false) : false;
+    const entry={id,originalID:rec.originalID,title:rec.manifest.title,name:file.name,version:rec.manifest.version,linked,continuity:rec.continuity};
+    S.files=[entry,...prior.filter(f=>f.id!==id)];
+    S.current=id;S.filePlace=entry;
+    try{save();}catch(e){
+      Object.assign(S,old);
+      if(source)delete S.prog[id];
+      if(linked&&!prior.some(f=>f.id===id))await handleStore(id,null).catch(()=>{});
+      throw e;
+    }
+    reconnectId=null;unavailable.delete(id);
+    clearAudio();releaseFile();disk=rec;
+    await loadState();
+    editing=false;
+    location.hash=(!S.prog[id] && (D.cover||D.dedication))?"#/title":"#/";
+    route();
+    toast(source?"Updated ZIP · Listening place carried over":linked?"Reading from ZIP · File link saved":"Reading from ZIP · Select it again to resume");
+  }catch(e){if(resume&&reconnectId)unavailable.add(reconnectId);importProblem(file,e,e.name==="QuotaExceededError"?"Saving listening state":"Opening file");}
+  finally{busy();openingFile=false;}
+}
+$("#pickFile").onchange=e=>{
+  const file=e.target.files[0];e.target.value="";
+  if(file)mountFile(file,resumeFile);
+};
+// Stored entries remain disk-backed. Check CRC in bounded chunks before handing
+// a slice to the player. Deflated entries are inflated one requested file at a time.
+async function readFromFile(rec,name){
+  const e=rec.entries[name];
+  if(!e)return null;
+  const h=new DataView(await rec.file.slice(e.lho,e.lho+30).arrayBuffer());
+  if(h.getUint32(0,true)!==0x04034b50||h.getUint16(8,true)!==e.method||h.getUint16(6,true)&1)throw Error("Invalid entry header.");
+  const start=e.lho+30+h.getUint16(26,true)+h.getUint16(28,true);
+  if(start+e.csize>rec.file.size)throw Error("Incomplete ZIP entry.");
+  let blob;
+  if(e.method===8)blob=await entryBlob(rec.file,name,e);
+  else{
+    blob=rec.file.slice(start,start+e.size,typeOf(name));
+    let crc=0xffffffff;
+    for(let off=0;off<blob.size;off+=1048576){
+      if(rec!==disk)return null;
+      const chunk=new Uint8Array(await blob.slice(off,off+1048576).arrayBuffer());
+      for(const b of chunk)crc=zipTable[(crc^b)&255]^(crc>>>8);
+    }
+    if(blob.size!==e.size||((crc^0xffffffff)>>>0)!==e.crc)throw Error("Damaged ZIP entry.");
+  }
+  if(rec.audioNames.has(name))await checkAudio(blob,name);
+  return disk===rec?blob:null;
+}
+async function mediaFor(id,name){
+  if(!fromDisk(id))return id?.startsWith("@zip-")?null:tx("media","readonly",s=>s.get(id+"/"+name));
+  const rec=disk;
+  if(!rec.pending.has(name)){
+    rec.pending.set(name,readFromFile(rec,name).catch(error=>{
+      if(disk===rec){
+        void closeFile();
+        importProblem(rec.file,error,"Reading file");
+      }
+      return null;
+    }).finally(()=>rec.pending.delete(name)));
+  }
+  return rec.pending.get(name);
+}
+
+// Keep failures visible across route changes and successful files in a batch.
+const problem = $("#importProblem");
+$("#dismissImport").onclick = () => {
+  quotaFile=null;
+  problem.classList.add("hidden");
+  $("#app [data-act=disc],#app [data-act=disk]")?.focus();
+};
+// Reuse the selected File. Never send a quota retry back to the installer.
+$("#openDirect").onclick = () => {
+  if(quotaFile) return mountFile(quotaFile,false);
+  pickFile(false);
+};
+$("#retryImport").onclick = () => {
+  if (problem.dataset.refresh) location.reload();
+  else if (quotaFile || fileOnly || problem.dataset.direct) pickFile(problem.dataset.direct==="resume");
+  else if(problem.dataset.offline)$("#pickOffline").click();
+  else $("#pickDisc").click();
+};
+function importProblem(file, error, phase, kept = false, committed = false, stats = null) {
+  const name = error?.name || "Error";
+  const direct = phase === "Opening file" || phase === "Reading file";
+  if(direct)problem.dataset.direct=(phase==="Reading file"||resumeFile)?"resume":"new";
+  else delete problem.dataset.direct;
+  $("#openDirect").hidden=!(name==="QuotaExceededError"&&!committed&&file&&!direct&&phase!=="Saving listening state");
+  quotaFile=$("#openDirect").hidden ? null : file;
+  const archive = direct || phase === "Reading ZIP" || phase === "Decoding entry" || phase === "Checking audio";
+  const message = phase === "Reading listening state" && name === "SyntaxError" ? "Saved listening data could not be read. Keep the existing site data for recovery."
+    : !$("#openDirect").hidden ? "The offline copy reached the browser storage limit. Read this ZIP directly without copying it. Select it again after reopening Verger."
+    : archive ? "Check that the complete cartridge is downloaded and readable."
+    : name === "QuotaExceededError" ? "This browser reported a website storage limit. Available disk space can be different. Check site storage in a regular browser window."
+    : ["NotAllowedError","InvalidStateError","SecurityError"].includes(name) ? "Website storage is unavailable. Check site permissions in a regular browser window."
+    : "The browser could not finish this operation. Check site storage and try again.";
+  const action = committed ? "Reload before listening." : kept ? "Previous copy kept." : "";
+  const reason = (error?.message || "").slice(0,400);
+  const text = [file ? file.name + (committed ? " was installed." : " could not be loaded.") : "Cannot open the library.",
+    action, message, phase + " · " + name + (reason ? " — " + reason : "")].filter(Boolean).join("\n");
+  // Keep raw browser messages local. They can include file names and other private text.
+  const diagnostic = ["Verger 53",phase,/^[a-zA-Z]+Error$/.test(name) ? name : "Error",
+    Number.isInteger(error?.code) ? "code " + error.code : "",
+    stats && "entry " + stats.index + "/" + stats.total,
+    stats && "expanded " + stats.expanded + " B",
+    stats && "staged " + stats.staged + " B",
+    committed ? "installed" : kept ? "previous present" : ""].filter(Boolean).join(" · ");
+  const code = problem.querySelector("code");
+  code.textContent = problem.classList.contains("hidden") ? diagnostic : code.textContent + " | " + diagnostic;
+  const body = problem.querySelector("p");
+  body.textContent = problem.classList.contains("hidden") ? text : body.textContent + "\n\n" + text;
+  if (committed || !file || phase === "Refreshing library") problem.dataset.refresh = "yes";
+  $("#retryImport").textContent = problem.dataset.refresh ? "Reload Verger" : "Choose file again";
+  if(quotaFile)$("#retryImport").textContent="Read a different ZIP";
+  if(direct)$("#retryImport").textContent="Choose ZIP again";
+  const lostPack = phase === "Opening Studio copy";
+  if (lostPack) {
+    body.textContent = "The packed ZIP is unavailable or changed. Return to Studio to repack, or choose the correct ZIP here.";
+    delete problem.dataset.refresh;
+    problem.dataset.direct = "new";
+    $("#retryImport").textContent = "Choose ZIP";
+  }
+  $("#dismissImport").hidden = !file && !lostPack;
+  problem.classList.remove("hidden");
+  problem.focus(); problem.scrollIntoView({block:"start"});
+}
+// Without Web Locks each tab stages separately. Refresh a timestamp in the
+// same transaction as each blob. Never sweep unmarked or installed keys.
+// If a suspended importer wakes after expiry, the count guard aborts promotion.
+function clearAbandoned(store) {
+  const cursor = store.openCursor(stagedRange("@lease/@temp/"));
+  cursor.onsuccess = () => {
+    const row = cursor.result;
+    if (!row) return;
+    const prefix = row.key.slice("@lease/".length);
+    if (/^@temp\/[a-f0-9]{32}\/$/.test(prefix) && Number.isFinite(row.value) && Date.now() - row.value > 86400000) {
+      store.delete(stagedRange(prefix));
+      row.delete();
+    }
+    row.continue();
+  };
+}
+async function loadDisc(file, quiet) {
+  if(fileOnly){await mountFile(file,false);return null;}
+  busy("Opening storage…");
+  try {
+    if (!PV && navigator.locks) return await navigator.locks.request("verger-import", async () => {
+      await tx("media", "readwrite", s => { clearAbandoned(s); s.delete(stagedRange("@import/")); });
+      return importDisc(file, quiet, "@import/");
+    });
+    if (!PV) await tx("media", "readwrite", clearAbandoned);
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,"0")).join("");
+    return importDisc(file, quiet, "@temp/" + token + "/");
+  } catch (error) {
+    busy(); importProblem(file,error,"Opening storage"); return null;
+  }
 }
 async function importDisc(file, quiet, prefix) {
   busy("Loading…");
-  let m = null, bytes = 0;
+  let m = null, phase = "Reading ZIP", committed = false;
+  const stats = { index:0, total:0, expanded:0, staged:0 };
   try {
     const ents = await readZip(file);
     if (!ents["verger.json"]) throw new Error("That file isn't a Verger cartridge.");
     m = checkManifest(JSON.parse(await (await entryBlob(file, "verger.json", ents["verger.json"])).text()));
     if (PV) throw Error("Open Verger to install a cartridge.");
     const names = Object.keys(ents).filter((n) => n !== "verger.json" && !n.startsWith("__MACOSX/"));
+    stats.total = names.length;
+    const media = new Set(editionAudio(m).map(t => t.src));
     for (const [i, name] of names.entries()) {
       busy(`Loading ${i + 1} of ${names.length}…\nKeep Verger open until it's done.`);
+      stats.index = i + 1; phase = "Decoding entry";
       const blob = await entryBlob(file, name, ents[name]);
-      bytes += blob.size;
-      await tx("media", "readwrite", s => s.put(blob, prefix + name));
+      stats.expanded += blob.size; phase = "Checking audio";
+      if (media.has(name)) await checkAudio(blob, name);
+      phase = "Staging put";
+      await tx("media", "readwrite", s => {
+        const put = s.put(blob, prefix + name);
+        put.onsuccess = () => { phase = "Staging commit"; };
+        if (prefix.startsWith("@temp/")) s.put(Date.now(), "@lease/" + prefix);
+      });
+      stats.staged = stats.expanded;
     }
-    await installEdition({ manifest: m, file: file.name, loaded: Date.now(), packed: names, bytes }, prefix, names.length);
+    phase = "Promoting edition";
+    busy("Installing cartridge…");
+    await installEdition({ manifest: m, file: file.name, loaded: Date.now(), packed: names, bytes: stats.staged }, prefix, names.length);
+    committed = true; phase = "Saving listening state";
     for (const key of Object.keys(S.durs)) if (key.startsWith(m.id + "/")) delete S.durs[key];
     for (const [k, c] of picCache) if (k.startsWith(m.id + "/")) { URL.revokeObjectURL(c.url); picCache.delete(k); }   // a new copy may carry new pictures
-    if (PV == null && navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    if (PV == null && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     const first = !discs.some(x => x.id === m.id) && !S.prog[m.id];
     S.current = m.id; touch(m.id); save();
     const moved = S.pending && S.pending[m.id] ? applyPlace(S.pending[m.id]) : null;
+    phase = "Refreshing library";
     await loadState();
     busy();
     if (!quiet) { toast(moved ? placeLine() : `${m.title} loaded`); location.hash = "#/"; route(); }
@@ -688,10 +1126,13 @@ async function importDisc(file, quiet, prefix) {
     if (moved) m.moved = true;
     return m;
   } catch (err) {
-    if (!PV) await tx("media", "readwrite", s => s.delete(stagedRange(prefix))).catch(() => {});
+    if (!PV && !committed) await tx("media", "readwrite", s => {
+      s.delete(stagedRange(prefix));
+      if (prefix.startsWith("@temp/")) s.delete("@lease/" + prefix);
+    }).catch(() => {});
     busy();
-    const full = err && (err.name === "QuotaExceededError" || /quota|space/i.test(err.message || ""));
-    toast(full ? "This phone is out of room for that cartridge. Remove one you've finished, then try again." : (err && err.message) || "Couldn't load that cartridge");
+    const kept = !committed && m && await tx("discs","readonly",s => s.count(m.id)).catch(() => 0);
+    importProblem(file,err,phase,!!kept,committed,stats);
     return null;
   }
 }
@@ -746,11 +1187,64 @@ async function readPlace(file) {
   return pl;
 }
 // One picker takes cartridges and place files, together or one at a time, in any order.
-async function openFiles(files) {
+// Compare expanded bytes too. A highly compressed cartridge can still exceed
+// the browser's quota. This cutoff is a UX choice, not a browser limit.
+const DIRECT_BYTES = 256 * 1024 * 1024;
+async function largeCartridge(file) {
+  if(file.size >= DIRECT_BYTES)return true;
+  const entries = await readZip(file);
+  // Keep a ZIP already on this shelf in the same progress namespace even
+  // when an edit makes it smaller or the available site quota changes.
+  const manifest=entries["verger.json"];
+  if(bookmarks().length && manifest && manifest.size<=33554432){
+    const info=JSON.parse(await (await entryBlob(file,"verger.json",manifest)).text());
+    if(bookmarks().some(f=>f.originalID && f.originalID===info.id))return true;
+  }
+  const expanded=Object.values(entries).reduce((n,e)=>n+e.size,0);
+  if(expanded>=DIRECT_BYTES)return true;
+  // Promotion can temporarily hold both staged and installed blobs.
+  try{
+    const estimate=await navigator.storage?.estimate();
+    if(estimate?.quota>0 && expanded*2 > estimate.quota-(estimate.usage||0))return true;
+  }catch{}
+  return false;
+}
+async function openFiles(files, offline=false) {
+  problem.dataset.offline=offline?"yes":"";
+  quotaFile=null;
+  problem.classList.add("hidden"); delete problem.dataset.refresh;
+  problem.querySelector("details").open = false;
+  try {
+    if(!PV && !offline){
+      const zips=files.filter(f=>!/[.]json$/i.test(f.name)&&f.type!=="application/json");
+      for(const file of zips){
+        let large;
+        busy("Checking cartridge size…");
+        try {large=await largeCartridge(file);}
+        catch(error){importProblem(file,error,"Reading ZIP");return;}
+        finally {busy();}
+        if(!large)continue;
+        // A tab can hold only one direct file. Don't partially install a batch.
+        if(files.length!==1){
+          importProblem(file,Error("Open a large ZIP by itself, or choose Install offline for the batch. No files were installed."),"Reading ZIP");
+          return;
+        }
+        return await mountFile(file,false);
+      }
+    }
+    await importFiles(files);
+    // Retry a single failed offline copy only after staging has unwound.
+    if(!offline && files.length===1 && quotaFile===files[0] && !problem.dataset.refresh)
+      await mountFile(quotaFile,false);
+  }
+  catch (error) { busy(); importProblem(null,error,"Refreshing library"); }
+}
+async function importFiles(files) {
   const zips = files.filter((f) => !/\.json$/i.test(f.name) && f.type !== "application/json");
   const places = files.filter((f) => !zips.includes(f));
   let last = null;
   for (const f of zips) last = (await loadDisc(f, true)) || last;
+  if (!last && !places.length) return;
   let moved = null, waiting = null;
   for (const f of places) {
     try {
@@ -765,18 +1259,43 @@ async function openFiles(files) {
   else if (last && openingId !== D?.id) toast(`${last.title} loaded`);
   location.hash = !moved && D && openingId === D.id ? "#/title" : "#/";
   openingId = null; route();
+  if (!problem.classList.contains("hidden")) problem.scrollIntoView();
 }
 // Loose media: a file whose name holds a step's id fills that step's audio.
+// Read metadata locally without playing the recording or decoding an entire book into memory.
+async function checkAudio(blob, name) {
+  const url = URL.createObjectURL(blob);
+  try {
+    await new Promise((resolve, reject) => {
+      const a = new Audio();
+      function finish(ok) {
+        clearTimeout(timer); a.onloadedmetadata = a.onerror = null; a.removeAttribute("src");
+        if (ok) resolve(); else reject(Error("Can't read " + name + ". Choose a playable recording or load the complete ZIP."));
+      }
+      const timer = setTimeout(() => finish(false), 15000);
+      a.onloadedmetadata = () => finish(a.duration > 0);
+      a.onerror = () => finish(false); a.preload = "metadata"; a.src = url;
+    });
+  } finally { URL.revokeObjectURL(url); }
+}
+function repairHint(names) {
+  return names.filter(src => !have.has(src)).map(src => {
+    const title = D.tracks.find(t => t.src === src)?.title || D.steps.find(s => s.audio === src)?.title;
+    return '<p class="aim">' + esc(title) + ' needs ' + esc(src) + '. Choose ' + esc(src.split("/").pop()) + ' below or load the complete ZIP in Cartridges.</p>';
+  }).join("");
+}
 async function addMedia(files) {
+  if(fromDisk(D?.id))return toast("This ZIP is read-only. Open another complete file.");
   if (!D) return;
   const byLen = D.steps.filter((s) => s.audio).map((s) => ({ id: s.id, src: s.audio, key: D.id + "/" + s.id }))
     .concat(D.tracks.map((t) => ({ id: t.id, src: t.src, key: D.id + "/~" + t.id }))).sort((a, b) => b.id.length - a.id.length);
   let n = 0;
   for (const f of files) {
     const name = f.name.toLowerCase();
-    const s = byLen.find((x) => name.includes(x.id.toLowerCase()));
+    const s = byLen.find(x => x.src.split("/").pop().toLowerCase() === name) || byLen.find((x) => name.includes(x.id.toLowerCase()));
     if (!s) continue;
     const copy = new Blob([await f.arrayBuffer()], { type: f.type || typeOf(f.name) });
+    await checkAudio(copy, f.name);
     await tx("media", "readwrite", (st) => st.put(copy, D.id + "/" + s.src));
     delete S.durs[s.key]; n++;
   }
@@ -787,6 +1306,7 @@ async function addMedia(files) {
   route();
 }
 async function removeDisc(id) {
+  if(fromDisk(id))return closeFile();
   await tx("media", "readwrite", (s) => s.delete(IDBKeyRange.bound(id + "/", id + "/￿")));
   await tx("discs", "readwrite", (s) => s.delete(id));
   // The place stays: load it again and it picks up where you were. Taking out the one in use puts in the one you
@@ -796,8 +1316,13 @@ async function removeDisc(id) {
   save(); await loadState(); route();
   if (gone) toast(`${gone.title} is off this phone. Load it again and your place comes back.`);
 }
-$("#pickDisc").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) openFiles(fs); });
-$("#pickMedia").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; addMedia(fs); });
+if(fileOnly){$("#pickDisc").remove();$("#pickOffline").remove();}
+else $("#pickOffline").onchange=e=>{
+  const files=[...e.target.files];e.target.value="";
+  if(files.length)openFiles(files,true);
+};
+if(!fileOnly)$("#pickDisc").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) openFiles(fs); });
+$("#pickMedia").addEventListener("change", (e) => { const fs = [...e.target.files]; e.target.value = ""; addMedia(fs).catch(e => toast("Could not add audio. " + e.message)); });
 async function trySample() {
   busy("Loading…");
   try { const b = await (await fetch("samples/a-short-pause.zip")).blob(); await loadDisc(new File([b], "a-short-pause.zip")); }
@@ -843,9 +1368,10 @@ const wantsAudio = (s) => srcsOf(s).length > 0;
 const hasAudio = (s) => { const l = srcsOf(s); return l.length > 0 && l.every((x) => have.has(x)); };
 const minLabel = (d) => `${Math.max(1, Math.round(d / 60))} min`;
 const lenLabel = (s) => {
-  let d = S.durs[D.id + "/" + s.id];
+  const seconds = s.recording?.seconds;
+  let d = Number.isFinite(seconds) && seconds > 0 ? seconds : S.durs[D.id + "/" + s.id];
   if (s.tracks) { const l = s.tracks.map((id) => trackSecs(trackOf(id))); d = l.every((x) => x) ? l.reduce((a, b) => a + b, 0) : 0; }
-  return d ? minLabel(d) : s.minutes ? `${s.minutes} min` : "";
+  return d ? (d < 60 ? mmss(d) : minLabel(d)) : s.minutes ? `Reading estimate · ${s.minutes} min` : "";
 };
 // The free shelf (a collection): its own places, apart from the daily path.
 // A cartridge that is a shelf alone: no steps, so no Today or Days; it opens on its shelf.
@@ -867,7 +1393,7 @@ const target = (to) => { // "library:id" or "step:id"
 const mediaURLs = [];
 async function hydrate(root) { // fill images and files from the cartridge
   for (const el of root.querySelectorAll("[data-media]")) {
-    const b = await tx("media", "readonly", (s) => s.get((el.dataset.disc || (D && D.id)) + "/" + el.dataset.media));
+    const b = await mediaFor(el.dataset.disc || D?.id,el.dataset.media);
     if (!b) continue;
     const u = URL.createObjectURL(b); mediaURLs.push(u);
     if (!el.isConnected) { URL.revokeObjectURL(mediaURLs.pop()); continue; }
@@ -900,7 +1426,7 @@ async function picFile(src, data) {
   const key = D.id + "/" + src;
   let c = picCache.get(key);
   if (!c) {
-    const b = await tx("media", "readonly", st => st.get(key)).catch(() => null);
+    const b = await mediaFor(D.id,src).catch(() => null);
     if (!b) return null;
     c = picCache.get(key) || { blob:b, url:URL.createObjectURL(b) };
     picCache.set(key,c);
@@ -1071,11 +1597,12 @@ function stepCard(i, opts = {}) {
   let action;
   const wait = waitDays(i) > 0;
   if (wait) action = `<div class="wait"><p>${esc(waitLine(i))}</p></div>`;
-  else if (hasAudio(s)) action = `<button class="go" data-act="play" data-i="${i}" aria-label="Play ${esc(s.label)}">${ICON.play}</button><span class="len">${esc(lenLabel(s))}${p.pos[s.id] ? " · resume" : ""}</span>`;
-  else if (wantsAudio(s)) action = PV ? `<p class="pvnone">Not recorded yet</p>` : `<button class="pill" data-act="media">${s.tracks && s.tracks.length > 1 ? "Add recordings" : "Add recording"}</button>`;
+  else if (hasAudio(s)) action = `<button class="go" data-act="play" data-i="${i}" aria-label="${p.pos[s.id] ? "Resume" : "Play"} ${esc(s.label)}">${ICON.play}</button><span class="len">${p.pos[s.id] ? "Resume" : "Play"} · ${esc(lenLabel(s))}</span>`;
+  else if (wantsAudio(s)) action = PV ? `<p class="pvnone">Not recorded yet</p>` : repairHint(srcsOf(s)) + `<button class="pill" data-act="media">${s.tracks && s.tracks.length > 1 ? "Add recordings" : "Add recording"}</button>`;
   else if (p.done[s.id]) action = "";
   else if (startPanel(s)) { const sp = startPanel(s), w = p.w; action = `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(sp.id)}">${w && w.key === s.id + "/" + sp.id && w.day === today() && w.k > 0 ? "Carry on" : "Start"}</a>`; }
   else action = afterPanel(s) ? `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(afterPanel(s).id)}">Done</a>` : `<button class="pill" data-act="done" data-i="${i}">Done</button>`;
+  if (s.provenance === "imported" || s.recording?.imported) action += '<p class="aim">Includes imported audio · no live reading verification</p>';
   const hide = p.done[s.id] || !startPanel(s) ? [] : [startPanel(s).id, ...pageIds(s)];
   const rows = wait ? [] : (s.panels || []).filter((pn) => !hide.includes(pn.id)).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
   if (!wait) for (const l of s.links || []) rows.push(`<a class="row" href="${target(l.to)}"><span class="l">${esc(l.text)}</span><span class="r">${ICON.chev}</span></a>`);
@@ -1119,6 +1646,10 @@ function pendingNote() {
   return pl ? `<p class="note" style="text-align:center;margin-top:24px">Your place in ${esc(pl.title)} is here. Load that cartridge to pick it up.</p>` : "";
 }
 function vWelcome() {
+  if(fileOnly)return `<div class="welcome"><h1 class="wordmark">Verger</h1>
+    <p class="tagline">ZIP reader · 46</p>
+    <button class="btn" data-act="disk">Read ZIP from disk</button>
+    <p class="diskNote">Play directly from the file. No installation or media copy. Select the ZIP again after reopening to continue.</p></div>`;
   return `<div class="welcome"><h1 class="wordmark">Verger</h1><p class="tagline">One step at a time.</p>
     <button class="btn" data-act="disc">Load a cartridge</button>
     ${location.protocol.startsWith("http") ? '<button class="textlink" data-act="sample">Try a sample</button>' : ""}</div>
@@ -1137,6 +1668,9 @@ function alsoToday() {
   const a = open[0], more = open.length - 1;
   return `<div class="also"><a href="#/" data-act="use" data-id="${esc(a.m.id)}" style="display:inline-flex;align-items:center;gap:4px;min-height:44px">Also today: <b>${esc(a.m.title)}, ${esc(a.label)}</b>${ICON.chev}</a>${more ? `<a class="more" href="#/shelf">${more} more</a>` : ""}</div>`;
 }
+function paceChoice() {
+  return D.collection && D.pace === "daily" ? `<p class="aim">Today opens one ${D.words.step.toLowerCase()==="day" ? "reading" : esc(D.words.step.toLowerCase())} each day. <a href="#/c">${esc(D.collection.word)}</a> is open any time.</p>` : "";
+}
 function vToday() {
   const n = nextIdx(), dt = doneToday();
   const sw = discs.length > 1 ? `<a class="switch" href="#/shelf">${esc(D.title)}${ICON.chev}</a>` : "";
@@ -1149,9 +1683,9 @@ function vToday() {
   // Back after a day or more away: one warm line. No count of days, no "behind"; the lock is a speed limit, never a schedule.
   const back = !last && D.pace === "daily" && awayDays() > 0 ? `<div class="done-line"><span>Welcome back. ${esc(D.steps[n].label || `${D.words.step} ${n + 1}`)} is ready.</span></div>` : "";
   const top = back || (last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>${D.pace === "daily" && carryOf(last) ? `<div class="carry"><div class="eyebrow">Sit with this until tomorrow</div><p>${inline(carryOf(last))}</p></div>` : ""}` : "");
-  const eyebrow = last ? (D.pace === "daily" ? "Tomorrow" : "Next") : null;
+  const eyebrow = waitDays(n)>0 ? "Tomorrow" : prog().pos[D.steps[n].id] ? "Your place" : last ? "Next" : null;
   const illustrated = !!stepArt(n);
-  return `<div class="hero">${illustrated ? "" : sw + top}${stepCard(n, { eyebrow, afterArt: illustrated ? top : "", switchLink: illustrated ? sw : "", today: true })}${alsoToday()}</div>`;
+  return `<div class="hero">${illustrated ? "" : sw + top}${stepCard(n, { eyebrow, afterArt: illustrated ? top : "", switchLink: illustrated ? sw : "", today: true })}${paceChoice()}${alsoToday()}</div>`;
 }
 function vStep(i) { return `${backLink("#/steps", D.words.steps)}<div style="padding-top:4vh">${stepCard(i)}</div>`; }
 function vPanel(i, pid) {
@@ -1221,7 +1755,7 @@ function vWork(i, s, pn) {
   const after = nx && !m.seconds && /^rest$/i.test(nx.name) && mv[k + 2] ? `<p class="wthen">Then ${esc(mv[k + 2].name)}${mv[k + 2].set ? ", " + esc(mv[k + 2].set.toLowerCase()) : ""}</p>` : "";
   const list = (pn.blocks || []).length ? `<details class="wall"><summary>The whole workout</summary><div class="blocks">${blocks(pn.blocks)}</div></details>` : "";
   return `${head}${mid}${m.note && !m.seconds ? `<p class="wnote">${inline(m.note)}</p>` : ""}${after}
-    ${page ? `<div class="blocks">${blocks(page.blocks)}</div>` : ""}${list}
+    ${page ? `<div class="blocks"><div class="eyebrow">${esc(page.title)}</div>${blocks(page.blocks)}</div>` : ""}${list}
     ${btn ? `<div class="sticky wsticky">${btn}</div>` : ""}`;
 }
 function wGo(k) {
@@ -1397,7 +1931,7 @@ function trail2(steps, key, nx, p) {
     const i = idx(s.id), [x, y] = P(k), st = p.done[s.id] ? "done" : i === nx ? "now" : "";
     const lx = (x / TW) * 100, ly = (y / H) * 100, left = sides[k] === "l", gap = st === "now" ? 34 : 28;
     const pos = left ? `left:0;right:calc(${(100 - lx).toFixed(2)}% + ${gap}px)` : `left:calc(${lx.toFixed(2)}% + ${gap}px);right:0`;
-    return `<a class="tn ${st}" href="#/step/${i}" style="left:${lx.toFixed(2)}%;top:${ly.toFixed(2)}%" aria-label="${esc(`${s.label}, ${s.title}${st === "done" ? ", done" : st === "now" ? ", next" : ""}`)}"><span class="nd">${esc(s.short || i + 1)}</span></a>
+    return `<a class="tn ${st}" href="#/step/${i}" style="left:${lx.toFixed(2)}%;top:${ly.toFixed(2)}%" aria-label="${esc(`${s.label}, ${s.title}${waitDays(i) > 0 ? ", " + waitLine(i) : ""}${st === "done" ? ", done" : st === "now" ? ", next" : ""}`)}"><span class="nd">${esc(s.short || i + 1)}</span></a>
       <a class="lb ${left ? "l" : ""} ${st}" href="#/step/${i}" tabindex="-1" aria-hidden="true" style="${pos};top:${ly.toFixed(2)}%"><small>${st === "now" ? "Next · " : ""}${esc(s.label)}</small>${esc(s.title)}</a>`;
   }).join("");
   return `<div class="tw" style="aspect-ratio:${TW}/${H}"><svg viewBox="0 0 ${TW} ${H}" aria-hidden="true">${paths}</svg>${nodes}</div>`;
@@ -1473,20 +2007,25 @@ function vColl() {
   const first = !c.last && !Object.keys(c.at).length && C.sections.flatMap((sec) => sec.items || []).find((it) => it.tracks.length && trackOf(it.tracks[0]));
   // A shelf alone opens here, so with other cartridges on the phone its name leads back to them, as Today's does.
   const top = shelfOnly() && discs.length > 1 ? `<div style="margin-top:2vh"><a class="switch" href="#/shelf">${esc(D.title)}${ICON.chev}</a></div>` : `<div class="eyebrow" style="margin-top:2vh">${esc(C.title || D.title)}</div>`;
-  const head = `${top}<h1 class="big" style="margin:14px 0 18px">${esc(C.word)}</h1>`;
+  const memo = shelfOnly() && C.unit === "recording" ? " memo" : "";
+  const head = `${top}<h1 class="big" style="margin:14px 0 18px">${esc(C.word)}</h1>${paceChoice()}`;
   if (first) {
-    cont = `<div class="contcard"><div class="l"><div class="eyebrow">Start here</div><b>${esc(first.title)}</b><span>${esc(under(first, first.tracks[0]))}</span></div><button data-act="book" data-id="${esc(first.id)}" aria-label="Start ${esc(first.title)}">${ICON.play}</button></div>`;
+    cont = `<div class="contcard${memo}"><div class="l"><div class="eyebrow">Start here</div><b>${esc(first.title)}</b><span>${esc(under(first, first.tracks[0]))}</span></div><button data-act="book" data-id="${esc(first.id)}" aria-label="Start ${esc(first.title)}">${ICON.play}</button></div>`;
     if (!fold) {
       cont += `<div style="margin-top:22px;border-top:1px solid var(--line)"><button class="row" data-act="allitems" aria-expanded="${showAll}"><span class="l">Choose another</span><span class="r">${showAll ? "Hide" : "Show"}</span></button></div>`;
       if (!showAll) return head + cont;
     }
   }
-  else if (at && trackOf(li.tracks[at.k])) cont = `<div class="contcard"><div class="l"><div class="eyebrow">Continue</div><b>${esc(li.title)}</b><span>${esc(under(li, li.tracks[at.k]))}</span></div><button data-act="book" data-id="${esc(li.id)}" aria-label="Continue ${esc(li.title)}">${ICON.play}</button></div>`;
+  else if (at && trackOf(li.tracks[at.k])) cont = `<div class="contcard${memo}"><div class="l"><div class="eyebrow">Continue · last position</div><b>${esc(li.title)}</b><span>${esc(under(li, li.tracks[at.k]))}</span></div><button data-act="book" data-id="${esc(li.id)}" aria-label="Continue ${esc(li.title)}">${ICON.play}</button></div>`;
   const allOne = C.sections.every((sec) => (sec.items || []).every((it) => unitsOf(it).length === 1));
+  if (!cont && li && li.tracks.length === 1 && c.heard[li.tracks[0]]) {
+    const items = C.sections.flatMap(s => s.items || []), next = items[items.indexOf(li)+1];
+    if (next) cont = `<a class="row" href="#/c/${encodeURIComponent(next.id)}"><span class="l">Next: ${esc(next.title)}</span>${ICON.chev}</a>`;
+  }
   const row = (it) => {
     const us = unitsOf(it), n = us.length, h = us.filter((u) => u.every((id) => c.heard[id])).length;
     const r = h === n ? "Heard" : h ? `${h} of ${n} heard` : allOne ? "" : `${n} ${n === 1 ? C.unit : C.units}`; // where every item is one, the count says nothing
-    return `<a class="row" href="#/c/${encodeURIComponent(it.id)}"><span class="l">${esc(it.title)}${it.date ? `<small>${esc(dayName(it.date))}</small>` : ""}</span><span class="r">${esc(r)}${ICON.chev}</span></a>`;
+    return `<a class="row${memo}" href="#/c/${encodeURIComponent(it.id)}"><span class="l">${esc(it.title)}${it.date ? `<small>${esc(dayName(it.date))}</small>` : ""}</span><span class="r">${esc(r)}${ICON.chev}</span></a>`;
   };
   if (!fold) return head + cont + C.sections.map((sec) => `${sec.title ? `<div class="sect">${esc(sec.title)}</div>` : ""}<div class="glist" style="border-top:1px solid var(--line)">${(sec.items || []).map(row).join("")}</div>`).join("");
   const door = byDoor ? doors.find((d) => d.id === c.door) || doors[0] : null;
@@ -1517,17 +2056,21 @@ const unitsOf = (it) => { const m = new Map(); for (const id of it.tracks) { con
 function vItem(id) {
   const C = D.collection, it = itemOf(id);
   if (!it) return vColl();
-  const c = cprog(), at = c.at[id], ok = it.tracks.every((t) => have.has(trackOf(t).src));
-  const btn = !ok ? (PV ? `<p class="pvnone">Not recorded yet</p>` : `<button class="btn quiet" data-act="media">Add recordings</button>`)
-    : `<button class="btn" data-act="book" data-id="${esc(id)}">${at ? `Resume · ${esc(trackOf(it.tracks[at.k]).title)}` : "Play"}</button>`;
-  const rows = it.tracks.map((tid, k) => {
+  const c = cprog(), at = it.tracks[c.at[id]?.k] && c.at[id], ok = it.tracks.every((t) => have.has(trackOf(t).src));
+  const single = it.tracks.length === 1, completed = single && !at && c.heard[it.tracks[0]];
+  const series = C.sections.flatMap(section => section.items || []);
+  const next = completed && series[series.indexOf(it) + 1];
+  const onward = next ? `<a class="btn" data-next-item href="#/c/${encodeURIComponent(next.id)}">Next: ${esc(next.title)}</a>` : "";
+  const btn = !ok ? (PV ? `<p class="pvnone">Not recorded yet</p>` : repairHint(it.tracks.map(t => trackOf(t).src)) + `<button class="btn quiet" data-act="media">Add recordings</button>`)
+    : `<button class="btn${completed ? " quiet" : ""}" data-act="book" data-id="${esc(id)}">${at ? `Resume · ${esc(trackOf(it.tracks[at.k]).title)}` : completed ? "Replay" : "Play"}</button>`;
+  const rows = single ? "" : it.tracks.map((tid, k) => {
     const t = trackOf(tid), here = at && at.k === k, secs = trackSecs(t);
     const r = here ? `<span class="r now">Paused here</span>` : c.heard[tid] ? `<span class="r">${ICON.check.replace("<svg", '<svg class="mark" aria-label="heard"')}</span>` : `<span class="r">${secs ? minLabel(secs) : ""}</span>`;
     return `<button class="row" data-act="book" data-id="${esc(id)}" data-k="${k}"${ok ? "" : " disabled"}><span class="l">${esc(t.title || t.id)}</span>${r}</button>`;
   }).join("");
   const pl = plate(it.picture);
-  return `${backLink("#/c", C.word)}${pl}<h2 class="page-title" style="margin-top:${pl ? "22px" : "3vh"}">${esc(it.title)}</h2>
-    ${it.date ? `<div class="eyebrow" style="margin-top:8px">${esc(dayName(it.date))}</div>` : ""}${it.note ? `<p class="aim">${inline(it.note)}</p>` : ""}${btn}<div style="margin-top:30px;border-top:1px solid var(--line)">${rows}</div>`;
+  return `${completed ? `<a class="back" href="#/c">${ICON.back}Back to shelf</a>` : backLink("#/c", C.word)}${pl}<h2 class="page-title" style="margin-top:${pl ? "22px" : "3vh"}">${esc(it.title)}</h2>
+    ${it.date ? `<div class="eyebrow" style="margin-top:8px">${esc(dayName(it.date))}</div>` : ""}${it.note ? `<p class="aim">${inline(it.note)}</p>` : ""}${onward}${btn}<div style="margin-top:30px">${rows}</div>`;
 }
 let openingId = null;
 const initials = m => esc((m.title || m.id).trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join("").toUpperCase());
@@ -1539,7 +2082,8 @@ function bookplate(details = false) {
     ${credit ? `<p class="by">Read by ${esc(credit)}</p>` : ""}
     ${D.dedication ? `<p class="by">${esc(D.dedication)}</p>` : ""}
     <div class="stat">${count}${D.groups.length > 1 ? " · " + D.groups.length + " " + esc(D.words.groups || "sections") : ""}</div>
-    ${details ? "" : `<a class="btn" href="#/">${shelfOnly() ? "Open" : "Begin"}</a>`}</div>`;
+    ${!details && !shelfOnly() ? paceChoice() : ""}
+    ${details ? "" : `<a class="btn" href="#/">${shelfOnly() ? "Open "+esc(D.collection.word) : "Open Today"}</a>`}</div>`;
 }
 function vDetails() {
   const wanted = new Set(D.steps.flatMap(srcsOf).concat(D.tracks.map(t => t.src)));
@@ -1668,7 +2212,7 @@ function vMade() {
     made = { id, html: null };
     (async () => {
       let html;
-      try { const b = await tx("media", "readonly", (s) => s.get(id + "/" + RECORD)); html = madeHTML(b ? await REC.verify(await b.text()) : { ok: false, problems: [] }); }
+      try { const b = await mediaFor(id,RECORD); html = madeHTML(b ? await REC.verify(await b.text()) : { ok: false, problems: [] }); }
       catch (e) { html = madeHTML({ cant: true }); }
       if (made && made.id === id) made.html = html;
       const el = document.getElementById("made"); if (el && D && D.id === id) el.innerHTML = html;
@@ -1717,9 +2261,9 @@ function vShelf() {
     return p ? `<img class="cov" data-media="${esc(p.square || p.src)}" data-disc="${esc(m.id)}" alt="">` :
       `<span class="cov monogram" data-mark="${initials(m)}" aria-hidden="true"></span>`;
   };
-  const row = ({ m, line, cur }) => editing
+  const row = ({ m, line, cur }) => editing && !fromDisk(m.id)
     ? `<div class="row withc">${cov(m)}<span class="l">${esc(m.title)}<small>${esc(line)}</small></span><button class="rm" data-act="remove" data-id="${esc(m.id)}">Remove</button></div>`
-    : `<a class="row withc${cur ? " current" : ""}" href="#/" data-act="use" data-id="${esc(m.id)}">${cov(m)}<span class="l">${esc(m.title)}<small>${esc(line)}</small></span><span class="r${cur ? " now" : ""}">${cur ? (playing?.disc === m.id && !audio.paused ? "Playing" : "Current") : ICON.chev}</span></a>`;
+    : `<a class="row withc${cur ? " current" : ""}" href="#/" data-act="use" data-id="${esc(m.id)}">${cov(m)}<span class="l">${esc(m.title)}<small>${fromDisk(m.id)?"From file · ":""}${esc(line)}${m.exportedAt ? " · Packed " + esc(new Date(m.exportedAt).toLocaleString()) : m.version ? " · " + esc(m.version) : ""}</small></span><span class="r${cur ? " now" : ""}">${cur ? (playing?.disc === m.id && !audio.paused ? "Playing" : "Current") : ICON.chev}</span></a>`;
   // Shelves, once the cartridges name two or more (verger.json "shelf"): the ones begun stay on top as above, the
   // others sit under their shelf's name, and finished ones fold into one row. With one shelf or none, one plain list.
   const shelfOf = (m) => m.shelf || "Other", names = [...new Set(discs.filter((m) => m.shelf).map((m) => m.shelf))];
@@ -1739,11 +2283,12 @@ function vShelf() {
   let rec = "";
   if (D && !editing) {
     const want = new Set(D.steps.flatMap(srcsOf).concat(D.tracks.map((t) => t.src))), got = [...want].filter((x) => have.has(x)).length;
-    if (got < want.size && !PV) rec = `<button class="row" data-act="media"><span class="l">Recordings for ${esc(D.title)}<small>${got} of ${want.size} on this device</small></span><span class="r">Add${ICON.chev}</span></button>`;
+    if (got < want.size && !PV && !fromDisk(D.id)) rec = `<button class="row" data-act="media"><span class="l">Recordings for ${esc(D.title)}<small>${got} of ${want.size} on this device</small></span><span class="r">Add${ICON.chev}</span></button>`;
   }
-  return `<div class="titlerow"><h2 class="page-title" style="margin:0">Cartridges</h2>${discs.length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
-    <div style="margin-top:18px">${rows}${rec}</div>
-    <button class="btn quiet" data-act="disc" style="margin-top:34px">Load a cartridge</button>
+  return `<div class="titlerow"><h2 class="page-title" style="margin:0">Cartridges</h2>${discs.length || bookmarks().length ? `<button data-act="edit">${editing ? "Done" : "Edit"}</button>` : ""}</div>
+    <div style="margin-top:18px">${rows}${rec}${closedRows()}</div>
+    ${fileOnly?"":'<button class="btn quiet" data-act="disc" style="margin-top:34px">Load a cartridge</button>'}
+    ${diskButton()}
     ${D ? '<a class="textlink" href="#/details">About this cartridge</a>' : ""}
     ${pendingNote()}`;
 }
@@ -1758,8 +2303,8 @@ const total = (q) => (q.list.every((t) => t.seconds) ? q.list.reduce((a, t) => a
 function locate(list, at) { let k = 0; while (k < list.length - 1 && list[k].seconds && at >= list[k].seconds) { at -= list[k].seconds; k++; } return [k, at]; }
 const asItem = (id) => { const t = trackOf(id); return { key: D.id + "/~" + t.id, id: t.id, src: t.src, title: t.title || t.id, seconds: trackSecs(t) }; };
 async function blobOf(src) {
-  const b = await tx("media", "readonly", (st) => st.get(D.id + "/" + src));
-  if (!b) { toast("That recording is missing"); return null; }
+  const b = await mediaFor(D.id,src);
+  if (!b) { if(D && !fromDisk(D.id))toast("That recording is missing"); return null; }
   const head = new Uint8Array(await b.slice(0, 4).arrayBuffer());
   if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 3 && head[3] === 4) { toast("Load this cartridge again in Cartridges to fix its recordings"); return null; }
   return b;
@@ -1768,7 +2313,7 @@ async function blobOf(src) {
 async function readAhead() {
   const q = playing; if (nextURL) { URL.revokeObjectURL(nextURL.url); nextURL = null; }
   if (!q || q.k >= q.list.length - 1) return;
-  const t = q.list[q.k + 1], b = await tx("media", "readonly", (st) => st.get(D.id + "/" + t.src)).catch(() => null);
+  const t = q.list[q.k + 1], b = await mediaFor(D.id,t.src).catch(() => null);
   if (b && playing === q && q.k + 1 < q.list.length && q.list[q.k + 1] === t) nextURL = { key: t.key, url: URL.createObjectURL(b) };
 }
 async function loadTrack(k, at, back) {
@@ -1776,7 +2321,7 @@ async function loadTrack(k, at, back) {
   if (curId !== t.key || curCtx !== q.ctx) {
     let u = null;
     if (nextURL && nextURL.key === t.key) { u = nextURL.url; nextURL = null; }
-    else { const b = await blobOf(t.src); if (!b) return false; u = URL.createObjectURL(b); }
+    else { const b = await blobOf(t.src); if (!b || playing!==q) return false; u = URL.createObjectURL(b); }
     if (curURL) URL.revokeObjectURL(curURL);
     audio.pause(); curURL = u; curId = t.key; curCtx = q.ctx; audio.src = u; audio.load();
     // Picking up a saved place (back) starts a few seconds early, so the listener hears the end of the thought again.
@@ -1801,7 +2346,7 @@ function session() {
   navigator.mediaSession.setActionHandler("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
   // Skipping belongs to the free shelf only, and only where the cartridge lets you: on the daily path a step is heard through.
   for (const [a, d] of [["nexttrack", 1], ["previoustrack", -1]]) {
-    try { navigator.mediaSession.setActionHandler(a, q.mode === "book" && canSeek(q) ? () => skip(d) : null); } catch (e) {}
+    try { navigator.mediaSession.setActionHandler(a, q.mode === "book" && canSeek(q) && (d < 0 || q.k + 1 < q.list.length) ? () => skip(d) : null); } catch (e) {}
   }
   try { navigator.mediaSession.setActionHandler("seekto", canSeek(q) ? (e) => { if (e && isFinite(e.seekTime)) audio.currentTime = e.seekTime; } : null); } catch (e) {}
 }
@@ -1818,6 +2363,12 @@ function bindNumbers(title) {
 function head() { // the words over the ring, for the track now playing
   const q = playing; if (!q || P.classList.contains("hidden")) return;
   const t = q.list[q.k], n = $(".nowt", P), h = $("h2", P);
+  const skipButton = $('[data-act="skip"]',P);
+  if (skipButton) {
+    const next = q.list[q.k+1];
+    skipButton.innerHTML = next ? ICON.next : "Finish";
+    skipButton.setAttribute("aria-label",next ? "Next chapter · " + next.title : "Finish book and mark this chapter heard");
+  }
   if (q.mode === "book") { if (h) h.textContent = t.title; if (n) n.textContent = `${q.k + 1} of ${q.list.length}`; }
   else if (n && q.list.length > 1) n.textContent = `${t.title} · ${q.k + 1} of ${q.list.length}`;
   bindNumbers(h);
@@ -1892,15 +2443,16 @@ function pageScene(view, i) {
 }
 function draw() {
   const q = playing, s = q.mode === "step" ? D.steps[q.i] : null, it = q.mode === "book" ? itemOf(q.item) : null;
-  const top = s ? `<div class="eyebrow">${esc(s.label)}</div><h2>${esc(s.title)}</h2>${q.list.length > 1 ? '<p class="nowt"></p>' : ""}${trail(q.i, true)}`
+  const top = s ? `<div class="eyebrow">${esc(s.label)}${s.provenance === "imported" ? " · Imported audio" : ""}</div><h2>${esc(s.title)}</h2>${q.list.length > 1 ? '<p class="nowt"></p>' : ""}${trail(q.i, true)}`
     : `<div class="eyebrow">${esc(it.title)}</div><h2></h2><p class="nowt"></p>`;
-  const free = canSeek(q), right = it && free ? `<button data-act="skip" aria-label="Next">${ICON.next}</button>` : '<span style="width:44px"></span>';
+  const free = canSeek(q), right = it && free && q.list.length > 1 ? `<button data-act="skip" aria-label="${q.k + 1 < q.list.length ? "Next chapter · " + esc(q.list[q.k + 1].title) : "Finish book and mark this chapter heard"}">${q.k + 1 < q.list.length ? ICON.next : "Finish"}</button>` : '<span style="width:44px"></span>';
   P.innerHTML = `<div class="ambience" aria-hidden="true"></div><button class="x" data-act="close" aria-label="Close">${ICON.x}</button>
     <div class="t">${top}</div>
     <div class="ring${free ? " seek" : ""}${pictureFor(q) ? " art" : ""}"${free ? ' role="slider" tabindex="0" aria-label="Place in the recording"' : ""}><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47" stroke-dasharray="295.3" stroke-dashoffset="295.3"/>${free ? '<circle class="knob" cx="97" cy="50" r="3"/>' : ""}</svg>
       <button class="pp" data-act="toggle" aria-label="Pause">${ICON.pause}</button></div>
     <div class="under"><button data-act="back15" aria-label="Back 15 seconds">−15</button><span class="left">${esc(s ? lenLabel(s) : "")}</span>${right}</div>${it && q.list.length > 1 ? `<button class="stop${q.stopAfter ? " on" : ""}" data-act="stopafter" aria-pressed="${q.stopAfter ? "true" : "false"}">Stop after this ${esc(D.collection.unit)}</button>` : ""}`;
   P.classList.remove("hidden"); $("#tabs").classList.add("hidden"); $("#toast").classList.remove("show"); noted = false;
+  $("#app").inert = true; $(".pp", P).focus({preventScroll:true});
   bindNumbers(P.querySelector("h2"));
   if (free) ringSeek($(".ring", P));
   else $(".ring", P).addEventListener("pointerdown", (e) => { if (!e.target.closest(".pp") && playing) throughNote(playing); });
@@ -1912,18 +2464,21 @@ async function openPlayer(i) {
   const list = s.tracks ? s.tracks.map(asItem) : [{ key: D.id + "/" + s.id, src: s.audio, title: s.title, seconds: 0 }];
   const was = playing, [k, at] = locate(list, prog().pos[s.id] || 0);
   playing = { disc: D.id, mode: "step", i, list, k, ctx: "s/" + s.id };
-  if (!(await loadTrack(k, at, true))) { playing = was; return; }
+  const requested = playing;
+  if (!(await loadTrack(k, at, true))) { if(playing===requested)playing = was; return; }
   touch(D.id); save(); draw();
   try { await audio.play(); } catch (e) { paint(); }
 }
 async function openBook(id, from) {
   const it = itemOf(id); if (!it) return;
+  if (it.tracks.some(id => !have.has(trackOf(id).src))) { location.hash = "#/c/" + encodeURIComponent(id); return; }
   const c = cprog(), list = it.tracks.map(asItem), was = playing;
   let k = 0, at = 0;
   if (from != null) { k = Math.max(0, Math.min(from, list.length - 1)); if (c.at[id] && c.at[id].k === k) at = c.at[id].t || 0; } // the chapter it paused in carries on where it stopped
   else if (c.at[id] && c.at[id].k < list.length) { k = c.at[id].k; at = c.at[id].t || 0; }
   playing = { disc: D.id, mode: "book", item: id, list, k, ctx: "b/" + id + "/" + k + "/" + Date.now() };
-  if (!(await loadTrack(k, at, true))) { playing = was; return; }
+  const requested = playing;
+  if (!(await loadTrack(k, at, true))) { if(playing===requested)playing = was; return; }
   c.last = id; touch(D.id); keepPos(); draw();
   try { await audio.play(); } catch (e) { paint(); }
 }
@@ -1931,8 +2486,7 @@ async function skip(d) {
   const q = playing; if (!q || q.mode !== "book" || !canSeek(q)) return;
   const k = q.k + d;
   if (k < 0) { audio.currentTime = 0; return; }
-  if (k >= q.list.length) { finishBook(q); return; }
-  if (d > 0) heard(q.list[q.k]);
+  if (k >= q.list.length) { if (q.list.length > 1) finishBook(q); return; }
   if (await loadTrack(k, 0)) { keepPos(); audio.play().catch(paint); }
 }
 const heard = (t) => { if (t && t.id) { const c = cprog(playing.disc); if (!c.heard[t.id]) c.heard[t.id] = today(); } };
@@ -1941,8 +2495,9 @@ function finishBook(q) {
   const c = cprog(q.disc), it = itemOf(q.item);
   delete c.at[q.item]; touch(q.disc); save();
   playing = null; audio.pause();
-  P.classList.add("hidden"); $("#tabs").classList.remove("hidden");
-  toast(`${it.title}, all heard`);
+  $("#app").inert = false; P.classList.add("hidden"); $("#tabs").classList.remove("hidden");
+  toast(q.list.every(t => c.heard[t.id]) ? it.title + ", all heard" : "End of " + it.title);
+  setTimeout(() => $("#app [data-next-item], #app [data-act=book]")?.focus(), 40);
   if (location.hash === `#/c/${encodeURIComponent(q.item)}`) route(); else location.hash = `#/c/${encodeURIComponent(q.item)}`;
 }
 function paint() {
@@ -2020,7 +2575,10 @@ const keepPos = () => {
   else { const s = discs.find((m) => m.id === q.disc).steps[q.i]; S.prog[q.disc].pos[s.id] = before(q) + (audio.currentTime || 0); }
   save();
 };
-function closePlayer() { audio.pause(); P.classList.add("hidden"); $("#tabs").classList.remove("hidden"); route(); }
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !P.classList.contains("hidden")) closePlayer();
+});
+function closePlayer() { keepPos(); audio.pause(); $("#app").inert = false; P.classList.add("hidden"); $("#tabs").classList.remove("hidden"); route(); $("#app [data-act=book], #app [data-act=play]")?.focus(); }
 audio.addEventListener("timeupdate", () => { paint(); if (Date.now() - lastSave > 4000) { lastSave = Date.now(); keepPos(); } });
 audio.addEventListener("play", () => {
   // After a long pause the player backs up a few seconds, so the listener finds the thread again.
@@ -2051,7 +2609,7 @@ audio.addEventListener("ended", async () => {
   }
   if (q.mode === "book") { finishBook(q); return; }
   const s = D.steps[q.i]; markDone(s);
-  P.classList.add("hidden"); $("#tabs").classList.remove("hidden");
+  $("#app").inert = false; P.classList.add("hidden"); $("#tabs").classList.remove("hidden");
   const ap = afterPanel(s);
   if (ap) location.hash = `#/p/${q.i}/${encodeURIComponent(ap.id)}`;
   else { location.hash = "#/"; route(); }
@@ -2069,7 +2627,22 @@ document.addEventListener("click", async (e) => {
   else if (a === "skip") skip(1);
   else if (a === "stopafter") { if (playing && playing.mode === "book") { playing.stopAfter = !playing.stopAfter; b.classList.toggle("on", playing.stopAfter); b.setAttribute("aria-pressed", String(playing.stopAfter)); } }
   else if (a === "close") closePlayer();
-  else if (a === "disc") $("#pickDisc").click();
+  else if (a === "disk") pickFile(false);
+  else if (a === "resumeFile") {reconnectId=S.filePlace?.id;pickFile(true);}
+  else if (a === "reconnect") await reconnect(b.dataset.id);
+  else if (a === "unlink"){
+    const id=b.dataset.id;
+    const entry=bookmarks().find(f=>f.id===id);
+    if(!entry || fromDisk(id))return;
+    if(entry.linked)try{await handleStore(id,null);}catch{return toast("Could not forget this link. Try again.");}
+    S.files=bookmarks().filter(f=>f.id!==id);
+    if(S.filePlace?.id===id)S.filePlace=S.files[0]||null;
+    if(!S.files.length && !discs.length)editing=false;
+    save();filePrompt();route();toast("Link forgotten · ZIP and listening place kept");
+  }
+  else if (a === "unmount") closeFile();
+  else if (a === "offline" && !fileOnly) $("#pickOffline").click();
+  else if (a === "disc") fileOnly ? pickFile(false) : selectZIP();
   else if (a === "media") $("#pickMedia").click();
   else if (a === "sample") trySample();
   else if (a === "sendplace") sendPlace();
@@ -2125,8 +2698,9 @@ function rememberReading() {
   readingTimer = setTimeout(save, 350);
 }
 window.addEventListener("scroll", rememberReading, { passive: true });
-window.addEventListener("pagehide", () => { if (reading) save(); });
+window.addEventListener("pagehide", () => { if (playing && fromDisk(playing.disc)) keepPos(); if (reading) save(); });
 function route(keep) {
+  filePrompt();
   const h = location.hash || "#/";
   const parts = h.slice(2).split("/").map(decodeURIComponent);
   const [view, a1, a2] = parts;
@@ -2137,7 +2711,7 @@ function route(keep) {
   let html, tab = "";
   const i = Number(a1);
   WC = null; // set again by vWork when this view is a workout
-  if (!D) html = view === "shelf" && discs.length ? vShelf() : vWelcome();
+  if (!D) html = bookmarks().length && !PV ? vShelf() : vWelcome();
   else if (view === "title") { html = bookplate(); tab = "today"; }
   else if (shelfOnly() && (!view || view === "step" || view === "p" || view === "steps" || (view === "c" && !a1))) { html = vColl(); tab = "coll"; }
   else if (!view) { html = vToday(); tab = "today"; }
@@ -2199,6 +2773,11 @@ async function pvLoad() {
   for (const [k, c] of picCache) { URL.revokeObjectURL(c.url); picCache.delete(k); }
   pvId = m.id; mem.discs.set(m.id, { manifest: m, file: "", loaded: Date.now() }); S.current = m.id;
   await loadState();
+  if(Number.isInteger(PV.section) && D.collection?.sections[PV.section]){
+    const sec=D.collection.sections[PV.section];
+    cprog().door=doorOf(sec,D.collection);
+    openGrp.add(D.id+"|"+PV.section);showAll=true;
+  }
 }
 if (PV === false) app.textContent = "";
 else if (PV) {
@@ -2208,7 +2787,23 @@ else if (PV) {
   window.vergerRefresh = () => pvLoad().then(() => route(true));
   pvLoad().then(() => { walk(location.hash || "#/"); route(); PV.ready(); }).catch((e) => { try { PV.failed((e && e.message) || String(e)); } catch (e2) {} });
 }
-else loadState().then(() => { walk(location.hash || "#/"); route(); }).catch(() => { app.textContent = "This browser can't store cartridges. Open Verger in Safari or Chrome."; });
+else if (storageFailure) importProblem(null,storageFailure,"Reading listening state");
+else if(window.opener && new URLSearchParams(location.search).has("studio")){
+  const sender=window.opener,token=new URLSearchParams(location.search).get("studio");
+  history.replaceState(null,"",location.pathname);
+  busy("Opening the packed copy…");
+  function receive(e){
+    if(e && (e.source!==sender||e.origin!==location.origin||e.data?.studioCopy!==token))return;
+    clearTimeout(timeout);window.removeEventListener("message",receive);window.opener=null;
+    busy();
+    if(e?.data.file instanceof File)mountFile(e.data.file,false);
+    else importProblem(null,Error("The packed ZIP is unavailable or changed. Return to Studio to repack, or choose the ZIP yourself."),"Opening Studio copy");
+  }
+  const timeout=setTimeout(()=>receive(),20000);
+  window.addEventListener("message",receive);
+  sender.postMessage({studioReady:token},location.origin);
+}
+else restoreLibrary().catch(error => importProblem(null,error,"Opening storage"));
 document.addEventListener("visibilitychange", () => { if (!document.hidden && P.classList.contains("hidden")) route(true); });
 })();
 </script>

@@ -55,7 +55,7 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   ok(st().prog.bib.pos.D1 === 60 && st().prog.bib.c.heard.t1, "place now counts the whole first chapter, and it's heard");
   au._t = 10; au.pause(); $('[data-act="close"]').click(); await wait(100);
   ok(st().prog.bib.pos.D1 === 70, "closing keeps the place across both chapters (70 s)");
-  ok(/resume/.test($("#app").textContent), "Today offers resume");
+  ok(/Resume ·/.test($("#app .len").textContent), "Today offers resume");
   $('[data-act="play"]').click(); await wait(150);
   ok(/2 of 2/.test($("#player .nowt").textContent), "resume comes back in the second chapter");
   await end();
@@ -77,7 +77,7 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   const rows = [...w.document.querySelectorAll("#app button.row")];
   ok(rows.length === 3 && rows[0].querySelector(".mark") && rows[1].querySelector(".mark") && !rows[2].querySelector(".mark"), "a book lists its chapters, heard ones ticked");
   rows[2].click(); await wait(150);
-  ok($("#player h2").textContent === "Genesis 3" && /3 of 3/.test($("#player .nowt").textContent) && !!$('[data-act="skip"]'), "a locked day's chapter plays freely from the shelf, with a Next button");
+  ok($("#player h2").textContent === "Genesis 3" && /3 of 3/.test($("#player .nowt").textContent) && $('[data-act="skip"]')?.textContent === "Finish", "a locked day's chapter plays freely from the shelf, with explicit Finish");
   au._t = 12; au.pause(); $('[data-act="close"]').click(); await wait(100);
   const at = st().prog.bib.c.at.B1;
   ok(at && at.k === 2 && at.t === 12 && st().prog.bib.c.last === "B1", "the book keeps its own place");
@@ -107,7 +107,7 @@ const ndc = { verger: 1, id: "ndc", title: "Ninety Days", pace: "daily", words: 
   $(".contcard button").click(); await wait(150);
   ok(au.currentTime === 12 || loads.length > 0, "Continue picks up the book");
   $('[data-act="skip"]').click(); await wait(150);
-  ok($("#player").classList.contains("hidden") && !st().prog.bib.c.at.B1 && st().prog.bib.c.heard.t3, "Next on the last chapter finishes the book");
+  ok($("#player").classList.contains("hidden") && !st().prog.bib.c.at.B1 && st().prog.bib.c.heard.t3, "Finish on the last chapter finishes the book");
   ok(/#\/c\/B1$/.test(w.location.hash) && /Genesis, all heard/.test($("#toast").textContent), "and comes back to the book: " + $("#toast").textContent);
   w.location.hash = "#/c"; await wait(100);
   ok(/Heard/.test($("#app .glist .row").textContent), "the book shows as heard");

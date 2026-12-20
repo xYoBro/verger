@@ -73,7 +73,7 @@ const text = (w) => w.document.querySelector("#app").textContent.replace(/\s+/g,
   w = await open([plan], { d: { done: {}, pos: {}, c: { at: { b1: { k: 1, t: 12, at: 5 } }, heard: { "d-t1": day(-1) }, last: "b1" } } }, "d");
   w.location.hash = "#/c"; await wait(100);
   t = text(w);
-  ok(!/Start here|Choose another/.test(t) && /Continue\s*Book One\s*Track 2/.test(t) && /Book Two/.test(t), "once anything is played from the shelf: Continue and the full list, as before");
+  ok(!/Start here|Choose another/.test(t) && /Continue · last position\s*Book One\s*Track 2/.test(t) && /Book Two/.test(t), "once anything is played from the shelf: Continue and the full list, as before");
 
   w = await open([plan], { d: { done: {}, pos: {}, c: { at: {}, heard: { "d-t1": day(-1), "d-t2": day(-1) }, last: "b1" } } }, "d");
   w.location.hash = "#/c"; await wait(100);
