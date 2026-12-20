@@ -43,6 +43,11 @@ ok(/date "Dec 10"/.test(C.check(Object.assign(JSON.parse(JSON.stringify(shelf)),
   ok(/Recordings/.test(text(w, "#app h1.big")) && /Home life/.test(text(w, "#app .eyebrow")), "it opens on its shelf, under its name");
   ok(/Start here/.test(text(w, "#app")) && /First snow/.test(text(w, ".contcard")), "Start here is the first item");
   w.document.querySelector('[data-act="allitems"]').click(); await wait(80);
+  ok(w.document.activeElement.matches('[data-act="allitems"]'), "disclosure retains focus after expansion");
+  w.location.hash = "#/c/i-r-0002"; await wait(120);
+  ok(w.document.activeElement.matches("h2.page-title"), "detail heading receives focus");
+  w.location.hash = "#/"; await wait(120);
+  ok(w.document.activeElement.hash === "#/c/i-r-0002", "return to the same archive recording");
   const rows = [...w.document.querySelectorAll("#app a.row")].map((r) => r.textContent.replace(/\s+/g, " ").trim());
   console.log(rows.join("\n"));
   ok(/First snow.*December 10, 2026/.test(rows[0]) && /Grace before dinner.*December 2026/.test(rows[1]) && /A bedtime story.*2025/.test(rows[2]), "each item shows its date in words");

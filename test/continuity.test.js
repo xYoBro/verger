@@ -78,6 +78,16 @@ function fixture(title, change) {
     await p.waitForSelector("#app [data-act=play],#app a[href='#/step/0']");
     assert.equal((await state()).prog[id].pos["d-001"], pos);
     console.log("PASS handle survived reload, no picker, position", pos);
+    await p.goto(url + "#/step/0");
+    await p.click("[data-act=play]");
+    await p.waitForFunction(() => !document.querySelector("audio").paused && document.querySelector("audio").readyState >= 2);
+    const resumed = await p.evaluate(() => document.querySelector("audio").currentTime);
+    assert(Math.abs(resumed - (pos - 3)) < 0.8, "resume near track end rewinds three seconds");
+    await p.keyboard.press("Escape");
+    console.log("PASS near-end resume", resumed);
+    // Let pagehide persist the real playback session before seeding separate history.
+    await p.reload();
+    await p.waitForSelector("#app [data-act=play],#app a[href='#/step/0']");
     await p.evaluate(() => {
       const s = JSON.parse(localStorage["verger.v1"]),
         d = new Date(),
@@ -107,9 +117,12 @@ function fixture(title, change) {
     console.log("PASS text + artwork revision carried date, position and book history");
     const other = await open("take.zip", "Another recording", "audio");
     assert(!(await state()).prog[other]?.done?.["d-001"]);
+    assert.equal((await state()).prog[other].pos["d-002"],8);
     const reordered = await open("order.zip", "Changed order", "order");
     assert(!(await state()).prog[reordered]?.done?.["d-001"]);
-    console.log("PASS changed audio or order did not inherit completion");
+    assert.equal((await state()).prog[reordered].pos["d-002"],8);
+    assert.equal((await state()).prog[reordered].c.at["b-1"].t,3);
+    console.log("PASS replacement cleared affected completion, reorder kept untouched step and book place");
     await p.evaluate(async () => {
       await (await navigator.storage.getDirectory()).removeEntry("order.zip");
     });
@@ -129,7 +142,7 @@ function fixture(title, change) {
     await p.waitForFunction(
       (id) =>
         JSON.parse(localStorage["verger.v1"]).current === id &&
-        location.hash === "#/title" &&
+        location.hash === "#/" &&
         document.querySelector("#busy").classList.contains("hidden"),
       reordered,
     );

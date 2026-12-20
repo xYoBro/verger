@@ -39,5 +39,10 @@ ok(doored([{ id: "sel", title: "Selections" }, { id: "books", title: "Every book
 ok(doored([{ id: "sel", title: "Selections" }, { id: "sel", title: "Again" }], "sel").errors.some((x) => /door 2 needs its own id/.test(x)), "two doors with one id: named");
 ok(doored([{ id: "sel", title: "Selections" }], "gone").warnings.some((x) => /names door "gone"/.test(x)), "a section naming a door that isn't there: a note");
 
+const partial = { verger:1, id:"partial", title:"Partial", steps:[{id:"one",title:"One",pendingAudio:true}] };
+ok(!C.check(partial,new Set()).errors.length, "pending step needs no MP3");
+partial.steps[0].audio="one.mp3";
+ok(C.check(partial,new Set()).errors.length>0, "pending cannot excuse a dangling audio reference");
+
 console.log(fails ? `${fails} failed` : "ALL PASS");
 process.exitCode = fails ? 1 : 0;

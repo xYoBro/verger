@@ -239,11 +239,16 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
     // reload: everything stays on the phone
     await passDays(1); await page.goto(URL0 + "#/"); await page.reload(); await page.waitForSelector("h1.big");
     ok(await page.isVisible('button[data-act="play"]'), "after reload: same disc, recording still here");
-    // the same disc loaded again keeps progress and added recordings
-    await clearToast(); await page.setInputFiles("#pickDisc", DISC2); await toast(/loaded/);
+    // The ZIP still omits the independently repaired recordings. Promotion
+    // must refuse it and leave the installed copy and its progress intact.
+    await clearToast(); await page.setInputFiles("#pickDisc", DISC2);
+    await page.waitForSelector("#importProblem:not(.hidden)");
+    const rejection = await page.innerText("#importProblem");
+    ok(/Previous copy kept/.test(rejection) && /is missing/.test(rejection), "incomplete replacement identifies the missing file and keeps the prior copy");
+    await page.click("#dismissImport");
     await page.waitForSelector('button[data-act="play"]');
-    ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("verger.v1")); return Object.keys(s.prog[s.current].done).length >= 1; }) && !/^Before/.test(await page.textContent(".dayno")), "loading the same disc again keeps the place");
-    ok(await page.isVisible('button[data-act="play"]'), "reload of the same disc keeps added recordings");
+    ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("verger.v1")); return Object.keys(s.prog[s.current].done).length >= 1; }) && !/^Before/.test(await page.textContent(".dayno")), "rejected incomplete update keeps the place");
+    ok(await page.isVisible('button[data-act="play"]'), "rejected incomplete update keeps added recordings");
 
     // library if the disc has one
     const tabs = await page.$$eval("nav.tabs a", (a) => a.map((x) => x.textContent));

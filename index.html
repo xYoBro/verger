@@ -54,7 +54,7 @@ h1.big{font:400 40px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
 .hero{padding-top:12vh}
 .hero:has(.front){padding-top:4vh}
 .play{margin:44px 0 0;display:flex;align-items:center;gap:18px}
-.play button.go{width:84px;height:84px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 5px 16px -11px var(--accent)}
+.play button.go{flex:none;width:84px;height:84px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 5px 16px -11px var(--accent)}
 .play button.go svg{width:30px;height:30px;margin-left:4px}
 .play .wait p{margin:0;font:400 20px/1.35 var(--serif);color:var(--ink2)}
 .carry{margin:6px 0 34px;padding-left:16px;border-left:2px solid var(--accent)}
@@ -539,7 +539,23 @@ function readProgress() {
   catch (error) { storageFailure = error; return {}; }
 }
 const S = Object.assign({ current: null, prog: {}, durs: {}, used: {}, noInstall: false }, PV == null ? readProgress() : {});
-const save = () => { if (PV == null && !storageFailure) localStorage.setItem(KEY, JSON.stringify(S)); };
+let savedShelf=JSON.stringify(S.files);
+const save = () => {
+  if (PV != null || storageFailure) return;
+  const live=readProgress();
+  if(storageFailure)return;
+  if(JSON.stringify(live.files)!==savedShelf && JSON.stringify(S.files)===savedShelf){
+    // This is still the old player. Save only its own checkpoint.
+    if(S.current && S.prog[S.current] && live.current!==S.current){
+      (live.prog ||= {})[S.current]=S.prog[S.current];
+      localStorage.setItem(KEY,JSON.stringify(live));
+    }
+    return;
+  }
+  for(const f of S.files||[])if(f.id!==S.current && live.prog?.[f.id])S.prog[f.id]=live.prog[f.id];
+  localStorage.setItem(KEY,JSON.stringify(S));
+  savedShelf=JSON.stringify(S.files);
+};
 const touch = (id) => { S.used = S.used || {}; S.used[id] = Date.now(); };
 let dbp;
 const db = () => dbp || (dbp = new Promise((res, rej) => {
@@ -650,6 +666,8 @@ function checkManifest(m) {
   if (!Array.isArray(m.steps) || (!m.steps.length && !shelfItems)) throw new Error("That cartridge has no steps.");
   const ids = new Set();
   for (const s of m.steps) { if (!s.id || ids.has(s.id)) throw new Error("Two steps share an id: " + s.id); ids.add(s.id); }
+  for (const s of m.steps) if (s.pendingAudio && (s.pendingAudio !== true || s.audio || s.tracks))
+    throw Error("An unfinished step cannot also reference audio.");
   m.words = Object.assign({ step: "Step", steps: "Steps", group: "Part", library: "Library", libraryTitle: "" }, m.words || {});
   m.groups = m.groups || []; m.library = m.library || []; m.pace = m.pace || "free";
   if (!["anywhere", "shelf", "nowhere"].includes(m.seek)) m.seek = m.pace === "daily" ? "shelf" : "anywhere"; // who may drag the ring and skip ahead
@@ -697,7 +715,7 @@ async function installEdition(record, prefix, count) {
   return new Promise((resolve, reject) => {
     const t = database.transaction(["discs", "media"], "readwrite");
     const media = t.objectStore("media"), discs = t.objectStore("discs");
-    t.oncomplete = resolve;
+    t.oncomplete = () => resolve(old.result?.listeningMap);
     let missing, cause;
     t.onerror = e => { cause ||= e.target.error; };
     t.onabort = () => reject(missing || cause || t.error || Error("Incomplete update."));
@@ -707,6 +725,19 @@ async function installEdition(record, prefix, count) {
       // Only audio still referenced by the incoming edition can prevent an update.
       const was = new Map(old.result ? editionAudio(old.result.manifest).map(t => [t.key,t.src]) : []);
       const incoming = new Set(record.packed);
+      // A partial update must never displace a playable installed step.
+      for (const s of record.manifest.steps) {
+        if (!s.pendingAudio) continue;
+        const src = was.get("step/"+s.id);
+        if (!src) continue;
+        const exists = media.count(id + "/" + src);
+        exists.onsuccess = () => {
+          if (!exists.result || missing) return;
+          missing = Error((s.title || s.id) + " is unfinished. Open the partial ZIP directly or use a complete update.");
+          missing.name = "MissingMediaError";
+          t.abort();
+        };
+      }
       for (const track of editionAudio(record.manifest)) {
         if (incoming.has(track.src)) continue;
         for (const src of new Set([track.src,was.get(track.key)].filter(Boolean))) {
@@ -714,6 +745,7 @@ async function installEdition(record, prefix, count) {
           exists.onsuccess = () => {
             if (!exists.result || missing) return;
             missing = Error(track.title + " is missing " + track.src + ". Load the complete ZIP.");
+            missing.name = "MissingMediaError";
             t.abort();
           };
         }
@@ -828,6 +860,44 @@ function closedRows(){
 }
 // Only a matching cartridge ID, pacing, ordered references and unchanged
 // recording payloads allow a progress copy. Artwork, labels and prose may vary.
+// Keep only identity and ZIP directory facts. Never read the audio into memory to compare editions.
+function listeningMap(m, entries) {
+  const hints=new Map([...(m.tracks||[]).map(t=>["track/"+t.id,t.audioIdentity]), ...m.steps.map(s=>["step/"+s.id,s.audioIdentity])]);
+  const media=editionAudio(m).map(({key,src})=>{
+    const entry=entries[src], hint=hints.get(key);
+    const frames=hint && hint.crc===entry?.crc && /^[a-f0-9]{64}$/i.test(hint.frames) ? hint.frames : null;
+    return [key,entry ? [entry.size,entry.crc,frames] : null];
+  });
+  return { id:m.id, media, steps:m.steps.map(s=>[s.id,s.audio ? ["step/"+s.id] : (s.tracks||[]).map(t=>"track/"+t)]),
+    books:(m.collection?.sections||[]).flatMap(s=>(s.items||[]).map(it=>[it.id,it.tracks])) };
+}
+function carryPlace(place, old, next) {
+  if (!place || !old || old.id!==next.id) return null;
+  const was=new Map(old.media), now=new Map(next.media), steps=new Map(old.steps);
+  const same=k=>{
+    const a=was.get(k), b=now.get(k);
+    return a && b && ((a[0]===b[0] && a[1]===b[1]) || (a[2] && a[2]===b[2]));
+  };
+  const p={done:{},pos:{}};
+  for(const [id,keys] of next.steps){
+    if (!keys.length || JSON.stringify(steps.get(id))!==JSON.stringify(keys) || !keys.every(same)) continue;
+    if(place.done?.[id])p.done[id]=place.done[id];
+    if(place.pos?.[id]>0)p.pos[id]=place.pos[id];
+  }
+  if(place.c){
+    const books=new Map(old.books), c=p.c={at:{},heard:{},last:null};
+    for(const [id,date] of Object.entries(place.c.heard||{}))if(same("track/"+id))c.heard[id]=date;
+    for(const [id,tracks] of next.books){
+      const at=place.c.at?.[id], before=books.get(id);
+      if(!before)continue;
+      const tid=at && before[at.k], k=tracks.indexOf(tid);
+      if(k>=0 && tracks.lastIndexOf(tid)===k && same("track/"+tid))c.at[id]={...at,k};
+      if(place.c.last===id && (c.at[id] || (!at && tracks.every(t=>c.heard[t]))))c.last=id;
+    }
+  }
+  return p;
+}
+
 async function continuityKey(m,entries){
   const audio=editionAudio(m).map(t=>[t.key,entries[t.src].size,entries[t.src].crc]).sort((a,b)=>a[0].localeCompare(b[0]));
   const steps=m.steps.map(s=>[s.id,s.tracks||[],!!s.audio]);
@@ -921,11 +991,19 @@ async function mountFile(file,resume){
     rec.previous=fromDisk(S.current)?disk.previous:S.current;
     const old={current:S.current,filePlace:S.filePlace,files:S.files};
     const prior=bookmarks(),handle=selectedHandles.get(file);
-    const source=!S.prog[id] && rec.continuity && prior.find(f=>f.continuity===rec.continuity && S.prog[f.id]);
-    if(source){
+    // Only consult the last edition of the same work. Never revive a position
+    // from an older, previously replaced take, or overwrite an explicit restart.
+    const map=listeningMap({...rec.manifest,id:rec.originalID},rec.entries);
+    const source=!S.prog[id] && prior.find(f=>f.originalID===rec.originalID);
+    let carried;
+    if(source && S.prog[source.id]){
       const p=S.prog[source.id];
-      S.prog[id]=JSON.parse(JSON.stringify({done:p.done||{},pos:p.pos||{},c:p.c}));
+      carried=rec.continuity && source.continuity===rec.continuity
+        ? JSON.parse(JSON.stringify({done:p.done||{},pos:p.pos||{},c:p.c}))
+        : carryPlace(p,await handleStore("places/"+source.id).catch(()=>null),map);
     }
+    await handleStore("places/"+id,map).catch(()=>{});
+    if(carried)S.prog[id]=carried;
     const linked=handle ? await handleStore(id,handle).then(()=>true,()=>false) : false;
     const entry={id,originalID:rec.originalID,title:rec.manifest.title,name:file.name,version:rec.manifest.version,linked,continuity:rec.continuity};
     S.files=[entry,...prior.filter(f=>f.id!==id)];
@@ -942,7 +1020,7 @@ async function mountFile(file,resume){
     editing=false;
     location.hash=(!S.prog[id] && (D.cover||D.dedication))?"#/title":"#/";
     route();
-    toast(source?"Updated ZIP · Listening place carried over":linked?"Reading from ZIP · File link saved":"Reading from ZIP · Select it again to resume");
+    toast(carried?"Updated ZIP · Kept progress for unchanged audio":linked?"Reading from ZIP · File link saved":"Reading from ZIP · Select it again to resume");
   }catch(e){if(resume&&reconnectId)unavailable.add(reconnectId);importProblem(file,e,e.name==="QuotaExceededError"?"Saving listening state":"Opening file");}
   finally{busy();openingFile=false;}
 }
@@ -1015,7 +1093,8 @@ function importProblem(file, error, phase, kept = false, committed = false, stat
   $("#openDirect").hidden=!(name==="QuotaExceededError"&&!committed&&file&&!direct&&phase!=="Saving listening state");
   quotaFile=$("#openDirect").hidden ? null : file;
   const archive = direct || phase === "Reading ZIP" || phase === "Decoding entry" || phase === "Checking audio";
-  const message = phase === "Reading listening state" && name === "SyntaxError" ? "Saved listening data could not be read. Keep the existing site data for recovery."
+  const message = name === "MissingMediaError" ? "This ZIP leaves out a recording you already have."
+    : phase === "Reading listening state" && name === "SyntaxError" ? "Saved listening data could not be read. Keep the existing site data for recovery."
     : !$("#openDirect").hidden ? "The offline copy reached the browser storage limit. Read this ZIP directly without copying it. Select it again after reopening Verger."
     : archive ? "Check that the complete cartridge is downloaded and readable."
     : name === "QuotaExceededError" ? "This browser reported a website storage limit. Available disk space can be different. Check site storage in a regular browser window."
@@ -1026,7 +1105,7 @@ function importProblem(file, error, phase, kept = false, committed = false, stat
   const text = [file ? file.name + (committed ? " was installed." : " could not be loaded.") : "Cannot open the library.",
     action, message, phase + " · " + name + (reason ? " — " + reason : "")].filter(Boolean).join("\n");
   // Keep raw browser messages local. They can include file names and other private text.
-  const diagnostic = ["Verger 53",phase,/^[a-zA-Z]+Error$/.test(name) ? name : "Error",
+  const diagnostic = ["Verger 57",phase,/^[a-zA-Z]+Error$/.test(name) ? name : "Error",
     Number.isInteger(error?.code) ? "code " + error.code : "",
     stats && "entry " + stats.index + "/" + stats.total,
     stats && "expanded " + stats.expanded + " B",
@@ -1110,8 +1189,20 @@ async function importDisc(file, quiet, prefix) {
     }
     phase = "Promoting edition";
     busy("Installing cartridge…");
-    await installEdition({ manifest: m, file: file.name, loaded: Date.now(), packed: names, bytes: stats.staged }, prefix, names.length);
+    const nextMap=listeningMap(m,ents);
+    const oldMap=await installEdition({ listeningMap:nextMap, manifest: m, file: file.name, loaded: Date.now(), packed: names, bytes: stats.staged }, prefix, names.length);
     committed = true; phase = "Saving listening state";
+    if(oldMap && S.prog[m.id]){
+      const place=S.prog[m.id], kept=carryPlace(place,oldMap,nextMap);
+      // The installed edition owns a single progress record. Only clear keys
+      // we know belonged to an audio step. Keep page and legacy data intact.
+      for(const [id,keys] of oldMap.steps){
+        if(!keys.length)continue;
+        if(!kept?.done[id])delete place.done[id];
+        if(!kept?.pos[id])delete place.pos[id];
+      }
+      if(kept?.c)place.c=kept.c;
+    }
     for (const key of Object.keys(S.durs)) if (key.startsWith(m.id + "/")) delete S.durs[key];
     for (const [k, c] of picCache) if (k.startsWith(m.id + "/")) { URL.revokeObjectURL(c.url); picCache.delete(k); }   // a new copy may carry new pictures
     if (PV == null && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -1336,7 +1427,7 @@ function busy(msg) { const b = $("#busy"); b.textContent = msg || ""; b.classLis
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const idx = (id) => D.steps.findIndex((s) => s.id === id);
-const nextIdx = () => D.steps.findIndex((s) => !prog().done[s.id]);
+const nextIdx = () => D.steps.findIndex((s) => !s.pendingAudio && !prog().done[s.id]);
 const doneToday = () => D.steps.filter((s) => prog().done[s.id] === today());
 // Daily pace: the next step opens the day after the last one was done, later steps a day apart.
 // waitDays is 0 when step i is open, or how many days until it opens.
@@ -1344,7 +1435,7 @@ const waitDays = (i) => {
   if (PV && PV.step === i) return 0;
   if (D.pace !== "daily" || prog().done[D.steps[i].id]) return 0;
   const nx = nextIdx(); if (nx < 0) return 0;
-  const ahead = D.steps.slice(nx, i).filter((x) => !prog().done[x.id]).length;
+  const ahead = D.steps.slice(nx, i).filter((x) => !x.pendingAudio && !prog().done[x.id]).length;
   return ahead + (doneToday().length ? 1 : 0);
 };
 // What to carry from a finished day: the cartridge's own line for it, or the last question it closed with.
@@ -1356,7 +1447,7 @@ const awayDays = () => {
   const [y, m, d] = ds[ds.length - 1].split("-").map(Number), t = new Date();
   return Math.max(0, Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(y, m - 1, d)) / 864e5) - 1);
 };
-const markDone = (s) => { if (!prog().done[s.id]) prog().done[s.id] = today(); delete prog().pos[s.id]; touch(D.id); save(); }; // hearing a finished step again keeps the day it was first finished, so it can't hold back today's step
+const markDone = (s) => { if (s.pendingAudio) return; if (!prog().done[s.id]) prog().done[s.id] = today(); delete prog().pos[s.id]; touch(D.id); save(); }; // hearing a finished step again keeps the day it was first finished, so it can't hold back today's step
 const groupOf = (s) => D.groups.findIndex((g) => g.id === s.group);
 const groupLabel = (s) => { const i = groupOf(s); return i < 0 ? D.title : `${D.words.group} ${i + 1} · ${D.groups[i].title}`; };
 // A step plays one recording (audio) or several in a row (tracks).
@@ -1596,13 +1687,14 @@ function stepCard(i, opts = {}) {
   const s = D.steps[i], p = prog();
   let action;
   const wait = waitDays(i) > 0;
-  if (wait) action = `<div class="wait"><p>${esc(waitLine(i))}</p></div>`;
+  if (s.pendingAudio) action = '<div class="wait"><p>Recording pending. Open a later copy to listen.</p></div>';
+  else if (wait) action = `<div class="wait"><p>${esc(waitLine(i))}</p></div>`;
   else if (hasAudio(s)) action = `<button class="go" data-act="play" data-i="${i}" aria-label="${p.pos[s.id] ? "Resume" : "Play"} ${esc(s.label)}">${ICON.play}</button><span class="len">${p.pos[s.id] ? "Resume" : "Play"} · ${esc(lenLabel(s))}</span>`;
   else if (wantsAudio(s)) action = PV ? `<p class="pvnone">Not recorded yet</p>` : repairHint(srcsOf(s)) + `<button class="pill" data-act="media">${s.tracks && s.tracks.length > 1 ? "Add recordings" : "Add recording"}</button>`;
   else if (p.done[s.id]) action = "";
   else if (startPanel(s)) { const sp = startPanel(s), w = p.w; action = `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(sp.id)}">${w && w.key === s.id + "/" + sp.id && w.day === today() && w.k > 0 ? "Carry on" : "Start"}</a>`; }
   else action = afterPanel(s) ? `<a class="pill btn" style="width:auto;margin:0;padding:0 30px" href="#/p/${i}/${esc(afterPanel(s).id)}">Done</a>` : `<button class="pill" data-act="done" data-i="${i}">Done</button>`;
-  if (s.provenance === "imported" || s.recording?.imported) action += '<p class="aim">Includes imported audio · no live reading verification</p>';
+  const imported = s.provenance === "imported" || s.recording?.imported;
   const hide = p.done[s.id] || !startPanel(s) ? [] : [startPanel(s).id, ...pageIds(s)];
   const rows = wait ? [] : (s.panels || []).filter((pn) => !hide.includes(pn.id)).map((pn) => `<a class="row" href="#/p/${i}/${encodeURIComponent(pn.id)}"><span class="l">${esc(pn.title)}</span><span class="r">${esc(pn.hint || "")}${ICON.chev}</span></a>`);
   if (!wait) for (const l of s.links || []) rows.push(`<a class="row" href="${target(l.to)}"><span class="l">${esc(l.text)}</span><span class="r">${ICON.chev}</span></a>`);
@@ -1614,6 +1706,7 @@ function stepCard(i, opts = {}) {
     ${s.aim ? `<p class="aim">${inline(s.aim)}</p>` : ""}
     ${!wait && s.blocks ? `<div class="blocks step-blocks">${blocks(s.blocks)}</div>` : ""}
     ${action ? `<div class="play">${action}</div>` : ""}
+    ${imported ? '<p class="aim">Includes imported audio · no live reading verification</p>' : ""}
     ${rows.length ? `<div class="rows">${rows.join("")}</div>` : ""}`;
 }
 // The stretch of the path around step i: its group, or a window of steps when there are no groups.
@@ -1659,7 +1752,7 @@ function vWelcome() {
 // line under Today, most recently used first. Nothing shows for anyone using one cartridge.
 function alsoToday() {
   const open = discs.filter((m) => D && m.id !== D.id).map((m) => {
-    const p = S.prog[m.id] || { done: {} }, i = m.steps.findIndex((s) => !p.done[s.id]);
+    const p = S.prog[m.id] || { done: {} }, i = m.steps.findIndex((s) => !s.pendingAudio && !p.done[s.id]);
     if (i < 0 || !m.steps.some((s) => p.done[s.id]) || Object.values(p.done).includes(today())) return null;
     const s = m.steps[i];
     return { m, label: s.label || `${(m.words && m.words.step) || "Step"} ${i + 1}`, used: (S.used || {})[m.id] || 0 };
@@ -1674,6 +1767,9 @@ function paceChoice() {
 function vToday() {
   const n = nextIdx(), dt = doneToday();
   const sw = discs.length > 1 ? `<a class="switch" href="#/shelf">${esc(D.title)}${ICON.chev}</a>` : "";
+  if (n < 0 && D.steps.some(s=>s.pendingAudio)) {
+    return `<div class="hero">${sw}<h1 class="big">${esc(D.title)}</h1><p class="aim">No more steps are ready in this copy. Open a later copy for the remaining recordings.</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a></div>`;
+  }
   if (n < 0) {
     const e = D.end || {};
     return `<div class="hero">${D.cover ? plate(D.cover) : ""}${sw || `<div class="eyebrow">${esc(D.title)}</div>`}<h1 class="big" style="margin-top:14px">${esc(e.title || "All done.")}</h1>
@@ -1685,7 +1781,9 @@ function vToday() {
   const top = back || (last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>${D.pace === "daily" && carryOf(last) ? `<div class="carry"><div class="eyebrow">Sit with this until tomorrow</div><p>${inline(carryOf(last))}</p></div>` : ""}` : "");
   const eyebrow = waitDays(n)>0 ? "Tomorrow" : prog().pos[D.steps[n].id] ? "Your place" : last ? "Next" : null;
   const illustrated = !!stepArt(n);
-  return `<div class="hero">${illustrated ? "" : sw + top}${stepCard(n, { eyebrow, afterArt: illustrated ? top : "", switchLink: illustrated ? sw : "", today: true })}${paceChoice()}${alsoToday()}</div>`;
+  const paused = D.steps.findIndex((s,i)=>i!==n && !prog().done[s.id] && prog().pos[s.id]>0 && !waitDays(i));
+  const resume = paused<0 ? "" : `<a class="btn quiet" href="#/step/${paused}">Open saved place · ${esc(D.steps[paused].title)}</a>`;
+  return `<div class="hero">${illustrated ? "" : sw + top}${stepCard(n, { eyebrow, afterArt: illustrated ? top : "", switchLink: illustrated ? sw : "", today: true })}${resume}${paceChoice()}${alsoToday()}</div>`;
 }
 function vStep(i) { return `${backLink("#/steps", D.words.steps)}<div style="padding-top:4vh">${stepCard(i)}</div>`; }
 function vPanel(i, pid) {
@@ -1931,8 +2029,8 @@ function trail2(steps, key, nx, p) {
     const i = idx(s.id), [x, y] = P(k), st = p.done[s.id] ? "done" : i === nx ? "now" : "";
     const lx = (x / TW) * 100, ly = (y / H) * 100, left = sides[k] === "l", gap = st === "now" ? 34 : 28;
     const pos = left ? `left:0;right:calc(${(100 - lx).toFixed(2)}% + ${gap}px)` : `left:calc(${lx.toFixed(2)}% + ${gap}px);right:0`;
-    return `<a class="tn ${st}" href="#/step/${i}" style="left:${lx.toFixed(2)}%;top:${ly.toFixed(2)}%" aria-label="${esc(`${s.label}, ${s.title}${waitDays(i) > 0 ? ", " + waitLine(i) : ""}${st === "done" ? ", done" : st === "now" ? ", next" : ""}`)}"><span class="nd">${esc(s.short || i + 1)}</span></a>
-      <a class="lb ${left ? "l" : ""} ${st}" href="#/step/${i}" tabindex="-1" aria-hidden="true" style="${pos};top:${ly.toFixed(2)}%"><small>${st === "now" ? "Next · " : ""}${esc(s.label)}</small>${esc(s.title)}</a>`;
+    return `<a class="tn ${st}" href="#/step/${i}" style="left:${lx.toFixed(2)}%;top:${ly.toFixed(2)}%" aria-label="${esc(`${s.label}, ${s.title}${s.pendingAudio ? ", recording pending" : waitDays(i) > 0 ? ", " + waitLine(i) : ""}${st === "done" ? ", done" : st === "now" ? ", next" : ""}`)}"><span class="nd">${esc(s.short || i + 1)}</span></a>
+      <a class="lb ${left ? "l" : ""} ${st}" href="#/step/${i}" tabindex="-1" aria-hidden="true" style="${pos};top:${ly.toFixed(2)}%"><small>${st === "now" ? "Next · " : ""}${esc(s.label)}${s.pendingAudio ? " · Pending" : ""}</small>${esc(s.title)}</a>`;
   }).join("");
   return `<div class="tw" style="aspect-ratio:${TW}/${H}"><svg viewBox="0 0 ${TW} ${H}" aria-hidden="true">${paths}</svg>${nodes}</div>`;
 }
@@ -2024,8 +2122,11 @@ function vColl() {
   }
   const row = (it) => {
     const us = unitsOf(it), n = us.length, h = us.filter((u) => u.every((id) => c.heard[id])).length;
+    const missing = !PV && it.tracks.some(t => !have.has(trackOf(t).src));
     const r = h === n ? "Heard" : h ? `${h} of ${n} heard` : allOne ? "" : `${n} ${n === 1 ? C.unit : C.units}`; // where every item is one, the count says nothing
-    return `<a class="row${memo}" href="#/c/${encodeURIComponent(it.id)}"><span class="l">${esc(it.title)}${it.date ? `<small>${esc(dayName(it.date))}</small>` : ""}</span><span class="r">${esc(r)}${ICON.chev}</span></a>`;
+    const title = `<span class="l">${esc(it.title)}${it.date ? `<small>${esc(dayName(it.date))}</small>` : ""}</span>`;
+    const label = missing ? `<span style="min-width:0;overflow-wrap:anywhere">${title}<small style="display:block;color:var(--ink);font-size:1rem">Missing audio</small></span>` : title;
+    return `<a class="row${memo}" href="#/c/${encodeURIComponent(it.id)}">${label}<span class="r">${esc(r)}${ICON.chev}</span></a>`;
   };
   if (!fold) return head + cont + C.sections.map((sec) => `${sec.title ? `<div class="sect">${esc(sec.title)}</div>` : ""}<div class="glist" style="border-top:1px solid var(--line)">${(sec.items || []).map(row).join("")}</div>`).join("");
   const door = byDoor ? doors.find((d) => d.id === c.door) || doors[0] : null;
@@ -2248,8 +2349,8 @@ function vShelf() {
       if (last) return { n, rank: 1, line: `Continue: ${last.title}` };
       return { n, rank: n ? 1 : 2, line: items.length ? `Begins with ${items[0].title}` : "" };
     }
-    const p = S.prog[m.id] || { done: {} }, n = m.steps.filter((s) => p.done[s.id]).length, i = m.steps.findIndex((s) => !p.done[s.id]);
-    if (i < 0) return { n, rank: 3, line: "Finished" };
+    const p = S.prog[m.id] || { done: {} }, n = m.steps.filter((s) => p.done[s.id]).length, i = m.steps.findIndex((s) => !s.pendingAudio && !p.done[s.id]);
+    if (i < 0) return { n, rank: 3, line: m.steps.some(s=>s.pendingAudio) ? "More recordings pending" : "Finished" };
     const s = m.steps[i], l = `${s.label || `${(m.words && m.words.step) || "Step"} ${i + 1}`} · ${s.title}`;
     const soon = m.pace === "daily" && Object.values(p.done).includes(today()) ? ", opens tomorrow" : "";
     return { n, rank: n ? 1 : 2, line: n ? `Next: ${l}${soon}` : `Begins with ${l}` };
@@ -2325,7 +2426,7 @@ async function loadTrack(k, at, back) {
     if (curURL) URL.revokeObjectURL(curURL);
     audio.pause(); curURL = u; curId = t.key; curCtx = q.ctx; audio.src = u; audio.load();
     // Picking up a saved place (back) starts a few seconds early, so the listener hears the end of the thought again.
-    if (at) audio.addEventListener("loadedmetadata", () => { if (at < audio.duration - 5) audio.currentTime = back ? Math.max(0, at - BACKUP) : at; }, { once: true });
+    if (at) audio.addEventListener("loadedmetadata", () => { if (curURL === u && playing === q && audio.duration > 0) audio.currentTime = Math.min(back ? Math.max(0, at - BACKUP) : at, Math.max(0, audio.duration - 0.05)); }, { once: true });
     pausedAt = 0;
   }
   q.k = k; session(); head(); readAhead();
@@ -2635,6 +2736,7 @@ document.addEventListener("click", async (e) => {
     const entry=bookmarks().find(f=>f.id===id);
     if(!entry || fromDisk(id))return;
     if(entry.linked)try{await handleStore(id,null);}catch{return toast("Could not forget this link. Try again.");}
+    await handleStore("places/"+id,null).catch(()=>{});
     S.files=bookmarks().filter(f=>f.id!==id);
     if(S.filePlace?.id===id)S.filePlace=S.files[0]||null;
     if(!S.files.length && !discs.length)editing=false;
@@ -2652,9 +2754,9 @@ document.addEventListener("click", async (e) => {
   else if (a === "restoreJourney") switchJourney(i);
   else if (a === "edit") { editing = !editing; route(true); }
   else if (a === "finished") { showDone = !showDone; route(true); }
-  else if (a === "allitems") { showAll = !showAll; route(true); }
-  else if (a === "door") { cprog().door = b.dataset.id; save(); route(true); }
-  else if (a === "grp") { const k = `${D.id}|${b.dataset.k}`; openGrp.has(k) ? openGrp.delete(k) : openGrp.add(k); route(true); }
+  else if (a === "allitems") { showAll = !showAll; archiveToggle(b); }
+  else if (a === "door") { cprog().door = b.dataset.id; save(); archiveToggle(b); }
+  else if (a === "grp") { const k = `${D.id}|${b.dataset.k}`; openGrp.has(k) ? openGrp.delete(k) : openGrp.add(k); archiveToggle(b); }
   else if (a === "remind") remindMe();
   else if (a === "stage") { const box = app.querySelector(".stages"); box.scrollTo({ left: Number(b.dataset.to) * box.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   else if (a === "done") { if (waitDays(i) > 0) return; markDone(D.steps[i]); if (location.hash === "#/") route(); else location.hash = "#/"; }
@@ -2699,6 +2801,15 @@ function rememberReading() {
 }
 window.addEventListener("scroll", rememberReading, { passive: true });
 window.addEventListener("pagehide", () => { if (playing && fromDisk(playing.disc)) keepPos(); if (reading) save(); });
+// Preserve the keyboard anchor across the collection's DOM replacement.
+let archiveOrigin;
+function archiveToggle(button) {
+  const {act,id,k} = button.dataset;
+  route(true);
+  [...app.querySelectorAll("button[data-act]")].find(el =>
+    el.dataset.act === act && el.dataset.id === id && el.dataset.k === k
+  )?.focus({preventScroll:true});
+}
 function route(keep) {
   filePrompt();
   const h = location.hash || "#/";
@@ -2747,6 +2858,20 @@ function route(keep) {
   const savedY = reading?.progress.reading?.[readKey]?.y;
   if (was) window.scrollTo(0, was.y);
   else if (arrived && savedY) window.scrollTo(0, savedY);
+  if (arrived && D && tab === "coll") {
+    const title = app.querySelector(".page-title,h1,h2");
+    if (view === "c" && a1) {
+      if (lastHash === "#/" || lastHash === "#/c") archiveOrigin = {disc:D.id, hash:h};
+      if (title) { title.tabIndex = -1; title.focus({preventScroll:true}); }
+    } else if (archiveOrigin?.disc === D.id && lastHash.startsWith("#/c/")) {
+      const row = [...app.querySelectorAll("a.row")].find(el => el.hash === archiveOrigin.hash);
+      const to = row || title || app;
+      if (!row) to.tabIndex = -1;
+      to.focus({preventScroll:true});
+      if (row && row.scrollIntoView) row.scrollIntoView({block:"nearest"});
+      archiveOrigin = null;
+    }
+  }
   lastHash = h;
 }
 window.addEventListener("hashchange", () => {

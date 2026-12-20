@@ -58,6 +58,10 @@ while any are missing), and pick the audio files. A file is matched to its step 
 Loading a newer version of the same cartridge (same `id`) keeps your place and any
 recordings you added.
 
+For updates of the same cartridge, Verger matches stable reading and track IDs and audio. Renaming or moving a step can retain its place. Replacing the audio resets that step. A paused book chapter follows its track within the same item. Daily limits still apply. A separate cartridge ID starts fresh.
+
+File-backed copies keep separate bookmarks. When a new ZIP opens, Verger can copy matching progress from the last opened edition. This uses a small local index of IDs and ZIP directory facts, without storing the media. Older file bookmarks without this index need an exact continuity match or reopening the earlier ZIP first. Sacristan can include an optional fingerprint of MP3 frames to distinguish a metadata edit from a new recording. It conveys no proof of authorship.
+
 To carry on another device: **Cartridges**, then **About this cartridge**, then **Move my place to another device**, then
 **Send my place** (AirDrop works well). On the new device tap **Load a cartridge** and
 pick the cartridge and the place file together. Recordings you added stay on each

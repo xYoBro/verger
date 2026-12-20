@@ -124,7 +124,7 @@ async function stats(p) {
       window.writes = 0;
       const tx = IDBDatabase.prototype.transaction;
       IDBDatabase.prototype.transaction = function (stores, mode, ...args) {
-        if (mode === "readwrite") window.writes++;
+        if (mode === "readwrite" && this.name !== "verger-file-links") window.writes++;
         return tx.call(this, stores, mode, ...args);
       };
       const read = Blob.prototype.arrayBuffer;
@@ -173,7 +173,7 @@ async function stats(p) {
       await play();
       await p.keyboard.press("Escape");
       assert.equal(await p.evaluate(() => window.writes), 0);
-      console.log("PASS automatic by expanded size, no database writes", await stats(p));
+      console.log("PASS automatic by expanded size, no media database writes", await stats(p));
       await visit("shelf");
       await p.click("[data-act=unmount]");
       await see("Select the same ZIP to resume");
@@ -236,7 +236,7 @@ async function stats(p) {
       await p.click("#openDirect");
       await see("A book from disk");
       assert.equal(await p.evaluate(() => window.writes), writes);
-      console.log("PASS quota to file with no picker or storage writes");
+      console.log("PASS quota to file with no picker or media writes");
     }
     await see("A book from disk");
     await p.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0));

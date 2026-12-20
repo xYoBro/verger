@@ -39,6 +39,7 @@ function check(manifest, files) {
     }
   };
   for (const s of m.steps) {
+    if (s.pendingAudio && (s.pendingAudio !== true || s.audio || s.tracks)) errors.push(s.id + ": unfinished step also declares audio.");
     if (s.group && !groups.has(s.group)) errors.push(`${s.id}: its group "${s.group}" isn't in groups.`);
     for (const src of s.audio ? [s.audio] : []) if (!has(src)) warnings.push(`${s.id}: ${src} isn't in the zip yet (it can be added on the phone).`);
     blocks(s.blocks, s.id);
