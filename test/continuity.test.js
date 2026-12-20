@@ -129,6 +129,10 @@ function fixture(title, change) {
     await p.reload();
     await p.waitForSelector("[data-act=reconnect]");
     assert.equal(await p.locator("[data-act=reconnect]").count(), 4);
+    const descriptions=await p.locator("[data-act=reconnect]").allInnerTexts();
+    assert(descriptions.every(s=>s.includes("Last used")&&s.includes("Edition dated")));
+    assert.equal(descriptions.filter(s=>s.includes("Last ZIP opened")).length,1);
+    console.log("PASS four saved ZIPs show dates and one last-opened indicator");
     await p.screenshot({ path: path.join(out, "missing.png"), fullPage: true });
     await put("wrong.zip", fixture("Wrong"));
     await p.click('[data-act=reconnect][data-id="' + reordered + '"]');

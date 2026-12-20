@@ -30,8 +30,10 @@ const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") 
   await page.addInitScript(() => { navigator.audioSession = { type: "auto" }; navigator.vibrate = (p) => { window.__buzz = p; return true; }; });
   await page.goto(URL0); await page.waitForSelector(".wordmark");
   await page.setInputFiles("#pickDisc", badPath);
-  ok(/shows a page that isn't there/.test(await toast(/page|loaded/)), "a move naming a missing page is turned away plainly");
-  await page.evaluate(() => { document.querySelector("#toast").textContent = ""; });
+  const problem=page.locator("#importProblem:not(.hidden)");
+  await problem.waitFor();
+  ok(/shows a page that isn't there/.test(await problem.innerText()), "a move naming a missing page is turned away plainly");
+  await page.click("#dismissImport");
   await page.setInputFiles("#pickDisc", zipPath); await toast(/loaded/);
   await page.waitForSelector("h1.big");
   let t = await text();
@@ -48,7 +50,16 @@ const results = []; const ok = (c, m) => { results.push((c ? "PASS " : "FAIL ") 
   await page.click('[data-act="wnext"]'); await page.waitForSelector(".wring");
   t = await text();
   ok(/Next\s*Squat\s*Set 2 of 2/i.test(t) && /Feet shoulder width/.test(t) && await page.isVisible('[data-act="wskip"]'), "rest: ring, what's next, the page, Skip rest");
-  ok(await page.evaluate(() => { const a = document.querySelector("#audio"); return a.src.startsWith("blob:") && !a.paused; }), "rest: the timing sound plays (keeps time with the screen off)");
+  ok(await page.evaluate(() => { const a = document.querySelector("#audio"); return a.src.startsWith("blob:") && !a.paused; }), "rest: timing media is playing in the page");
+  const bell=await page.evaluate(async()=>{
+    const data=await (await fetch(document.querySelector("#audio").src)).arrayBuffer();
+    const pcm=await new OfflineAudioContext(1,1,12000).decodeAudioData(data);
+    const samples=pcm.getChannelData(0);
+    return {seconds:pcm.duration,first:samples.findIndex(x=>Math.abs(x)>0.001)/pcm.sampleRate,
+      peak:samples.reduce((v,x)=>Math.max(v,Math.abs(x)),0)};
+  });
+  console.log("Decoded bell",bell);
+  ok(bell.first>2.5&&bell.first<3.1&&bell.peak>0.01&&bell.peak<1,"rest audio decodes with a quiet lead and a non-silent bell");
   await shot("w3-rest");
   ok(/over music/.test(await page.textContent(".wbell")) && await page.evaluate(() => navigator.audioSession.type) === "ambient", "the bell plays over music by default (ambient)");
   await page.$eval('[data-act="wbell"]', (b) => b.click()); await page.waitForFunction(() => /on silent/.test(document.querySelector(".wbell").textContent));
