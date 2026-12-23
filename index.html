@@ -485,7 +485,7 @@ body:has(#app>.back) #scene{--cap:#000f}
 .welcome{padding-top:clamp(54px,19vh,206px);max-width:400px;margin:auto;text-align:center}
 .welcome .wordmark{font-size:clamp(3.1rem,10vw,4.25rem);letter-spacing:-.04em}
 .welcome .tagline{font:400 1.18rem/1.55 var(--serif);color:var(--ink2)}
-.welcome .btn{margin-top:40px}.welcome .textlink{color:var(--accent);font-size:1rem}
+.welcome .btn{margin-top:40px}.welcome .what{color:var(--ink3);font-size:14px;line-height:1.5;margin:16px auto 0;max-width:26ch}.welcome .what b{font-weight:600}.welcome .textlink{color:var(--accent);font-size:1rem}
 .welcome .guideBack{display:block;width:max-content;margin:38px auto;font:400 .96rem/44px var(--sans);color:var(--ink2)}
 .glist .row .l,.row.memo .l{font:400 1.08rem/1.45 var(--sans)}
 .glist .row .l small,.row.memo .l small{font-size:.95rem;line-height:1.45;color:var(--ink2)}
@@ -1092,7 +1092,7 @@ async function mountFile(file,resume){
     editing=false;
     location.hash=(!S.prog[id] && (D.cover||D.dedication))?"#/title":"#/";
     route();
-    toast(carried?"Updated · Your place is kept":linked?"Reading from ZIP · File link saved":"Reading from ZIP · Select it again to resume");
+    toast(carried?"Updated. Your place is kept.":linked?"Playing from the file. Leave it where it is.":"Playing from the file. Leave it where it is, and pick it again next time.");
   }catch(e){if(resume&&reconnectId)unavailable.add(reconnectId);importProblem(file,e,e.name==="QuotaExceededError"?"Saving listening state":"Opening file");}
   finally{busy();openingFile=false;}
 }
@@ -1168,6 +1168,7 @@ function importProblem(file, error, phase, kept = false, committed = false, stat
   const message = name === "MissingMediaError" ? "This ZIP leaves out a recording you already have."
     : phase === "Reading listening state" && name === "SyntaxError" ? "Saved listening data could not be read. Keep the existing site data for recovery."
     : !$("#openDirect").hidden ? "The offline copy reached the browser storage limit. Read this ZIP directly without copying it. Select it again after reopening Verger."
+    : /isn't a cartridge/.test(error?.message || "") ? "Choose the file ending in .verger.zip."
     : archive ? "Check that the complete cartridge is downloaded and readable."
     : name === "QuotaExceededError" ? "This browser reported a website storage limit. Available disk space can be different. Check site storage in a regular browser window."
     : ["NotAllowedError","InvalidStateError","SecurityError"].includes(name) ? "Website storage is unavailable. Check site permissions in a regular browser window."
@@ -1292,7 +1293,8 @@ async function importDisc(file, quiet, prefix) {
     phase = "Refreshing library";
     await loadState();
     busy();
-    if (!quiet) { toast(moved ? placeLine() : `${m.title} loaded`); location.hash = "#/"; route(); }
+    problem.classList.add("hidden");   // whatever went wrong before, this one is in
+    if (!quiet) { toast(moved ? placeLine() : last ? `${m.title} is updated. Your place is kept.` : `${m.title} loaded`); location.hash = "#/"; route(); }
     if (first && !moved && (m.cover || m.dedication)) openingId = m.id;
     if (moved) m.moved = true;
     return m;
@@ -1835,6 +1837,7 @@ function vWelcome() {
     <p class="diskNote">Play directly from the file. No installation or media copy. Select the ZIP again after reopening to continue.</p></div>`;
   return `<div class="welcome"><h1 class="wordmark">Verger</h1><p class="tagline">One step at a time.</p>
     <button class="btn" data-act="disc">Load a cartridge</button>
+    <p class="what">A cartridge is the file someone gave you. Its name ends in <b>.verger.zip</b>.</p>
     ${location.protocol.startsWith("http") ? '<button class="textlink" data-act="sample">Try a sample</button>' : ""}<a class="guideBack" href="../">‹ Sacristy</a></div>
     ${pendingNote()}`;
 }
@@ -2494,7 +2497,7 @@ function vShelf() {
   };
   const row = ({ m, line, cur }) => editing && !fromDisk(m.id)
     ? `<div class="row withc">${cov(m)}<span class="l">${esc(m.title)}<small>${esc(line)}</small></span><button class="rm" data-act="remove" data-id="${esc(m.id)}">Remove</button></div>`
-    : `<a class="row withc${cur ? " current" : ""}" href="#/" data-act="use" data-id="${esc(m.id)}">${cov(m)}<span class="l">${esc(m.title)}<small>${fromDisk(m.id)?"From file · ":""}${esc(line)}${m.exportedAt ? " · Packed " + esc(new Date(m.exportedAt).toLocaleString()) : m.version ? " · " + esc(m.version) : ""}</small></span><span class="r${cur ? " now" : ""}">${cur ? (playing?.disc === m.id && !audio.paused ? "Playing" : "Current") : ICON.chev}</span></a>`;
+    : `<a class="row withc${cur ? " current" : ""}" href="#/" data-act="use" data-id="${esc(m.id)}">${cov(m)}<span class="l">${esc(m.title)}<small>${fromDisk(m.id)?"From file · ":""}${esc(line)}${m.exportedAt ? " · " + esc(new Date(m.exportedAt).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })) : m.version ? " · " + esc(m.version) : ""}</small></span><span class="r${cur ? " now" : ""}">${cur ? (playing?.disc === m.id && !audio.paused ? "Playing" : "Current") : ICON.chev}</span></a>`;
   // Shelves, once the cartridges name two or more (verger.json "shelf"): the ones begun stay on top as above, the
   // others sit under their shelf's name, and finished ones fold into one row. With one shelf or none, one plain list.
   const shelfOf = (m) => m.shelf || "Other", names = [...new Set(discs.filter((m) => m.shelf).map((m) => m.shelf))];
