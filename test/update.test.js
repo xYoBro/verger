@@ -49,6 +49,12 @@ function planZip(news = [], edit = () => {}, again = []) {
     await load(planZip([], (m) => { m.steps.splice(1, 1); })); ok(/tomorrow/i.test(await text()), "taking out the day finished today doesn't open tomorrow's");
     await load(planZip()); ok((await prog()).done["d-002"], "and it's still finished when it comes back");
 
+    // a finished day moved to the end: the days between are still to come, one at a time
+    await set({ done: { "d-001": day(-2), "d-002": day(-1) }, pos: {} });
+    await load(planZip([], (m) => { m.steps.push(...m.steps.splice(1, 1)); })); await page.goto(url + "#/"); t = await text();
+    ok(!/All done/i.test(t) && /Day 3/.test(t) && !/opens tomorrow/i.test(t.split("Day 3")[0]) && await page.isVisible('#app [data-act="play"]'), "a finished day moved to the end doesn't skip the ones between", t.slice(0, 200));
+    await load(planZip());
+
     // ---------- what plays after an update is the update ----------
     await set({ done: {}, pos: {} }); await page.click('#app [data-act="play"]'); await page.waitForFunction(() => document.querySelector("#audio").currentTime > 0.4); await page.click('[data-act="close"]');
     await load(planZip(["r-01-1"])); ok(!(await prog()).pos["d-001"], "a new reading of the day clears the paused moment");
