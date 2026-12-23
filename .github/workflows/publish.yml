@@ -1,0 +1,64 @@
+# Test, then publish. Verger goes live only from a green run.
+#
+# On every push: run every check (test/all.js). On main, if they're green, publish the player to GitHub Pages.
+#
+# One setting, once: Settings › Pages › Build and deployment › Source: GitHub Actions. Until then GitHub publishes main
+# by itself, checked or not, and this file only checks; the run says so.
+name: Test and publish
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Every check, in real Chrome too
+        run: CHROME="$(command -v google-chrome)" node test/all.js
+      - name: What's published
+        run: |
+          mkdir _site
+          cp index.html sw.js manifest.webmanifest *.png *.md LICENSE _site/
+          cp -r samples docs tools _site/
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.again.outputs.page_url }}
+    steps:
+      - name: Who publishes?
+        id: who
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kind=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null) || kind=unknown
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          [ "$kind" != legacy ] || echo "::warning::GitHub still publishes main without waiting for these checks. Set Settings › Pages › Source to GitHub Actions."
+      - id: deploy
+        if: steps.who.outputs.kind != 'legacy'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      # GitHub sometimes can't see a just-uploaded artifact for a few seconds; one more try after a pause.
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: again
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4

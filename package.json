@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "For the tests only. Verger itself is index.html and needs nothing.",
+  "scripts": { "test": "node test/all.js" },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.9",
+    "jsdom": "31.3.0",
+    "playwright-core": "1.66.1"
+  }
+}

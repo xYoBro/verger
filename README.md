@@ -108,10 +108,16 @@ Any static file server works:
 
     python3 -m http.server 8000
 
-Then open http://localhost:8000. Tests use Playwright with Chrome:
-`node test/phone.test.js` (see the top of that file for its arguments). The quick ones run in a plain DOM:
-`npm i jsdom fake-indexeddb`, then `node test/shelf.test.js index.html` and
-`node test/tracks.test.js index.html` (it also checks the 3-second back-up on resume and Stop after this chapter). The converters' tests need nothing: `node test/pages.test.js` and `node test/liftoscript.test.js`.
+Then open http://localhost:8000.
+
+**Every test, in one go:** `npm ci --ignore-scripts`, then `CHROME=/path/to/chrome node test/all.js` (about a minute).
+GitHub runs the same on every push, and publishes `main` only when it's green (`.github/workflows/publish.yml`; it needs
+Settings › Pages › Source set to GitHub Actions). `test/all.js` lists each test and how many checks it must pass, so one
+that quietly stops checking fails too.
+
+**What's kept for offline:** `sw.js` keeps the player itself, and only the real one, whole. A network's sign-in page, an
+error, a redirect or a page cut short never replaces it, and a network that goes quiet is waited for three seconds, no
+more. When a file listed in it changes, change its `VERSION`. `test/offline.test.js` tries each of those in real Chrome.
 
 #### The one cartridge check
 
@@ -126,7 +132,7 @@ Sacristan's cartridge tests run it on every cartridge. Its test: `node test/chec
 (made from `test/fixtures.js`) and compares them with the approved pictures in `test/look/`.
 If anything on those screens changes, even by a pixel or a word, it fails, puts the new pictures in
 `test/look/new/` and lists the changed words. Run it before and after every change to Verger. Only the
-owner approves a new look, with `node test/look.test.js --approve`; a change that adds a new kind of
+owner approves a new look, with `node test/look.test.js --approve` (`--words` compares the words alone, where fonts differ); a change that adds a new kind of
 cartridge must leave every one of these screens exactly as it was.
 
 `node test/keepup.test.js` (plain DOM) checks the welcome line after time away and only then, Start here on an

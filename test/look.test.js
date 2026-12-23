@@ -8,16 +8,17 @@
 // Needs playwright-core and a Chrome build (PLAYWRIGHT and CHROME point at them). The photos depend on the Chrome
 // build and its fonts, so approve again, after looking, when either changes. The words on every screen are also kept
 // (test/look/words.json), so a failure says what changed in plain text too.
+// --words checks the words on every screen and not the photos: what GitHub runs before publishing, where the fonts differ.
 const { chromium } = require(process.env.PLAYWRIGHT || "/opt/node-tools/node_modules/playwright-core");
 const EXE = process.env.CHROME || "/tmp/cft/x/chrome-headless-shell-linux64/chrome-headless-shell";
 const URL0 = process.env.URL || "http://127.0.0.1:8767/";
 const fs = require("fs"), path = require("path"), os = require("os");
 const F = require("./fixtures");
-const DIR = path.join(__dirname, "look"), NEW = path.join(DIR, "new"), APPROVE = process.argv.includes("--approve");
+const DIR = path.join(__dirname, "look"), NEW = path.join(DIR, "new"), APPROVE = process.argv.includes("--approve"), WORDS = process.argv.includes("--words");
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const MONDAY = new Date("2026-12-14T10:00:00"), TUESDAY = new Date("2026-12-15T10:00:00"), FRIDAY = new Date("2026-12-18T10:00:00");
 const words = fs.existsSync(path.join(DIR, "words.json")) ? JSON.parse(fs.readFileSync(path.join(DIR, "words.json"), "utf8")) : {};
-const seen = {}, failed = [];
+const seen = {}, failed = []; let now;
 
 (async () => {
   fs.mkdirSync(NEW, { recursive: true });
@@ -28,9 +29,10 @@ const seen = {}, failed = [];
 
   const browser = await chromium.launch({ executablePath: EXE, args: ["--autoplay-policy=no-user-gesture-required"] });
   const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: UA, reducedMotion: "reduce", colorScheme: "light" });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); page.setDefaultTimeout(8000);
   const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
   await page.clock.setFixedTime(MONDAY);
+  now = () => page.evaluate(() => location.hash + " " + document.querySelector("#app").innerText.replace(/\s+/g, " ").slice(0, 300)).catch(() => "");
 
   const settle = async () => {
     await page.evaluate(() => { document.querySelector("#toast").classList.remove("show"); document.querySelector("#toast").textContent = ""; });
@@ -44,10 +46,20 @@ const seen = {}, failed = [];
     seen[name] = text;
     const file = path.join(DIR, name + ".png");
     if (APPROVE) { fs.writeFileSync(file, png); return; }
+    if (WORDS) { if (words[name] !== text) failed.push(`${name} (words: ${JSON.stringify(words[name])} now ${JSON.stringify(text)})`); return; }
     const same = fs.existsSync(file) && fs.readFileSync(file).equals(png);
     if (!same) { fs.writeFileSync(path.join(NEW, name + ".png"), png); failed.push(name + (words[name] !== undefined && words[name] !== text ? ` (words changed: ${JSON.stringify(words[name]).slice(0, 80)}… now ${JSON.stringify(text).slice(0, 80)}…)` : fs.existsSync(file) ? " (pixels changed)" : " (no approved photo yet)")); }
   };
   const go = async (hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(80); };
+  // A cartridge with a cover, or one among many, first opens on the page that says what it is; one press goes on to it.
+  const onward = async () => { await page.waitForTimeout(300); const b = page.locator("#app .edition a.btn"); if (await b.count()) await b.click(); };
+  const load = async (zip) => {
+    await page.evaluate(() => { document.querySelector("#toast").textContent = ""; });
+    await page.setInputFiles("#pickDisc", zip);
+    const first = await page.waitForFunction(() => document.querySelector("#app .edition a.btn") ? "page" : /loaded|updated/.test(document.querySelector("#toast").textContent) ? "today" : "").then((h) => h.jsonValue());
+    if (first === "page") await page.click("#app .edition a.btn");
+    await page.waitForFunction(() => !document.querySelector("#app .edition")); await page.waitForTimeout(150);
+  };
   const tab = (label) => page.click(`nav.tabs a:has-text("${label}")`);
   const finish = async () => {
     await page.waitForFunction(() => !document.querySelector("#audio").paused && document.querySelector("#audio").duration > 0);
@@ -65,7 +77,7 @@ const seen = {}, failed = [];
   await shot("01-welcome");
 
   // ---------- a daily course ----------
-  await page.setInputFiles("#pickDisc", courseZip); await page.waitForSelector("h1.big");
+  await load(courseZip);
   await shot("02-course-today");
   await tab("Days"); await page.waitForSelector(".stages"); await shot("03-course-days");
   await go("#/step/1"); await shot("04-course-day1-not-yet");
@@ -99,7 +111,7 @@ const seen = {}, failed = [];
   await page.clock.setFixedTime(TUESDAY); await page.reload(); await page.waitForSelector("h1.big");
 
   // ---------- a reading plan with a shelf ----------
-  await page.setInputFiles("#pickDisc", planZip); await page.waitForSelector("h1.big");
+  await load(planZip);
   await go("#/"); await shot("20-plan-today");
   await page.click('[data-act="play"]'); await holdPlayer(); await shot("21-plan-player");
   await page.evaluate(() => document.querySelector("#audio").play()); await finish();
@@ -119,21 +131,21 @@ const seen = {}, failed = [];
     ["fixture-done", "A Finished Week", "Training", F.workout]];
   for (const [id, title, shelf, m] of more) {
     const z = path.join(tmp, title + ".verger.zip"); fs.writeFileSync(z, F.shelved(m, id, title, shelf));
-    await page.setInputFiles("#pickDisc", z); // wait for this cartridge to be the one in use, not just any Today
+    await load(z); // wait for this cartridge to be the one in use, not just any Today
     await page.waitForFunction((t) => (document.querySelector(".switch")?.textContent || "").includes(t), title);
   }
-  await page.evaluate(() => { const k = "verger.v1", st = JSON.parse(localStorage.getItem(k)); st.prog["fixture-done"] = { done: { "w-01": "2026-12-01", "w-02": "2026-12-03" } }; st.current = "fixture-plan"; localStorage.setItem(k, JSON.stringify(st)); });
+  await page.evaluate(() => { const k = "verger.v1", st = JSON.parse(localStorage.getItem(k)); st.prog["fixture-done"] = { done: { "w-01": "2026-12-01", "w-02": "2026-12-03" }, pos: {} }; st.current = "fixture-plan"; localStorage.setItem(k, JSON.stringify(st)); });
   await page.reload(); await page.waitForSelector("h1.big");
   await go("#/shelf"); await page.waitForSelector('[data-act="finished"]'); await shot("28-cartridges-shelves");
   await page.click('[data-act="finished"]'); await page.waitForTimeout(80); await shot("29-cartridges-finished");
 
   // ---------- Also today: another begun cartridge with a step open today shows one quiet line under Today ----------
-  await page.evaluate(() => { const k = "verger.v1", st = JSON.parse(localStorage.getItem(k)); st.prog["fixture-workout"] = { done: { "w-01": "2026-12-01" } }; localStorage.setItem(k, JSON.stringify(st)); });
+  await page.evaluate(() => { const k = "verger.v1", st = JSON.parse(localStorage.getItem(k)); st.prog["fixture-workout"] = { done: { "w-01": "2026-12-01" }, pos: {} }; localStorage.setItem(k, JSON.stringify(st)); });
   await page.reload(); await go("#/"); await page.waitForSelector(".also"); await shot("30-today-also");
-  await page.click('.also [data-act="use"]'); await page.waitForFunction(() => /A Week of Lifting/.test(document.querySelector(".switch")?.textContent || "")); await shot("31-today-also-opened");
+  await page.click('.also [data-act="use"]'); await onward(); await page.waitForFunction(() => /A Week of Lifting/.test(document.querySelector(".switch")?.textContent || "")); await shot("31-today-also-opened");
 
   // ---------- A workout mid-set: a set, a rest, and a rest with the whole workout open, scrolled to its end ----------
-  await page.evaluate(() => { const k = "verger.v1", st = JSON.parse(localStorage.getItem(k)); st.prog["fixture-workout"] = { done: {} }; localStorage.setItem(k, JSON.stringify(st)); });
+  await page.evaluate(() => { const k = "verger.v1", st = JSON.parse(localStorage.getItem(k)); st.prog["fixture-workout"] = { done: {}, pos: {} }; localStorage.setItem(k, JSON.stringify(st)); });
   await page.reload(); await go("#/"); await page.waitForSelector('a.pill:has-text("Start")'); await page.click('a.pill:has-text("Start")');
   await page.waitForSelector(".wname"); await shot("32-workout-set");
   await page.click('[data-act="wnext"]'); await page.waitForSelector(".wring"); await shot("33-workout-rest");
@@ -141,7 +153,7 @@ const seen = {}, failed = [];
 
   // ---------- a shelf behind two doors (collection "doors"): sections folded, a chapter in two parts counted once ----------
   const doorsZip = path.join(tmp, "A Shelf With Doors.verger.zip"); fs.writeFileSync(doorsZip, F.dooredZip());
-  await page.setInputFiles("#pickDisc", doorsZip);
+  await load(doorsZip);
   await page.waitForFunction(() => (document.querySelector(".switch")?.textContent || "").includes("A Shelf With Doors"));
   await tab("Books"); await page.waitForSelector(".doors"); await shot("39-shelf-doors");
   await page.click('.grp[data-k="0"]'); await page.waitForSelector(".grpitems"); await shot("40-shelf-doors-open");
@@ -149,7 +161,7 @@ const seen = {}, failed = [];
 
   // ---------- a shelf alone (no steps): it opens on its shelf, items show their dates, Cartridges says where it carries on ----------
   const homeZip = path.join(tmp, "Home Life.verger.zip"); fs.writeFileSync(homeZip, F.shelfAloneZip());
-  await page.setInputFiles("#pickDisc", homeZip);
+  await load(homeZip);
   await page.waitForFunction(() => (document.querySelector(".switch")?.textContent || "").includes("Home Life"));
   await shot("42-shelf-alone");
   await page.click('[data-act="allitems"]'); await page.waitForTimeout(80); await shot("43-shelf-alone-all");
@@ -165,4 +177,4 @@ const seen = {}, failed = [];
   for (const n of Object.keys(seen)) console.log((failed.some((f) => f.startsWith(n)) ? "FAIL " : "PASS ") + n);
   if (failed.length) { console.log("\nChanged:\n- " + failed.join("\n- ") + `\nNew photos are in ${path.relative(process.cwd(), NEW)}/. Look at them; if every change is wanted, run with --approve.`); process.exitCode = 1; }
   else console.log(`\nAll ${Object.keys(seen).length} screens look exactly as approved.`);
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch(async (e) => { console.error("FAIL", e.message, String(e.stack).split("\n")[2], "\nOn screen: " + (now ? await now() : "")); process.exit(1); });

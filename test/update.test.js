@@ -44,7 +44,7 @@ function planZip(news = [], edit = () => {}, again = []) {
     await load(planZip([], (m) => { m.steps.splice(1, 0, { id: "d-new", label: "Extra", title: "An extra reading", tracks: ["r-01-3"] }); }));
     now = await prog(); ok(now.done["d-001"] && now.done["d-002"], "a day added in the middle leaves the finished ones finished", now.done);
     await page.goto(url + "#/"); let t = await text(); ok(/Day 3/.test(t) && /tomorrow/i.test(t) && /Added since · An extra reading/.test(t), "the next day is still Day 3, tomorrow, and the added one is a line under it", t.slice(0, 200));
-    await page.click("text=Added since"); ok(await page.isVisible('[data-act="play"]'), "which opens now");
+    await page.click("text=Added since"); ok(await page.waitForSelector('[data-act="play"]', { timeout: 5000 }).then(() => true, () => false), "which opens now");
     // today's day taken out of the cartridge: tomorrow's still waits
     await load(planZip([], (m) => { m.steps.splice(1, 1); })); ok(/tomorrow/i.test(await text()), "taking out the day finished today doesn't open tomorrow's");
     await load(planZip()); ok((await prog()).done["d-002"], "and it's still finished when it comes back");

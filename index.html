@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Verger</title>
+<meta name="kept-app" content="verger">
 <meta name="description" content="Verger: one step at a time. A player for sequences.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -3036,7 +3037,8 @@ if ("serviceWorker" in navigator && isSecureContext && PV == null) {
   navigator.serviceWorker.register("sw.js").then((reg) => document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); })).catch(() => {});   // no service worker (a file:// copy, private mode): Verger still works, just not offline
   // a new build took over: reload when nothing is playing, so the phone never runs yesterday's player
   let fresh = false;
-  const reloadWhenIdle = () => { if (!hadSW || fresh) return; if (!audio.paused || !P.classList.contains("hidden")) { setTimeout(reloadWhenIdle, 5000); return; } fresh = true; location.reload(); };
+  // not while something plays, a cartridge is being loaded, or one is open from its file: a reload would lose hold of it
+  const reloadWhenIdle = () => { if (!hadSW || fresh) return; if (!audio.paused || !P.classList.contains("hidden") || !$("#busy").classList.contains("hidden") || fromDisk(D?.id)) { setTimeout(reloadWhenIdle, 5000); return; } fresh = true; location.reload(); };
   navigator.serviceWorker.addEventListener("controllerchange", reloadWhenIdle);
 }
 // A preview: the cartridge as the studio has it now, opened where the studio last left this phone.
