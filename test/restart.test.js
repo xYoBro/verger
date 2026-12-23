@@ -12,7 +12,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), "verger-quit-"));
 let ctx, p, cdp, prev;
 async function launch() {
   ctx = await chromium.launchPersistentContext(profile, {
-    executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    executablePath: process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     args: ["--mute-audio"],
   });
   const session = await ctx.browser().newBrowserCDPSession();

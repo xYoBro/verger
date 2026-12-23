@@ -96,7 +96,7 @@ async function stats(p) {
 }
 (async () => {
   const ctx = await chromium.launchPersistentContext("", {
-    executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    executablePath: process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     serviceWorkers: reader || auto ? "allow" : "block",
     args: ["--mute-audio"],
   });

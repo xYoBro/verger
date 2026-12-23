@@ -22,7 +22,7 @@ function fixture(title, change) {
 }
 (async () => {
   const ctx = await chromium.launchPersistentContext("", {
-    executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    executablePath: process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     args: ["--mute-audio"],
   });
   const p = ctx.pages()[0],

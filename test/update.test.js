@@ -22,7 +22,7 @@ function planZip(news = [], edit = () => {}, again = []) {
   page.setDefaultTimeout(9000); page.on("pageerror", (e) => errors.push(e.message));
   try {
     const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv"); };
-    const load = async (buffer) => { await page.evaluate(() => (document.querySelector("#toast").textContent = "")); await page.setInputFiles("#pickDisc", { name: "plan.verger.zip", mimeType: "application/zip", buffer }); await page.waitForFunction(() => /loaded/.test(document.querySelector("#toast").textContent)); };
+    let pick = "#pickDisc"; const load = async (buffer) => { await page.evaluate(() => (document.querySelector("#toast").textContent = "")); await page.setInputFiles(pick, { name: "plan.verger.zip", mimeType: "application/zip", buffer }); await page.waitForFunction(() => /loaded/.test(document.querySelector("#toast").textContent)); };
     const prog = () => page.evaluate(() => JSON.parse(localStorage["verger.v1"]).prog["fixture-plan"]);
     const text = () => page.evaluate(() => document.querySelector("#app").innerText);
     const set = async (p) => { await page.evaluate((p) => { const s = JSON.parse(localStorage["verger.v1"]); s.prog["fixture-plan"] = p; localStorage["verger.v1"] = JSON.stringify(s); }, p); await page.reload(); await page.waitForSelector("#app > *"); };
@@ -43,7 +43,33 @@ function planZip(news = [], edit = () => {}, again = []) {
     // a day added before the end and one taken out: ids hold the place, not the order
     await load(planZip([], (m) => { m.steps.splice(1, 0, { id: "d-new", label: "Extra", title: "An extra reading", tracks: ["r-01-3"] }); }));
     now = await prog(); ok(now.done["d-001"] && now.done["d-002"], "a day added in the middle leaves the finished ones finished", now.done);
+    await page.goto(url + "#/"); let t = await text(); ok(/Day 3/.test(t) && /tomorrow/i.test(t) && /Added since · An extra reading/.test(t), "the next day is still Day 3, tomorrow, and the added one is a line under it", t.slice(0, 200));
+    await page.click("text=Added since"); ok(await page.isVisible('[data-act="play"]'), "which opens now");
+    // today's day taken out of the cartridge: tomorrow's still waits
+    await load(planZip([], (m) => { m.steps.splice(1, 1); })); ok(/tomorrow/i.test(await text()), "taking out the day finished today doesn't open tomorrow's");
+    await load(planZip()); ok((await prog()).done["d-002"], "and it's still finished when it comes back");
 
+    // ---------- what plays after an update is the update ----------
+    await set({ done: {}, pos: {} }); await page.click('#app [data-act="play"]'); await page.waitForFunction(() => document.querySelector("#audio").currentTime > 0.4); await page.click('[data-act="close"]');
+    await load(planZip(["r-01-1"])); ok(!(await prog()).pos["d-001"], "a new reading of the day clears the paused moment");
+    await page.click('#app [data-act="play"]'); await page.waitForFunction(() => document.querySelector("#audio").duration > 0); const len = await page.evaluate(() => document.querySelector("#audio").duration);
+    ok(Math.abs(len - 7) < 0.1, "and Play plays the new one", len); await page.click('[data-act="close"]');
+
+    // ---------- a cartridge installed before Verger kept a map of its recordings ----------
+    const forget = () => page.evaluate(() => new Promise((ok) => { const q = indexedDB.open("verger"); q.onsuccess = () => { const st = q.result.transaction("discs", "readwrite").objectStore("discs"), g = st.get("fixture-plan"); g.onsuccess = () => { delete g.result.listeningMap; st.put(g.result, "fixture-plan").onsuccess = () => { q.result.close(); ok(); }; }; }; }));
+    await load(planZip()); await forget(); await set({ done: { "d-001": day(-1) }, pos: { "d-002": 2, "d-003": 9 } });
+    await load(planZip(["r-01-3"])); now = await prog(); ok(now.done["d-001"] && !now.pos["d-002"] && now.pos["d-003"] === 9, "one from before the map keeps what's finished and only the moments still true", now);
+
+    // ---------- installed on the phone, then read straight from a ZIP, and back ----------
+    const direct = async (buffer, name) => { await page.goto(url + "#/shelf"); await page.setInputFiles("#pickFile", { name, mimeType: "application/zip", buffer }); await page.waitForFunction(() => /^@zip-/.test(JSON.parse(localStorage["verger.v1"]).current)); await page.waitForTimeout(300); };
+    const cur = () => page.evaluate(() => { const s = JSON.parse(localStorage["verger.v1"]); return s.prog[s.current]; });
+    await load(planZip()); await set({ done: { "d-001": day(-2), "d-002": day(0) }, pos: {} });
+    await direct(planZip(["r-01-1"]), "direct.verger.zip"); now = await cur(); ok(now && now.done["d-001"] && now.done["d-002"], "a copy read straight from its ZIP starts from the installed one's place", now);
+    await page.goto(url + "#/"); ok(/tomorrow/i.test(await text()), "with tomorrow's day still locked");
+    await page.evaluate(([d]) => { const s = JSON.parse(localStorage["verger.v1"]); s.prog[s.current].done["d-003"] = d; s.used = s.used || {}; s.used[s.current] = Date.now() + 1000; localStorage["verger.v1"] = JSON.stringify(s); }, [day(0)]);
+    await page.reload(); await page.waitForSelector("#app > *"); await page.goto(url + "#/shelf"); pick = "#pickOffline"; await load(planZip()); now = await prog(); ok(now.done["d-003"] && now.done["d-001"], "and installing again takes the newer place from the ZIP", now);
+
+    // days with a title and no label
     // days with a title and no label of their own are named by their number, everywhere
     await load(planZip([], (m) => m.steps.forEach((x) => delete x.label))); await set({ done: { "d-001": day(0) }, pos: {} });
     ok(/Day 1 done/.test(await text()) && !/undefined/.test(await page.evaluate(() => document.querySelector("#app").outerHTML + document.querySelector("#tabs").outerHTML)), "a day with no label is Day 1, not blank", (await text()).slice(0, 80));

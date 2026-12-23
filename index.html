@@ -580,9 +580,7 @@ function adoptPosition(live){
   rememberZip(id);
   if(playing?.disc===id){
     clearAudio();
-    $("#app").inert=false;
-    P.classList.add("hidden");
-    $("#tabs").classList.remove("hidden");
+    if(!P.classList.contains("hidden"))hidePlayer();
     toast("Listening place updated in another tab");
   }
   return true;
@@ -610,6 +608,12 @@ const save = () => {
   savedShelf=JSON.stringify(S.files);
   rememberZip(S.current);
 };
+// Another tab may have listened since this one opened: take its place wherever it's the newer one.
+function freshPlaces() {
+  const live=readProgress();
+  for(const [id,p] of Object.entries(live.prog||{}))if((live.used?.[id]||0)>(S.used?.[id]||0)){S.prog[id]=p;(S.used ||= {})[id]=live.used[id];}
+  return live;
+}
 const touch = (id) => { S.used = S.used || {}; S.used[id] = Date.now(); };
 let dbp;
 const db = () => dbp || (dbp = new Promise((res, rej) => {
@@ -770,7 +774,7 @@ async function installEdition(record, prefix, count) {
   return new Promise((resolve, reject) => {
     const t = database.transaction(["discs", "media"], "readwrite");
     const media = t.objectStore("media"), discs = t.objectStore("discs");
-    t.oncomplete = () => resolve(old.result?.listeningMap);
+    t.oncomplete = () => resolve();
     let missing, cause;
     t.onerror = e => { cause ||= e.target.error; };
     t.onabort = () => reject(missing || cause || t.error || Error("Incomplete update."));
@@ -930,30 +934,41 @@ function listeningMap(m, entries) {
     books:(m.collection?.sections||[]).flatMap(s=>(s.items||[]).map(it=>[it.id,it.tracks])) };
 }
 function carryPlace(place, old, next) {
-  if (!place || !old || old.id!==next.id) return null;
-  const was=new Map(old.media), now=new Map(next.media), steps=new Map(old.steps);
+  if (!place) return null;
+  const p=JSON.parse(JSON.stringify(place)), c=place.c;
+  const heard=new Set([...(old?.steps||[]),...next.steps].filter(([,keys])=>keys.length).map(([id])=>id));
+  p.done ||= {}; p.pos=Object.fromEntries(Object.entries(place.pos||{}).filter(([id])=>!heard.has(id)));   // places on pages have no sound to compare
+  if(c)p.c={...p.c,at:{},heard:p.c.heard||{},last:c.last||null};
+  if (!old || old.id!==next.id) return p;   // nothing to compare the sound with: what's finished is still finished
+  const was=new Map(old.media), now=new Map(next.media), steps=new Map(old.steps), books=new Map(old.books);
   const same=k=>{
     const a=was.get(k), b=now.get(k);
     return a && b && ((a[2] && a[2]===b[2]) || Math.abs(a[0]-b[0])<=Math.max(a[0],b[0])/100);
   };
-  const p={done:{},pos:{}};
-  for(const [id,keys] of next.steps){
-    if(place.done?.[id])p.done[id]=place.done[id];
-    if (!keys.length || JSON.stringify(steps.get(id))!==JSON.stringify(keys) || !keys.every(same)) continue;
-    if(place.pos?.[id]>0)p.pos[id]=place.pos[id];
-  }
-  if(place.c){
-    const books=new Map(old.books), c=p.c={at:{},heard:{},last:null};
-    for(const [id,date] of Object.entries(place.c.heard||{}))if(now.has("track/"+id))c.heard[id]=date;
-    for(const [id,tracks] of next.books){
-      const at=place.c.at?.[id], before=books.get(id);
-      if(!before)continue;
-      const tid=at && before[at.k], k=tracks.indexOf(tid);
-      if(k>=0 && tracks.lastIndexOf(tid)===k)c.at[id]=same("track/"+tid)?{...at,k}:{...at,k,t:0};
-      if(place.c.last===id && (c.at[id] || (!at && tracks.every(t=>c.heard[t]))))c.last=id;
-    }
+  for(const [id,keys] of next.steps)
+    if (place.pos?.[id]>0 && keys.length && JSON.stringify(steps.get(id))===JSON.stringify(keys) && keys.every(same)) p.pos[id]=place.pos[id];
+  if(c)for(const [id,tracks] of next.books){
+    const at=c.at?.[id], tid=at && books.get(id)?.[at.k], k=tracks.indexOf(tid);
+    if(tid && k>=0 && tracks.lastIndexOf(tid)===k)p.c.at[id]=same("track/"+tid)?{...at,k}:{...at,k,t:0};
   }
   return p;
+}
+// A cartridge installed before Verger kept its listening map: read one from what's installed.
+async function installedMap(id) {
+  const rec=await tx("discs","readonly",s=>s.get(id)).catch(()=>null);
+  if(!rec)return null;
+  if(rec.listeningMap)return rec.listeningMap;
+  const m=rec.manifest, entries={};
+  await Promise.all(editionAudio({tracks:[],...m}).map(async t=>{const b=await tx("media","readonly",s=>s.get(id+"/"+t.src)).catch(()=>null);if(b)entries[t.src]={size:b.size};}));
+  return listeningMap(m,entries);
+}
+// The place last used in this cartridge, wherever it was: installed on the phone, or in a ZIP read directly.
+async function lastPlace(originalID) {
+  const at=f=>Math.max(S.used?.[f.id]||0,f.openedAt||0);
+  const begun=p=>!!p && [p.done,p.pos,p.c?.at,p.c?.heard].some(x=>Object.keys(x||{}).length);
+  const zip=bookmarks().filter(f=>f.originalID===originalID && begun(S.prog[f.id])).sort((a,b)=>at(b)-at(a))[0];
+  if(S.prog[originalID] && !(zip && at(zip)>(S.used?.[originalID]||0)))return {place:S.prog[originalID],map:await installedMap(originalID)};
+  return zip ? {place:S.prog[zip.id],map:await handleStore("places/"+zip.id).catch(()=>null),zip} : null;
 }
 
 async function continuityKey(m,entries){
@@ -1049,23 +1064,16 @@ async function mountFile(file,resume){
     rec.previous=fromDisk(S.current)?disk.previous:S.current;
     const old={current:S.current,filePlace:S.filePlace,files:S.files};
     // A different tab may have packed or listened to another edition since load.
-    const latest=readProgress();
+    const latest=freshPlaces();
     if(latest.files){
       S.files=latest.files;
       for(const f of latest.files)if(latest.prog?.[f.id])S.prog[f.id]=latest.prog[f.id];
     }
     const prior=bookmarks(),handle=selectedHandles.get(file);
-    // Only consult the last edition of the same work. Never revive a position
-    // from an older, previously replaced take, or overwrite an explicit restart.
+    // Only the last edition listened to counts, installed or read from a ZIP. Never revive an older one.
     const map=listeningMap({...rec.manifest,id:rec.originalID},rec.entries);
-    const source=!S.prog[id] && prior.find(f=>f.originalID===rec.originalID);
-    let carried;
-    if(source && S.prog[source.id]){
-      const p=S.prog[source.id];
-      carried=rec.continuity && source.continuity===rec.continuity
-        ? JSON.parse(JSON.stringify({done:p.done||{},pos:p.pos||{},c:p.c}))
-        : carryPlace(p,await handleStore("places/"+source.id).catch(()=>null),map);
-    }
+    const last=S.prog[id] ? null : await lastPlace(rec.originalID);
+    const carried=last && (rec.continuity && last.zip?.continuity===rec.continuity ? JSON.parse(JSON.stringify(last.place)) : carryPlace(last.place,last.map,map));
     await handleStore("places/"+id,map).catch(()=>{});
     if(carried)S.prog[id]=carried;
     const linked=handle ? await handleStore(id,handle).then(()=>true,()=>false) : false;
@@ -1074,7 +1082,7 @@ async function mountFile(file,resume){
     S.current=id;S.filePlace=entry;
     try{save();}catch(e){
       Object.assign(S,old);
-      if(source)delete S.prog[id];
+      if(carried)delete S.prog[id];
       if(linked&&!prior.some(f=>f.id===id))await handleStore(id,null).catch(()=>{});
       throw e;
     }
@@ -1084,7 +1092,7 @@ async function mountFile(file,resume){
     editing=false;
     location.hash=(!S.prog[id] && (D.cover||D.dedication))?"#/title":"#/";
     route();
-    toast(carried?"Updated ZIP · Kept progress for unchanged audio":linked?"Reading from ZIP · File link saved":"Reading from ZIP · Select it again to resume");
+    toast(carried?"Updated · Your place is kept":linked?"Reading from ZIP · File link saved":"Reading from ZIP · Select it again to resume");
   }catch(e){if(resume&&reconnectId)unavailable.add(reconnectId);importProblem(file,e,e.name==="QuotaExceededError"?"Saving listening state":"Opening file");}
   finally{busy();openingFile=false;}
 }
@@ -1263,17 +1271,17 @@ async function importDisc(file, quiet, prefix) {
     phase = "Promoting edition";
     busy("Installing cartridge…");
     const nextMap=listeningMap(m,ents);
-    const oldMap=await installEdition({ listeningMap:nextMap, manifest: m, file: file.name, loaded: Date.now(), packed: names, bytes: stats.staged }, prefix, names.length);
+    freshPlaces();
+    const last=await lastPlace(m.id);
+    await installEdition({ listeningMap:nextMap, manifest: m, file: file.name, loaded: Date.now(), packed: names, bytes: stats.staged }, prefix, names.length);
     committed = true; phase = "Saving listening state";
-    if(oldMap && S.prog[m.id]){
-      const place=S.prog[m.id], kept=carryPlace(place,oldMap,nextMap);
-      // The installed edition owns a single progress record. Only a paused moment in a recording
-      // that changed is cleared. Days done, pages and legacy data stay as they are.
-      for(const [id,keys] of oldMap.steps){
-        if(!keys.length)continue;
-        if(!kept?.pos[id])delete place.pos[id];
-      }
-      if(kept?.c)place.c=kept.c;
+    if (playing?.disc===m.id || curId?.startsWith(m.id+"/")) clearAudio();   // what was playing came from the copy just replaced
+    if(last){
+      // a place in a ZIP that's newer than the installed one takes over; the one it replaces is kept as a journey
+      const older=last.zip && S.prog[m.id];
+      if(older && Object.keys(older.done||{}).length)((S.journeys ||= {})[m.id] ||= []).unshift({at:Date.now(),progress:older});
+      S.prog[m.id]=carryPlace(last.place,last.map,nextMap);
+      if(!last.zip)for(const j of S.journeys?.[m.id]||[])j.progress=carryPlace(j.progress,last.map,nextMap);
     }
     for (const key of Object.keys(S.durs)) if (key.startsWith(m.id + "/")) delete S.durs[key];
     for (const [k, c] of picCache) if (k.startsWith(m.id + "/")) { URL.revokeObjectURL(c.url); picCache.delete(k); }   // a new copy may carry new pictures
@@ -1502,16 +1510,23 @@ function busy(msg) { const b = $("#busy"); if(msg && b.querySelector("button") &
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const idx = (id) => D.steps.findIndex((s) => s.id === id);
-const nextIdx = () => D.steps.findIndex((s) => !s.pendingAudio && !prog().done[s.id]);
+// The next step. One a day: the one after the last finished, so a day added earlier by an update is there to open but
+// never takes tomorrow's place. Any pace: the first not finished.
+function nextOf(m, done) {
+  let from = 0;
+  if (m.pace === "daily") m.steps.forEach((s, i) => { if (done[s.id]) from = i + 1; });
+  return m.steps.findIndex((s, i) => i >= from && !s.pendingAudio && !done[s.id]);
+}
+const nextIdx = () => nextOf(D, prog().done);
 const doneToday = () => D.steps.filter((s) => prog().done[s.id] === today());
 // Daily pace: the next step opens the day after the last one was done, later steps a day apart.
 // waitDays is 0 when step i is open, or how many days until it opens.
 const waitDays = (i) => {
   if (PV && PV.step === i) return 0;
   if (D.pace !== "daily" || prog().done[D.steps[i].id]) return 0;
-  const nx = nextIdx(); if (nx < 0) return 0;
+  const nx = nextIdx(); if (nx < 0 || i < nx) return 0;
   const ahead = D.steps.slice(nx, i).filter((x) => !x.pendingAudio && !prog().done[x.id]).length;
-  return ahead + (doneToday().length ? 1 : 0);
+  return ahead + (Object.values(prog().done).includes(today()) ? 1 : 0);   // counted by the day itself: today's step may be gone from this copy
 };
 // What to carry from a finished day: the cartridge's own line for it, or the last question it closed with.
 const carryOf = (s) => { if (s.carry) return s.carry; const q = ((afterPanel(s) || {}).blocks || []).filter((b) => b.t === "questions").pop(); return q && q.items && q.items.length ? q.items[q.items.length - 1] : ""; };
@@ -1827,7 +1842,7 @@ function vWelcome() {
 // line under Today, most recently used first. Nothing shows for anyone using one cartridge.
 function alsoToday() {
   const open = discs.filter((m) => D && m.id !== D.id).map((m) => {
-    const p = S.prog[m.id] || { done: {} }, i = m.steps.findIndex((s) => !s.pendingAudio && !p.done[s.id]);
+    const p = S.prog[m.id] || { done: {} }, i = nextOf(m, p.done);
     if (i < 0 || !m.steps.some((s) => p.done[s.id]) || Object.values(p.done).includes(today())) return null;
     const s = m.steps[i];
     return { m, label: s.label || `${(m.words && m.words.step) || "Step"} ${i + 1}`, used: (S.used || {})[m.id] || 0 };
@@ -1842,13 +1857,16 @@ function paceChoice() {
 function vToday() {
   const n = nextIdx(), dt = doneToday();
   const sw = discs.length > 1 ? `<a class="switch" href="#/shelf">${esc(D.title)}${ICON.chev}</a>` : "";
+  // A day an update added behind you: one quiet line, first of them only. It holds nothing up.
+  const added = D.pace === "daily" ? D.steps.findIndex((s, i) => !s.pendingAudio && !prog().done[s.id] && (n < 0 || i < n)) : -1;
+  const earlier = added < 0 ? "" : `<a class="btn quiet" href="#/step/${added}">Added since · ${esc(D.steps[added].title)}</a>`;
   if (n < 0 && D.steps.some(s=>s.pendingAudio)) {
     return `<div class="hero">${sw}<h1 class="big">${esc(D.title)}</h1><p class="aim">No more steps are ready in this copy. Open a later copy for the remaining recordings.</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a></div>`;
   }
   if (n < 0) {
     const e = D.end || {};
     return `<div class="hero">${D.cover ? plate(D.cover) : ""}${sw || `<div class="eyebrow">${esc(D.title)}</div>`}<h1 class="big" style="margin-top:14px">${esc(e.title || "All done.")}</h1>
-      <p class="aim">${inline(e.text || `Every ${D.words.step.toLowerCase()} is still here.`)}</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a><a class="textlink" href="#/details">Revisit this journey</a>${alsoToday()}</div>`;
+      <p class="aim">${inline(e.text || `Every ${D.words.step.toLowerCase()} is still here.`)}</p><a class="btn quiet" href="#/steps">${esc(D.words.steps)}</a>${earlier}<a class="textlink" href="#/details">Revisit this journey</a>${alsoToday()}</div>`;
   }
   const last = dt[dt.length - 1];
   // Back after a day or more away: one warm line. No count of days, no "behind"; the lock is a speed limit, never a schedule.
@@ -1856,9 +1874,9 @@ function vToday() {
   const top = back || (last ? `<div class="done-line">${ICON.check}<span>${esc(last.label)} done</span></div>${D.pace === "daily" && carryOf(last) ? `<div class="carry"><div class="eyebrow">Sit with this until tomorrow</div><p>${inline(carryOf(last))}</p></div>` : ""}` : "");
   const eyebrow = waitDays(n)>0 ? "Tomorrow" : prog().pos[D.steps[n].id] ? "Your place" : last ? "Next" : null;
   const illustrated = !!stepArt(n);
-  const paused = D.steps.findIndex((s,i)=>i!==n && !prog().done[s.id] && prog().pos[s.id]>0 && !waitDays(i));
+  const paused = D.steps.findIndex((s,i)=>i!==n && i!==added && !prog().done[s.id] && prog().pos[s.id]>0 && !waitDays(i));
   const resume = paused<0 ? "" : `<a class="btn quiet" href="#/step/${paused}">Open saved place · ${esc(D.steps[paused].title)}</a>`;
-  return `<div class="hero">${illustrated ? "" : sw + top}${stepCard(n, { eyebrow, afterArt: illustrated ? top : "", switchLink: illustrated ? sw : "", today: true })}${resume}${paceChoice()}${alsoToday()}</div>`;
+  return `<div class="hero">${illustrated ? "" : sw + top}${stepCard(n, { eyebrow, afterArt: illustrated ? top : "", switchLink: illustrated ? sw : "", today: true })}${resume}${earlier}${paceChoice()}${alsoToday()}</div>`;
 }
 function vStep(i) { return `${backLink("#/steps", D.words.steps)}<div style="padding-top:4vh">${stepCard(i)}</div>`; }
 function vPanel(i, pid) {
@@ -2461,7 +2479,7 @@ function vShelf() {
       if (last) return { n, rank: 1, line: `Continue: ${last.title}` };
       return { n, rank: n ? 1 : 2, line: items.length ? `Begins with ${items[0].title}` : "" };
     }
-    const p = S.prog[m.id] || { done: {} }, n = m.steps.filter((s) => p.done[s.id]).length, i = m.steps.findIndex((s) => !s.pendingAudio && !p.done[s.id]);
+    const p = S.prog[m.id] || { done: {} }, n = m.steps.filter((s) => p.done[s.id]).length, i = nextOf(m, p.done);
     if (i < 0) return { n, rank: 3, line: m.steps.some(s=>s.pendingAudio) ? "More recordings pending" : "Finished" };
     const s = m.steps[i], l = `${s.label || `${(m.words && m.words.step) || "Step"} ${i + 1}`} · ${s.title}`;
     const soon = m.pace === "daily" && Object.values(p.done).includes(today()) ? ", opens tomorrow" : "";
@@ -2539,7 +2557,7 @@ async function loadTrack(k, at, back) {
     if (curURL) URL.revokeObjectURL(curURL);
     audio.pause(); curURL = u; curId = t.key; curCtx = q.ctx; audio.src = u; audio.load();
     // Picking up a saved place (back) starts a few seconds early, so the listener hears the end of the thought again.
-    if (at) audio.addEventListener("loadedmetadata", () => { if (curURL === u && playing === q && audio.duration > 0) audio.currentTime = Math.min(back ? Math.max(0, at - BACKUP) : at, Math.max(0, audio.duration - 0.05)); }, { once: true });
+    if (at) audio.addEventListener("loadedmetadata", () => { if (curURL === u && playing === q && audio.duration > 0) audio.currentTime = at >= audio.duration ? 0 : Math.min(back ? Math.max(0, at - BACKUP) : at, Math.max(0, audio.duration - 0.05)); }, { once: true });
     pausedAt = 0;
   }
   q.k = k; session(); head(); readAhead();
