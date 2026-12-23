@@ -7,10 +7,10 @@ const http = require("http"), fs = require("fs"), path = require("path"), F = re
 const ROOT = process.env.PAGE_ROOT || path.join(__dirname, "..");
 let bad = 0; const ok = (c, name, got) => { if (!c) bad++; console.log(`${c ? "PASS" : "FAIL"} ${name}${c || got === undefined ? "" : ": " + JSON.stringify(got)}`); };
 const TYPES = { html: "text/html", js: "text/javascript", png: "image/png", webmanifest: "application/manifest+json" };
-// The plan as a zip. change: which recordings are new; and anything else done to its manifest.
-function planZip(news = [], edit = () => {}) {
+// The plan as a zip. news: recordings read again; again: the same reading, finished again; edit: anything else done to its manifest.
+function planZip(news = [], edit = () => {}, again = []) {
   const m = structuredClone(F.plan), files = {};
-  for (const t of m.tracks) { const w = F.wav(t.seconds); if (news.includes(t.id)) for (let i = 900; i < 1200; i++) w[i] = 110 + (i % 40); files[t.src] = w; }
+  for (const t of m.tracks) { const w = F.wav(t.seconds + (news.includes(t.id) ? 1 : 0)); if (again.includes(t.id)) for (let i = 900; i < 1200; i++) w[i] = 110 + (i % 40); files[t.src] = w; }
   edit(m); files["verger.json"] = JSON.stringify(m); return F.zip(files);
 }
 (async () => {
@@ -32,14 +32,14 @@ function planZip(news = [], edit = () => {}) {
     await set(place);
     ok(/tomorrow/i.test(await text()), "before: Day 3 opens tomorrow");
     // every recording read again but one, new words, a new title, Book Two renamed
-    await load(planZip(["r-01-1", "r-01-2", "r-01-3", "r-02-2"], (m) => { m.title = "A Reading Plan, second reading"; m.steps[0].title = "Start here"; m.collection.sections[0].items[1].title = "The second book"; }));
+    await load(planZip(["r-01-1", "r-01-2", "r-01-3", "r-02-2"], (m) => { m.title = "A Reading Plan, second reading"; m.steps[0].title = "Start here"; m.collection.sections[0].items[1].title = "The second book"; }, ["r-02-1"]));
     let now = await prog();
     ok(JSON.stringify(now.done) === JSON.stringify(place.done), "every day done stays done when its recordings are replaced", now.done);
     await page.goto(url + "#/"); ok(/tomorrow/i.test(await text()), "and tomorrow's day stays locked until tomorrow");
     ok(!now.pos["d-003"], "a paused day with a new recording starts from its beginning", now.pos);
     ok(now.c.heard["r-01-1"], "a chapter heard stays heard");
     ok(now.c.at["b-1"].k === 1 && now.c.at["b-1"].t === 0, "a book paused in a replaced chapter carries on from that chapter's beginning", now.c.at["b-1"]);
-    ok(now.c.at["b-2"].t === 2, "and one paused in an untouched chapter keeps the very moment", now.c.at["b-2"]);
+    ok(now.c.at["b-2"].t === 2, "and one paused in a reading that was only finished again keeps the very moment", now.c.at["b-2"]);
     // a day added before the end and one taken out: ids hold the place, not the order
     await load(planZip([], (m) => { m.steps.splice(1, 0, { id: "d-new", label: "Extra", title: "An extra reading", tracks: ["r-01-3"] }); }));
     now = await prog(); ok(now.done["d-001"] && now.done["d-002"], "a day added in the middle leaves the finished ones finished", now.done);

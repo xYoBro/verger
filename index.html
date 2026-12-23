@@ -915,7 +915,8 @@ function closedRows(){
 }
 // A newer copy of the same cartridge (same id) keeps the listener's place. What was finished stays finished, whatever
 // changed in it, so an update never sends anyone back to an earlier day or opens a locked one. Only a paused moment
-// needs the same recording: in a new recording of that day or chapter, it starts from the beginning.
+// needs the same recording: in a new reading of that day or chapter, it starts from the beginning. The same reading
+// finished again (cleaned anew, retagged) comes out the same length, within a hundredth, and keeps the moment too.
 // Keep only identity and ZIP directory facts. Never read the audio into memory to compare editions.
 function listeningMap(m, entries) {
   const hints=new Map([...(m.tracks||[]).map(t=>["track/"+t.id,t.audioIdentity]), ...m.steps.map(s=>["step/"+s.id,s.audioIdentity])]);
@@ -932,7 +933,7 @@ function carryPlace(place, old, next) {
   const was=new Map(old.media), now=new Map(next.media), steps=new Map(old.steps);
   const same=k=>{
     const a=was.get(k), b=now.get(k);
-    return a && b && ((a[0]===b[0] && a[1]===b[1]) || (a[2] && a[2]===b[2]));
+    return a && b && ((a[2] && a[2]===b[2]) || Math.abs(a[0]-b[0])<=Math.max(a[0],b[0])/100);
   };
   const p={done:{},pos:{}};
   for(const [id,keys] of next.steps){
