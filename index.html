@@ -653,6 +653,7 @@ async function loadState() {
   if(disk)all.push(disk);
   filePrompt();
   discs = all.map((x) => Object.assign(x.manifest, { tracks: x.manifest.tracks || [] })); // stored before tracks existed
+  for (const m of discs) for (const [i, s] of (m.steps || []).entries()) if (!s.label) s.label = `${(m.words && m.words.step) || "Step"} ${i + 1}`;   // a step with a title alone is still "Day 3" wherever it's named
   const nextDisc = discs.find((m) => m.id === S.current) || discs[0] || null;
   if (D && D.id !== nextDisc?.id) {
     if(playing?.disc===D.id)clearAudio();

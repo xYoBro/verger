@@ -44,6 +44,10 @@ function planZip(news = [], edit = () => {}, again = []) {
     await load(planZip([], (m) => { m.steps.splice(1, 0, { id: "d-new", label: "Extra", title: "An extra reading", tracks: ["r-01-3"] }); }));
     now = await prog(); ok(now.done["d-001"] && now.done["d-002"], "a day added in the middle leaves the finished ones finished", now.done);
 
+    // days with a title and no label of their own are named by their number, everywhere
+    await load(planZip([], (m) => m.steps.forEach((x) => delete x.label))); await set({ done: { "d-001": day(0) }, pos: {} });
+    ok(/Day 1 done/.test(await text()) && !/undefined/.test(await page.evaluate(() => document.querySelector("#app").outerHTML + document.querySelector("#tabs").outerHTML)), "a day with no label is Day 1, not blank", (await text()).slice(0, 80));
+
     // ---------- the phone's Back, with the player open ----------
     await load(planZip()); await set({ done: {}, pos: {} });
     const hidden = () => page.evaluate(() => document.querySelector("#player").classList.contains("hidden")), hash = () => page.evaluate(() => location.hash || "#/"), paused = () => page.evaluate(() => document.querySelector("#audio").paused);
