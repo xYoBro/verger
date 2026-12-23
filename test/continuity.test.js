@@ -116,13 +116,13 @@ function fixture(title, change) {
       .waitFor();
     console.log("PASS text + artwork revision carried date, position and book history");
     const other = await open("take.zip", "Another recording", "audio");
-    assert(!(await state()).prog[other]?.done?.["d-001"]);
+    assert((await state()).prog[other].done["d-001"], "a day done stays done when its recording is replaced");
     assert.equal((await state()).prog[other].pos["d-002"],8);
     const reordered = await open("order.zip", "Changed order", "order");
-    assert(!(await state()).prog[reordered]?.done?.["d-001"]);
+    assert((await state()).prog[reordered].done["d-001"]);
     assert.equal((await state()).prog[reordered].pos["d-002"],8);
     assert.equal((await state()).prog[reordered].c.at["b-1"].t,3);
-    console.log("PASS replacement cleared affected completion, reorder kept untouched step and book place");
+    console.log("PASS a replaced recording and a new order keep the day done, the untouched step and the book place");
     await p.evaluate(async () => {
       await (await navigator.storage.getDirectory()).removeEntry("order.zip");
     });

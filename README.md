@@ -58,7 +58,7 @@ while any are missing), and pick the audio files. A file is matched to its step 
 Loading a newer version of the same cartridge (same `id`) keeps your place and any
 recordings you added.
 
-For updates of the same cartridge, Verger matches stable reading and track IDs and audio. Renaming or moving a step can retain its place. Replacing the audio resets that step. A paused book chapter follows its track within the same item. Daily limits still apply. A separate cartridge ID starts fresh.
+Loading an update never sends anyone back: a day that's done stays done and tomorrow's stays locked, even if its recording was read again, its words changed, or days were added around it. Verger matches days, books and chapters by their ids. Only a paused moment depends on the sound: if that recording was replaced, it starts from its beginning. A separate cartridge ID starts fresh.
 
 File-backed copies keep separate bookmarks. When a new ZIP opens, Verger can copy matching progress from the last opened edition. This uses a small local index of IDs and ZIP directory facts, without storing the media. Older file bookmarks without this index need an exact continuity match or reopening the earlier ZIP first. Sacristan can include an optional fingerprint of MP3 frames to distinguish a metadata edit from a new recording. It conveys no proof of authorship.
 
