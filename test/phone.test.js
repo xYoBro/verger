@@ -45,6 +45,9 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
   ok(!(await page.isVisible("#tabs")), "no tabs before a disc");
   ok(await page.isVisible("#install"), "Safari on iPhone: Home Screen hint shows");
   await shot("01-welcome"); await wide("welcome");
+  // a listener, often a child, stays in Verger: no screen has a link that leaves it, least of all to the studio
+  const leaves = () => page.evaluate(() => [...document.querySelectorAll("a[href]")].filter((a) => a.origin + a.pathname !== location.origin + location.pathname).map((a) => a.textContent.trim() + " " + a.href).concat(/sacrist/i.test(document.body.innerText) ? ["the studio is named"] : []));
+  let out = await leaves(); ok(!out.length, "welcome: nothing leads out of Verger" + (out.length ? ": " + out : ""));
   await page.click('[data-act="noinstall"]');
 
   // ---------- sample disc ----------
@@ -89,6 +92,9 @@ const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
   // library link from a step, weekday page, cue
   await passDays(1); await page.reload(); await page.waitForSelector("h1.big"); // the next morning: Day 2 is open
+  out = []; for (const h of ["#/", "#/steps", "#/library", "#/shelf", "#/details"]) { await page.goto(URL0 + h); await page.waitForTimeout(150); out.push(...await leaves()); }
+  ok(!out.length, "nor does any screen with a cartridge" + (out.length ? ": " + out : ""));
+  await page.goto(URL0 + "#/"); await page.waitForSelector("h1.big");
   ok(!(await page.$(".carry")) && await page.isVisible("button.go"), "next morning: Day 2 opens, the line to carry is gone");
   t = await go('a.row:has-text("Breathing in fours")', /Hold for/);
   ok(/Hold for/.test(t), "step link opens its library page");

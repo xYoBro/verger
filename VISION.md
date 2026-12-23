@@ -27,6 +27,8 @@ one of them on purpose.
   cartridge.
 - **Cartridges** carry everything personal: the voice, the names, the beliefs, the dedication. They
   stay with the people they were made for.
+- **Verger** stands alone. A listener, often a child, never sees the studio: no screen names it or links
+  to it. (The phone test proves it.)
 - **The Sacristy folder** is the reader's own. Studio is theirs alone; Cartridges is the part they
   share. No app lives in it, so an app update never touches it.
 

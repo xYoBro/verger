@@ -486,7 +486,6 @@ body:has(#app>.back) #scene{--cap:#000f}
 .welcome .wordmark{font-size:clamp(3.1rem,10vw,4.25rem);letter-spacing:-.04em}
 .welcome .tagline{font:400 1.18rem/1.55 var(--serif);color:var(--ink2)}
 .welcome .btn{margin-top:40px}.welcome .what{color:var(--ink3);font-size:14px;line-height:1.5;margin:16px auto 0;max-width:26ch}.welcome .what b{font-weight:600}.welcome .textlink{color:var(--accent);font-size:1rem}
-.welcome .guideBack{display:block;width:max-content;margin:38px auto;font:400 .96rem/44px var(--sans);color:var(--ink2)}
 .glist .row .l,.row.memo .l{font:400 1.08rem/1.45 var(--sans)}
 .glist .row .l small,.row.memo .l small{font-size:.95rem;line-height:1.45;color:var(--ink2)}
 .glist .row,.row.memo{padding-block:13px;min-height:64px}
@@ -501,7 +500,7 @@ nav.tabs a{min-height:48px}nav.tabs a.on{text-decoration:underline;text-underlin
 .glist .row .l small{display:block;margin-top:.26em}
 .hero h1.big,.contcard .l b{text-wrap:balance}
 .glist .sect, .glist h2{margin-top:1.8em}
-.welcome .textlink,.welcome .guideBack{min-height:44px}
+.welcome .textlink{min-height:44px}
 @media(hover:hover){.glist .row:hover{background-color:color-mix(in srgb,var(--ink2) 7%,transparent)}}
 .doors{flex-wrap:wrap}.doors button{min-width:min(95px,100%);line-height:1.35}
 
@@ -1839,7 +1838,7 @@ function vWelcome() {
   return `<div class="welcome"><h1 class="wordmark">Verger</h1><p class="tagline">One step at a time.</p>
     <button class="btn" data-act="disc">Load a cartridge</button>
     <p class="what">A cartridge is the file someone gave you. Its name ends in <b>.verger.zip</b>.</p>
-    ${location.protocol.startsWith("http") ? '<button class="textlink" data-act="sample">Try a sample</button>' : ""}<a class="guideBack" href="../">‹ Sacristy</a></div>
+    ${location.protocol.startsWith("http") ? '<button class="textlink" data-act="sample">Try a sample</button>' : ""}</div>
     ${pendingNote()}`;
 }
 // Another cartridge begun on this device with a step open today (nothing done in it today, not finished): one quiet
@@ -2524,7 +2523,6 @@ function vShelf() {
     <div style="margin-top:18px">${rows}${rec}${closedRows()}</div>
     ${fileOnly?"":'<button class="btn quiet" data-act="disc" style="margin-top:34px">Load a cartridge</button>'}
     ${diskButton()}
-    ${!PV && /^https?:$/.test(location.protocol) ? '<a class="textlink" href="'+(location.pathname.startsWith("/verger/") && location.hostname==="xyobro.github.io"?"/sacristy/":"../")+'">Sacristy guide</a>' : ""}
     ${D ? '<a class="textlink" href="#/details">About this cartridge</a>' : ""}
     ${pendingNote()}`;
 }
